@@ -3,7 +3,8 @@ status: current
 system: tasks
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-001
-updated: 2026-11-10
+  - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
+updated: 2026-12-08
 ---
 
 # Cancelled turn completion: dispatch and stream coordination
@@ -12,8 +13,10 @@ updated: 2026-11-10
 
 The task system owns prompt admission, turn cancellation, and workflow completion.
 This design supplements the [existing requirement](../requirements/workflow-cancelled-turn-completion.md).
-It covers the concurrency contract in AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-001.1
-and the task reconciliation outcome in criterion 001.2.
+It covers the concurrency contract in AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-001.1,
+the task reconciliation outcome in criterion 001.2, and the
+[unacknowledged cancellation stop](#unacknowledged-cancellation-stop) in
+REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.
 
 The [queued ownership design](queued-session-ownership.md#replay-and-reconciliation-locking)
 continues to own task admission and review reconciliation locking.
@@ -205,11 +208,126 @@ They prove cancellation and teardown drain without manual lease release.
 Additional cases preserve durable settlement, late completion ordering, and successor identity.
 The [cancel/stop fix package](../../../plans/cancel-stop-client-deadlock/plan.md) defines the exact tests and commands.
 
+## Unacknowledged cancellation stop
+
+This section implements REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.
+The [unacknowledged cancellation decision](../../../decisions/2026-12-08-unacknowledged-cancel-stops-agent.md)
+records why Kandev stops the process instead of observing it.
+
+### Current failure
+
+agentctl's `Adapter.Cancel` sends `session/cancel`, then waits the prompt-cancel
+join timeout (3 seconds by default) for the in-flight `session/prompt`. On
+timeout it ends the turn locally, releases its prompt gate, and returns
+`ErrTurnCancelNotAcknowledged`. `cancelAgentExecution` then escalates through
+`escalateStuckCancel`, or `cancelDispatchOnlyPrompt` for a dispatch-only
+prompt. Escalation marks the execution `Ready` and returns `ErrCancelEscalated`,
+but nothing stops the agent process.
+
+The agent's later frames carry prompt generation 0 because agentctl no longer
+has a current turn. `recordActivity` treats them as an agent-started wakeup
+turn, sets the execution to `Running`, and publishes `agent.running`; the
+orchestrator then projects the session as `RUNNING` and the task as
+`IN_PROGRESS`.
+
+### Lifecycle signal
+
+- `lifecycle.ErrCancelNotAcknowledged` identifies an unacknowledged
+  cancellation. `internal/agent/runtime/errors.go` re-exports it, and
+  `executor.IsCancelNotAcknowledgedError` tests it.
+- `AgentExecution.cancelUnacknowledged` is an `atomic.Bool`.
+  `cancelAgentExecution` sets it whenever agentctl returns
+  `ErrTurnCancelNotAcknowledged`, before it signals any escalation waiter. This
+  applies to the ordinary branch, the dispatch-only branch, and the branch with
+  no Kandev prompt in flight.
+- In those branches `cancelAgentExecution` returns
+  `errors.Join(ErrCancelNotAcknowledged, escalationResult)`. The escalation
+  result keeps `ErrCancelEscalated`, so existing reconciliation still runs. The
+  branch with no Kandev prompt, which returns nil today, joins
+  `ErrCancelEscalated` directly.
+- `beginExecutionPromptLocked` clears the flag together with
+  `cancelEscalatedPromptGeneration`.
+- While the flag is set, `recordActivity` keeps refreshing activity time and
+  leaves stream persistence unchanged. It does not move a `Ready` execution to
+  `Running` or publish `agent.running`.
+- While the flag is set, `IsAgentReadyForPrompt` returns false. A prompt cannot
+  enter the abandoned execution; prompt-readiness recovery replaces it if its
+  stop failed.
+- While the flag is set, a later `cancelAgentExecution` returns
+  `ErrCancelNotAcknowledged` joined with `ErrCancelEscalated` without sending
+  another cancel, so a retried cancellation reaches the orchestrator stop.
+- An acknowledged cancellation, the acknowledged-but-incomplete timeout in
+  `waitForPromptFinishedAfterCancel`, and the disconnected-stream escalation
+  keep their current errors and leave the flag unset.
+
+### Orchestrator stop
+
+Both shared lifecycle cancellation seams call one helper when
+`executor.IsCancelNotAcknowledgedError(cancelErr)` is true. They call it after
+reacquiring the session guard and before their existing error normalization.
+`cancelAgentWhileUnlocked` serves explicit, silent, Send now, peer, and context
+reset cancellation. `cancelAgentWhileUnlockedForPrompt` serves coordinator
+`CancelTurn` and the step-completion watchdog.
+
+The helper performs these steps:
+
+1. Resolve the target from the operation's captured execution identity. Use
+   `GetExecutionIDForSession` only when the capture is empty. When the
+   session's live execution differs from the target, leave the successor
+   running. When no execution is live, nothing remains to stop.
+2. Under the guard, claim exact teardown with
+   `claimExecutionTeardownWithTokenAndTurnPolicy(sessionID, executionID,
+   executionTeardownIntentForce, true)`. Do not use
+   `claimForcedExecutionCleanup`; it waits for the cancellation that is calling
+   it. A completed existing claim counts as stopped. An incomplete claim held by
+   another owner fails closed: return `errExecutionTeardownInProgress` without
+   reconciling, so the cancellation fails, its progress clears, and the
+   lifecycle flag stays set. A retry proceeds once that owner completes the
+   claim, or claims the stop itself after the owner releases it. Settlement
+   never relies on an unconfirmed stop.
+3. Release the physical guard, stop the execution's LSP leases, and call
+   `executor.StopExecution` with reason `unacknowledged turn cancellation` and
+   `force=true`. Use a detached context bounded by `cancellationOperationTTL`.
+   Lifecycle stop keeps the resumable `executors_running` row.
+4. Reacquire the guard with the operation context. On success or not-found,
+   complete the claim, mark the execution terminal, settle its background work
+   without waiting for the lifecycle lock, and retire its activity. These steps
+   match the owned-teardown branch of `handleAgentStopped`, which ignores the
+   resulting `agent.stopped` and preserves the active turn for cancellation
+   reconciliation.
+5. On failure, release only this claim and return the error. The cancellation
+   fails without reconciliation, and the lifecycle flag stays set.
+
+Existing reconciliation then writes `WAITING_FOR_INPUT`, closes the captured
+turn, records the status message, parks queued messages, and evaluates the
+cancellation workflow policy. One WARN log records the session ID, execution ID,
+and stop result.
+
+| Step | Session guard | Rule |
+| --- | --- | --- |
+| Lifecycle cancel | Released | Unchanged; the agentctl client lease ends when it returns |
+| Teardown claim | Held | Atomic with the live-execution check |
+| Process stop | Released | `handleAgentStopped` may acquire the guard on the publishing goroutine |
+| Claim completion and bookkeeping | Held | Uses the exact claim token |
+| Session reconciliation | Held | Unchanged |
+
+The cancellation projection stays pending through the stop, so desktop and
+phone composers show the existing cancelling state.
+
+### Next prompt
+
+`PromptTask` reaches `ensureSessionRunning`, finds no live execution, and
+resumes with the stored resume token. A native-restore agent loads the same ACP
+session. Send now uses the same path for its replacement prompt.
+
 ## Compatibility and persistence
 
 No database, public API, ACP message, runtime flag, or UI layout changes are required.
 The design preserves cancellation-driven workflow policy, clarification barriers,
 queued-message parking, sibling precedence, and the accepted execution's continuity.
+An acknowledged cancellation keeps its execution. An unacknowledged
+cancellation replaces it through the existing resume path; the resume token
+and `executors_running` row are retained.
 UI clients keep using the existing cancellation boolean and revision.
 The same shared control settles on desktop and phone.
 
@@ -226,8 +344,22 @@ Existing [cancellation responsiveness](../../../plans/turn-cancellation-responsi
 [resumed-turn cancellation](../../../plans/resumed-turn-cancellation/plan.md), and
 [ceiling replay](../../../plans/ceiling-replay-cancellation-deadlock/plan.md) results remain historical evidence.
 
+For unacknowledged cancellation, lifecycle tests use the agentctl test server
+to return `ErrTurnCancelNotAcknowledged` for ordinary, dispatch-only, and
+no-prompt cancellation. They assert the joined errors, flag lifetime, refusal
+of the revival and of prompt readiness, and unchanged acknowledged and
+disconnected paths. Orchestrator tests use both shared seams to assert one
+forced stop of the captured execution, successor protection, the owned
+`agent.stopped` outcome, `WAITING_FOR_INPUT` with a retained resume identity,
+and failure and retry behavior. Desktop and phone E2E use a mock agent that
+ignores `session/cancel` and keeps emitting turn output.
+The [unacknowledged cancel package](../../../plans/unacknowledged-cancel-stops-agent/plan.md)
+defines the exact tests and commands.
+
 ## Decisions
 
 The existing [backend-owned progress decision](../../../decisions/2026-08-03-backend-owned-cancellation-progress.md)
 and [explicit cancellation decision](../../../decisions/2026-08-02-explicit-user-cancel-completion.md)
 remain authoritative. This local repair preserves their contracts; its rationale fits this design.
+The [unacknowledged cancellation decision](../../../decisions/2026-12-08-unacknowledged-cancel-stops-agent.md)
+governs REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.
