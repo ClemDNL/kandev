@@ -35,9 +35,10 @@ When a turn cancellation is not acknowledged within the grace, Kandev stops the
 agent execution's process as part of that cancellation, for every cancellation
 source. The session keeps its conversation and resume identity and settles as
 `WAITING_FOR_INPUT`, not `CANCELLED` or `FAILED`; the next prompt uses the
-existing resume path. Until a successor prompt is admitted, output from the
-abandoned turn cannot return the execution to running or admit a prompt into
-it.
+existing resume path. The abandoned execution is never reused: from the moment
+the cancel goes unacknowledged, its output and completion events cannot return
+the session to running or settle it, and no prompt or steer can enter it. Only
+the cancellation, after a confirmed stop, settles the session.
 
 A cancel the agent acknowledges keeps the process, including when its
 completion frame is later lost. Passthrough sessions, disconnected agent

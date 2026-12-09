@@ -39,7 +39,7 @@ section.
 
 ## Evidence and root cause
 
-Kandev home `/home/clem/kandev-prod`, task `f7dccba2-cc4c-4b68-8b65-01c2cebe7518`,
+Task `f7dccba2-cc4c-4b68-8b65-01c2cebe7518`,
 session `9352ffaf-bdcf-474b-80a3-dad9f04323e8`, execution `b5c9cf27-...`,
 ACP session `01a255bd-...`. Times are local (UTC+1) on 2026-12-08.
 
@@ -84,10 +84,13 @@ returns the joined not-acknowledged error.
 
 ### In scope
 
-- Lifecycle signal: `ErrCancelNotAcknowledged`, the per-execution flag, the
-  revival and readiness fences, and sticky retry.
+- Lifecycle signal: `ErrCancelNotAcknowledged`, the sticky per-execution flag,
+  suppression of `agent.ready` on unacknowledged escalation, revival fences for
+  activity and unnumbered completion, admission fences for prompt, steer, and
+  readiness, and sticky retry.
 - Orchestrator stop helper used by both shared cancellation seams, with exact
-  teardown ownership and settlement to `WAITING_FOR_INPUT`.
+  token-scoped teardown ownership, a detached relock, settlement to
+  `WAITING_FOR_INPUT`, and the workflow context reset quiescence rule.
 - A mock-agent scenario that ignores `session/cancel`, plus desktop and phone
   E2E coverage.
 - Re-running the existing E2E flows that cancel `/e2e:cancel-hold` past the
@@ -109,24 +112,33 @@ returns the joined not-acknowledged error.
 
 ## Technical approach
 
-### Work order 01: Lifecycle signal and revival fence
+### Work order 01: Lifecycle signal, ready suppression, and fences
 
-Add `ErrCancelNotAcknowledged` and `AgentExecution.cancelUnacknowledged`. Set
-the flag in every `cancelAgentExecution` branch where agentctl reports the
-cancel as unacknowledged, and return the joined errors. Clear the flag in
-`beginExecutionPromptLocked`. While it is set, `recordActivity` must not revive
-the execution, `IsAgentReadyForPrompt` must refuse, and a repeat cancel must
-return the sentinel immediately. Update the `CancelAgent` doc comment, which
-currently promises that the process is never terminated.
+Add `ErrCancelNotAcknowledged` and the sticky
+`AgentExecution.cancelUnacknowledged`. Set the flag in every
+`cancelAgentExecution` branch where agentctl reports the cancel as
+unacknowledged and this execution still owns the prompt. Return the sentinel
+joined with whatever the escalation returned. Ownership conflicts stay
+unmarked. With the flag set, escalation does not publish `agent.ready` or
+request MCP reconfiguration. Otherwise `handleAgentReady` would settle the turn
+after a failed stop. Neither activity nor generation-0 completion can revive
+the execution. Prompt, steer, readiness, and active generation refuse it for
+its lifetime, and a repeat cancel returns the sentinel immediately. Update the
+`CancelAgent` doc comment, which currently promises that the process is never
+terminated.
 
 ### Work order 02: Orchestrator stop
 
 Add the stop helper in a new orchestrator file. Call it from
 `cancelAgentWhileUnlocked` and `cancelAgentWhileUnlockedForPrompt` after the
 guard is reacquired. Claim exact teardown under the guard with
-`preserveActiveTurn=true`, stop the process with the guard released, then
-complete or release the claim under the guard. Existing reconciliation settles
-the session.
+`preserveActiveTurn=true` and fail closed on an incomplete foreign claim. Stop
+the process with the guard released, classify absence with
+`agentruntime.IsNotFound`, and relock with a detached bounded context. Then
+CAS-complete or token-delete the claim. A confirmed stop proceeds to existing
+reconciliation whatever else the joined error carries. Workflow context reset
+treats a not-acknowledged outcome as quiescent and keeps plain escalation
+fail-closed.
 
 ### Work order 03: Ignore-cancel mock and E2E
 
@@ -144,12 +156,26 @@ documentation sentence.
 | Acknowledged cancel, completion lost (10s timeout) | Local escalation | Unchanged | WO-01 timeout test |
 | Unacknowledged cancel, Kandev prompt in flight | Local escalation; agent keeps running | Process stopped; session `WAITING_FOR_INPUT` | WO-01, WO-02, WO-03 |
 | Unacknowledged cancel, dispatch-only prompt | Same as above | Same as above | WO-01 dispatch-only test |
+| Unacknowledged cancel, dispatch-only, successor took ownership | `ErrPromptActivityNotOwned` | Unchanged; successor neither marked nor stopped | WO-01 ownership test |
 | Unacknowledged cancel, no Kandev prompt (agent-started turn) | Returned nil; agent keeps running | Process stopped | WO-01 no-prompt test |
 | Disconnected stream before cancel | Local escalation | Unchanged | WO-01 disconnected test |
-| Send now, peer, clarification, context reset | Shared seam | Stop, then the existing resume path for the replacement prompt | WO-02 silent-seam test; WO-03 cancel-hold reruns |
+| Send now, peer, clarification | Shared seam | Stop, then the existing resume path for the replacement prompt | WO-02 silent-seam test; WO-03 cancel-hold reruns |
+| Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
-| Stop failure | Not applicable | Cancellation fails; flag kept; retry stops; prompts refused | WO-01 retry test; WO-02 failure test |
+| Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
 | Passthrough (Ctrl-C) | Unchanged | Unchanged | Existing passthrough cancel tests |
+
+## Design review
+
+The [maintainer audit](https://github.com/kdlbs/kandev/issues/5784#issuecomment-7527012016)
+approved the policy. Its five findings are folded into the system design and
+the work orders above: `agent.ready` suppression, workflow reset quiescence,
+ownership-conflict and error-join handling, the complete revival and admission
+fence with a sticky flag, and token-scoped claim rollback with a detached
+relock and `IsNotFound` classification. Of the suggested E2E re-runs,
+`quick-chat-cancel-palette.spec.ts` already sets the 12s join timeout and stays
+an acknowledged-path guard. `queue-admission-reliability.spec.ts` joins the
+stop-path re-run list.
 
 ## Dependency order
 
@@ -158,7 +184,7 @@ end-to-end assertions need both.
 
 ## Work orders
 
-- [ ] [Task 01: Lifecycle signal and revival fence](task-01-lifecycle-unacknowledged-cancel.md)
+- [ ] [Task 01: Lifecycle signal, ready suppression, and fences](task-01-lifecycle-unacknowledged-cancel.md)
 - [ ] [Task 02: Stop the agent after an unacknowledged cancel](task-02-orchestrator-stop.md)
 - [ ] [Task 03: Ignore-cancel mock, E2E, and public docs](task-03-ignore-cancel-e2e.md)
 

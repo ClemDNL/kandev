@@ -66,10 +66,12 @@ terminal completion frame is later lost.
   to the session after that stop, the system shall resume the same session
   through its existing resume path and deliver the prompt without another user
   action.
-- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4:** Until a successor
-  prompt is admitted, output from the abandoned turn shall not return the
-  session to `RUNNING` or the task to `IN_PROGRESS`, and the system shall not
-  dispatch a prompt into the abandoned execution.
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4:** After a turn
+  cancellation is unacknowledged, output or completion events from the abandoned
+  execution shall not return the session to `RUNNING` or the task to
+  `IN_PROGRESS`, shall not complete the turn or settle the session, and the
+  system shall not dispatch a prompt or steering message into that execution.
+  This holds whether or not the stop has succeeded yet.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5:** When a turn
   cancellation is acknowledged, the system shall keep the agent process running
   and settle the cancellation as before.
@@ -83,10 +85,9 @@ terminal completion frame is later lost.
   reconciliation finish, then show the idle composer. No new control, copy, or
   layout is added.
 
-Criterion 002.5 preserves the existing behavior for agents that honor
-cancellation. Passthrough terminal sessions, cancellations that find the agent
-stream already disconnected, session Stop, and task Stop keep their existing
-contracts. The [dispatch and stream coordination design](../system-design/workflow-cancelled-turn-completion.md#unacknowledged-cancellation-stop)
+Passthrough terminal sessions, cancellations that find the agent stream
+already disconnected, session Stop, and task Stop keep their existing
+contracts. The [coordination design](../system-design/workflow-cancelled-turn-completion.md#unacknowledged-cancellation-stop)
 defines the stop and its fences.
 
 ## Migrated source detail
