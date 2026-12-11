@@ -49,7 +49,7 @@ supersede an in-flight turn cancel and keeps its existing outcome.
 
 ## Consequences
 
-- The visible Stop control, Send now, clarification and peer interrupts,
+- On the qualified standalone runtime, the visible Stop control, Send now, clarification and peer interrupts,
   workflow context reset, the step-completion watchdog, and coordinator turn
   cancellation all end the agent's work when the agent ignores the cancel.
 - A cancel that times out costs a process restart on the next prompt. Agents
@@ -69,7 +69,7 @@ supersede an in-flight turn cancel and keeps its existing outcome.
 
 - **Force-stop the runtime.** Rejected because container/pod/sandbox teardown
   is wider than agent cancellation. Reuse agentctl process reaping with exact
-  instance and process-generation checks; unsupported peers fail closed.
+  instance and process-generation checks; older peers keep legacy cancel.
 - **Stop the process only when the agent shows turn activity after the
   cancel.** Rejected because an agent can keep working silently, such as in a
   long quiet command, and later receive a new prompt while the old turn still

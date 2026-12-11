@@ -216,7 +216,7 @@ No other schema, public API, ACP or UI layout change is required. The design pre
 clarification barriers, queued-message parking, and sibling precedence.
 The [exact agent stop design](unacknowledged-cancellation-stop.md) owns
 agentctl's process-only stop, durable quarantine and resume.
-UI clients keep using the existing cancellation boolean and revision.
+UI clients use the cancellation tuple in the UI design.
 The same shared control settles on desktop and phone.
 
 ## Verification

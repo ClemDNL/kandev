@@ -51,10 +51,10 @@ every cancellation source.
 - Fence and reap `terminal/create` process groups for the captured ACP
   binding. Today `TerminalManager.Create` uses plain `exec.Command` in
   agentctl's own group and Kill/Release signal only the leader. Start each
-  ACP terminal in its own group (Setpgid; job object on Windows), record
+  ACP terminal in its own group (Setpgid), record
   birth identity, and prove exit with `processidentity.OwnedGroupTerminated`.
-  Platforms returning `ErrUnverifiableIdentity` fail closed before
-  qualifying exact stop. Include concurrent creates; preserve unrelated
+  Platforms returning `ErrUnverifiableIdentity` (Windows) are unqualified and
+  keep legacy cancel. Include concurrent creates; preserve unrelated
   user terminals.
   Run the bounded capture-only [cancelled-turn change checkpoint](../../specs/tasks/requirements/turn-changed-files.md)
   after reap and before successor admission; no second ACP cancel.
@@ -158,7 +158,7 @@ every cancellation source.
   delivery disposition allow workflow context reset to clear the token;
   plain escalation stays fail-closed.
 
-- Qualify only the standalone runtime; Docker, Kubernetes, SSH, Sprites,
+- Qualify a launch only when `execution.RuntimeName` is standalone and the platform can prove tree exit; Docker, Kubernetes, SSH, Sprites,
   plugin runtimes and older peers keep legacy cancel with no intent. Admission
   decides this from the executor runtime, never from a missing proof store.
 - Cover every source in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md),
@@ -167,6 +167,7 @@ every cancellation source.
   same eligibility.
 - Own the revision bump on every projection tuple change, including retryable, and the intentional-stop disposition: `stop-exact` marks the process generation as an intentional stop before
   signalling: no process-exit error, `AgentFailed` or remediation follows.
+- Refuse workspace rebind, user context reset, `RestartAgentProcess` and model restart, default `StopAgentWithReason` to refuse-or-defer except an allowlist, and refuse `executors_running` row deletion (see the scope design).
 - Refuse deletion, archive and reset with a typed `cancellation_in_progress`
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
@@ -225,6 +226,9 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | Orchestrator + runtime seam: Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
+| `TestExactAgentStopReasonDispositions` | Iterate every stop reason: only user session and task Stop supersede; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
+| `TestExactCancelWindowsUnqualified` | A platform returning `ErrUnverifiableIdentity` allocates no intent and keeps legacy cancel |
+| `TestSessionSubscribeCancellationSnapshot` | Gateway: duplicate subscribe, failure-marked reply and marked snapshot carry epoch and `subscription_generation` |
 | `TestCancelAgent_UnacknowledgedProofStoreUnavailable` | Qualified runtime with an unwritable store fails admission before any intent and uses legacy cancel and escalation |
 | `TestCancellationProjectionRetryableBumpsRevision` | Orchestrator: each retryable transition bumps the revision; the intentional-stop disposition is set by `stop-exact` |
 | `TestExactAgentStopDeletionConflictAndStopEscape` | Task and office services: typed `cancellation_in_progress` for each deletion, archive and reset path; session Stop supersedes and the same call then succeeds, including in the pin-finalization-only state |
@@ -254,7 +258,7 @@ From `apps/backend`:
     go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown' -count=1
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
-    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribe' -count=1
+    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
     KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/task/repository/sqlite ./internal/persistence/storeconformance -count=1
@@ -307,6 +311,9 @@ From the repository root:
 - `apps/backend/internal/backendapp/agentctl.go`, `apps/backend/internal/backendapp/helpers.go`
 - `apps/backend/internal/gateway/websocket/client.go`, `apps/backend/internal/task/dto/cancellation_pending.go`
 - `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`
+
+- `apps/backend/internal/task/dto/dto.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_workspace_rebind.go`
+- `apps/backend/internal/models` (`RowMustBePreserved`) and the `executors_running` delete paths
 
 ## Results
 

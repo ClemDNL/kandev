@@ -127,7 +127,7 @@ returns the joined not-acknowledged error.
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
 | Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
-| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Written only while an intent or obligation exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
+| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or retained protected stream exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
@@ -297,9 +297,11 @@ Round 13 (reviewed `b600d810f5`, zero consecutive clean reviews): scoped exact s
 
 Round 14 (reviewed `63eed9a50b`, zero consecutive clean reviews): replaced the nonexistent version refusal with a precursor marker work order, split plugin and continuation sources by eligibility, fenced stream disconnect, resolved the missing-store rule, and fixed work-order ownership, verification and table gaps.
 
+Round 15 (reviewed `1b31d54612`, zero consecutive clean reviews): coupled WO-01 and WO-02, listed every other stop and restart entry point, made the marker a level-based global guard, qualified by platform proof and resolved runtime, and fixed owners, names and contradictions.
+
 ## Dependency order
 
-Run the work orders in order. WO-00 must ship in a release before WO-01 and WO-02 enable intent allocation (release gate). WO-02 consumes WO-01's sentinel, and WO-03's
+Run the work orders in order. WO-00 must ship in a published release (stable or nightly) before WO-01 and WO-02 merge (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
 end-to-end assertions need both.
 
 ## Work orders

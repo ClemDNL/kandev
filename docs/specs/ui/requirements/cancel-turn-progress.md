@@ -30,11 +30,11 @@ Cancelling an agent turn can outlive the chat component or browser page that sta
 - **AC-UI-CANCEL-TURN-PROGRESS-001.8:** **GIVEN** an agent turn is running, **WHEN** the user activates the cancel control, **THEN** the control is immediately disabled, shows progress, and the backend runs one guarded cancellation.
 
 
-- **AC-UI-CANCEL-TURN-PROGRESS-001.9:** A starting, generating, or background-working session shall expose cancellation in task and Quick Chat composers, regardless of steering capability, queued messages, or empty input. An idle session without pending cancellation or clarification shall not expose it.
+- **AC-UI-CANCEL-TURN-PROGRESS-001.9:** A starting, generating, or background-working session shall expose cancellation in task and Quick Chat composers, regardless of steering capability, queued messages, or empty input. An idle session without pending or retryable cancellation, or clarification, shall not expose it.
 - **AC-UI-CANCEL-TURN-PROGRESS-001.10:** A connected clarification shall retain its cancel control. A clarification whose agent disconnected shall suppress that control, including when the session still reports running.
 - **AC-UI-CANCEL-TURN-PROGRESS-001.11:** When Quick Chat is open, its active structured conversation shall own the palette's Cancel turn action. An underlying task or inactive chat shall not receive that action. Closing Quick Chat shall restore the task action when eligible. A terminal, setup tab, or idle conversation shall not expose an underlying task cancellation action.
 - **AC-UI-CANCEL-TURN-PROGRESS-001.12:** Cancellation visibility shall not change direct-send, steering, or queue behavior. Desktop and phone users shall reach cancellation without entering a message. The phone control shall have a touch target of at least 44 pixels in both dimensions and remain inside the composer.
-- **AC-UI-CANCEL-TURN-PROGRESS-001.13:** When a cancel request reaches a fully idle session, such as one whose turn ended as the user clicked, the request shall succeed without creating a turn, adding a **Turn cancelled** message, pausing Auto-run, or evaluating workflow completion. Progress shall clear normally.
+- **AC-UI-CANCEL-TURN-PROGRESS-001.13:** When a cancel request reaches a fully idle session, such as one whose turn ended as the user clicked, the request shall succeed (unless a retryable unacknowledged cancellation owns it) without creating a turn, adding a **Turn cancelled** message, pausing Auto-run, or evaluating workflow completion. Progress shall clear normally.
 - **AC-UI-CANCEL-TURN-PROGRESS-001.14:** After reconnect to a restarted backend,
   the authoritative cancellation snapshot shall replace the previous backend's
   progress even with a lower revision. Retired backend updates shall not
@@ -100,7 +100,7 @@ Cancellation progress is a backend runtime projection keyed by task-session ID:
   cancellation attempt; request authorization and error codes do not change.
 - Boot, REST, session-subscription snapshots and `session.cancellation_changed`
   carry `cancellation_pending`, `cancellation_retryable`,
-  `cancellation_revision` and `cancellation_epoch`.
+  `cancellation_revision` and `cancellation_epoch`, always serializing `false` and `0` explicitly (no omitempty).
   Revisions order updates only within one backend epoch. The current
   authenticated session subscription establishes epoch changes for connected
   clients; delayed snapshots or events from a retired epoch cannot overwrite it.

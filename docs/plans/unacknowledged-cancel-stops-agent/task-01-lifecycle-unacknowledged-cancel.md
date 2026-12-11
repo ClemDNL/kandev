@@ -107,6 +107,7 @@ unacknowledged work fenced against new dispatch and stale projection.
 - On the unacknowledged and `write_broken` paths, skip
   `CancelDeliverySubmission` and the reusable `cancelEscalatedPromptGeneration`
   marker; the submission stays live or `interrupted_unknown` until exact reap.
+- Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge).
 - agentctl refuses reclaim, shutdown and destructive calls for a pinned
   instance from a non-negotiated backend. The durable refusal marker is WO-00.
 - Defer failure projection for a disconnect of the quarantined generation
@@ -160,7 +161,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestManager_CancelAgent_ExactTargetSurvivesLookupAndRPCOrdering` | `manager_interaction_cancel_test.go` | A rotated execution or successor generation is selected or marked by the stale request |
 | `TestUnacknowledgedCancelPersistsIntentBeforeWire` | lifecycle + real SQLite | A failed intent write sends no cancel, and routine inventory updates cannot erase a sent intent |
 | `TestExactCancelPinnedInstanceRefusesNonNegotiatedBackend` | real peer | A non-negotiated backend cannot reclaim, shut down or delete a pinned instance |
-| `TestExactCancelStreamDisconnectDuringQuarantine` | `manager_events_routing_test.go` + journal | Disconnect the quarantined generation before and after reap: no Failed status, no `AgentFailed`, submission kept for exact settlement |
+| `TestExactCancelStreamDisconnectDuringQuarantine` | `manager_events_routing_test.go` + journal | Disconnect, including generation-zero synthetic turns and rebind/replacement callers, before and after reap: no Failed status, no `AgentFailed`, submission kept for exact settlement |
 | `TestUnacknowledgedCancelKeepsSubmissionUntilReap` | `manager_interaction_dispatch_cancel_test.go` + journal | RED: after escalation the submission is live or `interrupted_unknown`, not cancelled, and the reusable marker is unset until exact reap |
 
 Assertions use `errors.Is` for both sentinels. The existing

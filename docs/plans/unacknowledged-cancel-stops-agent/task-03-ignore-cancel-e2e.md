@@ -183,7 +183,7 @@ From the repository root:
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/chat/mcp-pending-changes.spec.ts tests/chat/mcp-session-exclusions.spec.ts tests/session/resilient-output-delivery.spec.ts tests/chat/queue-admission-reliability.spec.ts tests/chat/cancel-progress-task-switch.spec.ts tests/chat/queued-prompt-cancel.spec.ts tests/chat/quick-chat-cancel-palette.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/chat/mobile-mcp-pending-changes.spec.ts tests/chat/mobile-mcp-session-exclusions.spec.ts tests/session/mobile-resilient-output-delivery.spec.ts tests/chat/mobile-cancel-progress-reload.spec.ts tests/chat/mobile-queued-prompt-cancel.spec.ts
-    go test -race ./internal/gateway/websocket ./internal/orchestrator -run 'TestSessionSubscribe|TestCancellationProjection' -count=1
+    go test -race ./internal/gateway/websocket ./internal/orchestrator -run 'TestSessionSubscribeCancellationSnapshot|TestCancellationProjection' -count=1
     node scripts/validate-public-docs.mjs
     pnpm --dir apps/web e2e:sleep-ratchet
     bash scripts/lint-go-changed <changed .go files>

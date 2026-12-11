@@ -12,17 +12,21 @@ This design completes the [exact agent stop design](unacknowledged-cancellation-
 
 ## Qualified runtimes and unqualified fallback
 
-The first delivery qualifies `RuntimeStandalone` only (executor types local, local_pc, worktree and mock_remote). It is the only runtime with an installation-owned proof store and a controller locator (see the stop design, "Peer survival and first contact"). Docker, Kubernetes, SSH, Sprites and plugin runtimes keep the existing cancel and local escalation unchanged: they never allocate an intent, pin or exact stop, and no runtime-specific storage is implied. The requirement states this outcome. Qualification is decided at admission from the executor runtime. On a qualified runtime, an unavailable or unwritable proof store is a typed admission failure before any intent; the cancellation then uses the legacy cancel and escalation, so nothing regresses.
+The first delivery qualifies a launch only when its resolved `execution.RuntimeName` is `RuntimeStandalone` (executor types local, local_pc, worktree, mock_remote and the empty default-local type, resolved as `manager_execution.go` does) **and** the platform can prove process-tree exit. Windows lacks the group proof (`OwnedGroupTerminated` returns `ErrUnverifiableIdentity`), so it is unqualified in this delivery and keeps legacy cancel. Every other runtime, including `remote_docker` and unknown, is unqualified. It is the only runtime with an installation-owned proof store and a controller locator (see the stop design, "Peer survival and first contact"). Docker, Kubernetes, SSH, Sprites and plugin runtimes keep the existing cancel and local escalation unchanged: they never allocate an intent, pin or exact stop, and no runtime-specific storage is implied. The requirement states this outcome. Qualification is decided at admission from the executor runtime. On a qualified runtime, an unavailable or unwritable proof store is a typed admission failure before any intent; the cancellation then uses the legacy cancel and escalation, so nothing regresses.
 
 ## Older peers
 
 An ACP v1 peer that does not negotiate exact cancellation keeps the existing legacy `agent.cancel`, local waiter and escalation behavior unchanged, with no intent. It is not made worse than before this work, and the incident remains possible against it. A surviving older controller is not refused adoption for lacking the capability. This replaces any rule that a legacy peer receives no cancel.
 
+## Delivery coupling
+
+WO-01 and WO-02 land in one merge. agentctl advertises the exact-cancel capability only when both the exact cancel action and `stop-exact` exist, so a build with only part of the work never allocates an intent and never quarantines a session.
+
 ## Downgrade guard
 
 An older backend cannot enforce an intent it does not know. Rollback is therefore blocked while an intent or pin-finalization obligation exists:
 
-- Shipped releases have no store-version refusal (migrations are idempotent named statements; the recorded version is informational). A precursor work order (WO-00) therefore adds a durable refusal marker (a `kandev_meta` key) that startup checks and refuses on. The marker is written only while an intent or pin-finalization obligation exists and cleared on finalization, so supported rollback stays available otherwise. WO-00 ships in a release before WO-01 and WO-02 enable intent allocation; that release gate is a plan dependency. Until the gate is in the baseline, a downgrade to an earlier release is unprotected beyond the agentctl refusal and the public documentation, which is the stated residual risk.
+- Shipped releases have no store-version refusal (migrations are idempotent named statements; the recorded version is informational). A precursor work order (WO-00) therefore adds a durable refusal marker (a `kandev_meta` key) that startup checks and refuses on. The marker value is a required enforcement level. A binary refuses when its supported level is lower; WO-00 itself supports level 0, so it refuses level 1 and later formats can raise it. Set and clear are computed transactionally from the global existence of any intent, pin-finalization obligation or retained protected (proof-required) stream, never per session. Factory reset clears the marker only together with the intent store. Supported rollback stays available when none exist; before downgrading, operators settle cancellations and stop surviving agents, as the public docs state. WO-00 ships in a published release (stable or nightly) before WO-01 and WO-02 merge; that release gate is a plan dependency. Until the gate is in the baseline, a downgrade to an earlier release is unprotected beyond the agentctl refusal and the public documentation, which is the stated residual risk.
 - Independently of the backend, agentctl refuses reclaim, shutdown and destructive control calls for a pinned instance from a backend that has not negotiated the capability, so an old backend cannot erase retained proof.
 - Public documentation states that cancellations must settle before downgrading.
 
@@ -40,7 +44,11 @@ On the unacknowledged and `write_broken` paths, the escalation helper must not c
 
 ## Stream disconnect during quarantine
 
-Without the reusable `cancelEscalatedPromptGeneration` marker, a disconnect of the quarantined generation would take the generic failure path. Add `handleStreamDisconnectWithAttempt` and `publishStreamDisconnectError` to the fenced paths: while pending or quarantined, persist ordered journal frames but defer failure projection to the exact owner. The disconnect neither fails the session nor publishes `AgentFailed`, and keeps the submission for exact settlement.
+Without the reusable `cancelEscalatedPromptGeneration` marker, a disconnect of the quarantined generation would take the generic failure path. Key the fence on execution quarantine or a pending intent, not on one generation. Fence `handleStreamDisconnectWithAttempt` and `publishStreamDisconnectErrorWithAttempt`, including generation-0 uncertain failure and the `Failed` status fallback, the numbered branch's turn-change finish and completion, and the other callers (workspace rebind and runtime replacement). Persist ordered journal frames but defer failure projection to the exact owner. The disconnect neither fails the session nor publishes `AgentFailed`, and keeps the submission for exact settlement.
+
+## Other stop and restart entry points
+
+While an intent or pin-finalization obligation is unfinished, these return `cancellation_in_progress`: workspace rebind (`RebindWorkspaceForSession`), user context reset (`ResetAgentContext`), `RestartAgentProcess` and any model-switch restart. `StopAgentWithReason` defaults to refuse-or-defer for every reason except an explicit allowlist of authorized supersession reasons: user session Stop and user task Stop. Executor-policy drain, transient retry relaunch, dynamic route fallback, copilot grant recovery, coordinator MCP stop, plugin exact stop, failure cleanup, startup missing-session cleanup and workflow profile lifecycle are deferred, never supersession. A test iterates every reason. The repository delete path and `models.RowMustBePreserved` also refuse `executors_running` row deletion while an intent or obligation exists, except for authorized supersession.
 
 ## Deletion, archive and reset outcome
 
@@ -52,4 +60,4 @@ A refused session, task, workspace, archive or reset operation returns a typed `
 
 ## Test mechanisms
 
-E2E-only knobs live in the `e2eTuning` block of `profiles.yaml` and reach the backend through the existing environment path, never in dev or prod: a settlement-hold file barrier, a post-idle settlement failure injector, and a mock-agent PID file. They are listed in the plan inventory.
+E2E-only knobs live in the `e2eTuning` block of `profiles.yaml` and reach the backend through the existing environment path, never in dev or prod: a settlement-hold file barrier, a post-idle settlement failure injector, and a mock-agent PID file. They are inert unless armed per test by a file or session-ID marker, and the PID file path is scoped to the session. They are listed in the plan inventory.
