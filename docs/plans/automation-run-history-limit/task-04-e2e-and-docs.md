@@ -91,6 +91,9 @@ document the setting in the public automation guide.
 - Document that pruning covers Worktree, Local, SSH and workspace-free tasks,
   keeps tasks on other executors, and protects Kandev-managed writers only;
   writes from outside Kandev after the final check can be lost.
+- Document that, with shared retention on PostgreSQL, Worktrees created
+  before the upgrade are kept rather than pruned, and that pruned Kanban
+  cards and open task views close with an automatic-deletion notice.
 
 ## ASCII UI preview
 

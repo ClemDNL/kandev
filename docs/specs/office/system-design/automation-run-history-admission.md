@@ -19,7 +19,7 @@ in force.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Ordinary publication and launch; Managed delivery settlement; Unscoped reset |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Ordinary publication and launch; Plugin webhook dispatch; Managed delivery settlement; Unscoped reset |
 
 ## Ordinary publication and launch
 
@@ -68,6 +68,20 @@ empty `task_id` alone. Only the exact token-checked proven non-launch
 transition can clear it under the automation row fence, and only before any
 accepted operation. A proven legacy taskless non-launch keeps its historic
 redelivery behavior. Unknown acceptance stays deduplicated.
+
+### Plugin webhook dispatch
+
+Plugin deliveries do not keep a second, unfenced claim. Under the writer
+fence, the receipt's `dispatch → processing` transition and consumption of
+the common exact-run claim commit in one transaction. The receipt records
+the same owner incarnation and attempt token. Completion
+(`CompletePluginWebhookRun`) compares that token and exact run.
+`recoverWebhookClaims` no longer fails every `processing` receipt on
+startup: it settles only receipts whose owner incarnation is proven gone
+under the ordinary claim's owner-liveness rule. A live peer's claim
+continues. A dead owner's indeterminate claim is marked failed without
+repeating task creation, as today. The body-digest receipt and its
+seven-day TTL stay independent.
 
 ## Managed delivery settlement
 
@@ -128,6 +142,12 @@ keep the existing uniform 200: a filtered skip must be durably recorded
 before acknowledging it. Manual Run reports a typed conflict. Schedule and
 provider pollers defer without advancing the occurrence past the gate;
 already accepted plugin deliveries remain in their durable queue for retry.
+For the plugin worker, reset-busy is a non-attempt: check the gate under the
+writer fence before `reserveWebhookAttempt` spends budget, and reschedule
+`next_attempt_at` with bounded backoff without incrementing
+`attempt_count`, changing state, or dropping the payload or occurrence.
+A dispatch already admitted into the frozen reset cohort follows the cohort
+rules below.
 Receipt-only reset keeps its separate empty-history precondition.
 
 GitHub App push and completed check-run deliveries are acknowledged by a

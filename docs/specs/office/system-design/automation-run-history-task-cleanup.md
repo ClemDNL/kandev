@@ -40,49 +40,11 @@ It uses the task system's existing cleanup queue without adding a second queue.
   preflight without discard consent.
   The automatic retention job disables configured repository/workspace/session
   cleanup scripts for **all** providers, local and remote, including effects
-  triggered by stopping the runtime. Local worktree removal goes through the
-  existing pinned identity/no-discard audit and rechecks dirt and identity
-  at destructive I/O; never execute a script with the worktree pathname as
-  its working directory. Replaced paths, late changes and unverified handles
-  cannot authorize removal or success. This is a retention-only disposition:
-  ordinary manual task deletion keeps its hooks.
-  Every Git inspection in retention preflight and in the committed removal
-  audit uses the callback-safe primitives in `worktree/preservation.go`
-  (`--no-optional-locks`, `core.fsmonitor=false`,
-  `core.untrackedCache=false`) and fails closed on external clean/process
-  filters via `rejectPreservationFilters`. Plain `git status` from
-  `InspectDirtyWorktrees` or `verifyCheckoutClean` must not run for
-  retention. Keep the cleanup audit's identity, registration and dirt checks.
-  The retention cleanliness verdict is separate from the preservation status
-  projection, which ignores submodules. Recursively verify every populated
-  submodule with the same callback-safe status, filter refusal and dirt
-  check, and require its HEAD and local branch tips to be reachable from a
-  remote-tracking ref. Any nested Git directory that is not a registered
-  submodule, or any submodule that cannot be verified, fails closed. Top-level
-  status or branch redundancy never implies nested safety. The preflight,
-  the committed-removal audit and overlapping legacy removal use this verdict.
-  At reservation, persist the workspace directory incarnation (device,
-  inode and birth time where available, plus the worktree admin-directory
-  identity) with the cleanup job. Every physical effect, including the first
-  audit after restart, compares a freshly pinned handle with that evidence.
-  Path, branch/HEAD, registration and the task-root marker are insufficient.
-  A mismatch or missing evidence keeps a blocked job and never finalizes
-  inventory.
-  Host Worktree workspaces are supported under the maintainer decision on
-  issue #5804 (option 1). The guarantee covers Kandev-managed writers only.
-  The idle predicate and task-row admission barrier exclude live turns,
-  pending interactions, admitted or running shells (including script
-  shells), and new launches from the final check through removal. Removal
-  reuses the existing fail-closed audited worktree path without discard
-  consent: pinned directory identity, worktree registration and HEAD
-  verification, refusal of dirty or unverifiable state, and the existing
-  safe branch disposition that never force-deletes a branch carrying commits
-  not reachable elsewhere. A refusal before commit keeps the task and run;
-  after commit it keeps the bytes and the recoverable cleanup job.
-  Processes outside Kandev (an editor, terminal, or other host program)
-  are not fenced; an out-of-band write after the final destructive recheck
-  can be lost. Public docs and the plan state this boundary. Write isolation
-  and isolated workspace provisioning are out of scope.
+  triggered by stopping the runtime. This is a retention-only disposition:
+  ordinary manual task deletion keeps its hooks. Host Worktree removal, its
+  cleanliness verdict, directory incarnation, Git effects and upgraded
+  inventory are specified in
+  [Worktree removal](automation-run-history-worktree-removal.md).
   Before deleting an SSH-backed task, verify each SSH task directory in the
   prepared inventory with a read-only ownership and cleanliness probe,
   including SSH-only tasks without a local worktree row. A present directory
@@ -126,12 +88,8 @@ It uses the task system's existing cleanup queue without adding a second queue.
   result on the custodian may settle it. Report the placement block without
   attempting cleanup there. Outside shared retention, keep the previous
   legacy placement contract.
-  When legacy removal targets an overlapping candidate (its automation has
-  an enabled history policy), it uses the retention disposition while
-  holding the shared reservation: callback-safe no-discard audit including
-  dirt checks even with `removeBranch=false`, no configured cleanup hook,
-  and inventory retained on refusal. Count and ranking are unchanged;
-  non-overlapping legacy removal keeps its current behavior.
+  Overlapping legacy removal uses the retention disposition in
+  [Worktree removal](automation-run-history-worktree-removal.md#overlapping-legacy-removal).
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -205,15 +163,25 @@ It uses the task system's existing cleanup queue without adding a second queue.
 - Direct workspace mutations are writers too. Inventory every backend path
   that mutates a task workspace through agentctl or the host checkout,
   including the file editor (`ApplyFileDiff` and other file writes in
-  `workspace_file_handlers.go`), Git operations in `git_handlers.go`,
+  `workspace_file_handlers.go`), streaming uploads in
+  `workspace_file_http_handlers.go`, Git operations in `git_handlers.go`,
   `manager_workspace_branch.go`, the task changes coordinator, provider
   PR/merge/fork helpers that touch the checkout, and canvas authoring
   writes. Before calling the client, each records an admission against the
   owning task under the shared task-row fence. It holds the admission until
-  authoritative completion. An uncertain RPC result keeps admission until
-  the execution is stopped or the operation is confirmed finished. A client
-  lease pins only the client, so it is not admission. A losing writer fails
-  before issuing the RPC; a winning writer keeps the task.
+  authoritative completion; a streaming upload holds it until the upload
+  settles. An uncertain RPC result keeps admission until the execution is
+  stopped or the operation is confirmed finished. A client lease pins only
+  the client, so it is not admission. A losing writer fails before issuing
+  the RPC; a winning writer keeps the task.
+- Cold execution ensure and recovery are admissions too. The shared
+  `GetOrEnsureExecution` path, controller creation and workspace admission
+  (`manager_workspace_admission.go`) take a reciprocal admission bound to
+  the task, environment and executor incarnation before any side effect,
+  for every executor including SSH and repository-free environments that
+  have no Worktree recovery claim. Hold it through authoritative creation
+  settlement. Repeated read-only checks are not a reservation. A reserved
+  task rejects the ensure before it creates an executor or controller.
 - Kandev-managed processes are writers for their lifetime. This includes
   non-PTY commands from `process_runner.go` (dev servers, scripts) and the
   embedded code-server from `vscode_handlers.go`, including instances
@@ -258,7 +226,8 @@ It uses the task system's existing cleanup queue without adding a second queue.
 The retention worker uses an explicit provider allowlist, not the normal
 `performTaskCleanup` provider fallback:
 
-- Host Worktree, through the audited removal above.
+- Host Worktree, through
+  [Worktree removal](automation-run-history-worktree-removal.md).
 - Local executor tasks. The retention job never removes the selected
   checkout or folder, which the task does not own. If the inventory shows any
   other task-owned data-bearing resource, refuse before commit.
@@ -308,6 +277,8 @@ recorded placement. Do not build a path under the current backend's home
 for an unknown or foreign resource. If the task spans private homes or
 placement is unknown, refuse full deletion and keep its last ownership
 record. Compatible peers can still run retries and keep ordinary local work.
+Upgraded inventory without recorded placement follows
+[Worktree removal](automation-run-history-worktree-removal.md#upgraded-inventory).
 After a committed job, missing or changed placement blocks cleanup while
 preserving the original inventory; only absence under the verified original
 placement proves completion. Adopting relocated storage requires

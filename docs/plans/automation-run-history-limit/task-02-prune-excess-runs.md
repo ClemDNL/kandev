@@ -25,6 +25,7 @@ system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
   - ../../specs/office/system-design/automation-run-history-task-cleanup.md
   - ../../specs/office/system-design/automation-run-history-admission.md
+  - ../../specs/office/system-design/automation-run-history-worktree-removal.md
 ---
 
 # Task 02: Prune excess runs
@@ -145,6 +146,18 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   accept the publish but fail the peer handoff (transient workspace reader
   error), while a peer browser stays connected and idle. With no later firing
   or navigation, gateway notice reconciliation refreshes it within 15 s.
+  Start a gateway with no baseline, have its browser read stale history,
+  commit a prune and drop its hint before the first notice read: that first
+  read still refreshes the browser within one interval plus coalescing.
+  With a process-local ordinary bus and a peer gateway, prune a task shown as
+  a visible Kanban card and open in a task route on the peer, including a
+  crash before `task.deleted` publishes: the card disappears and the route
+  leaves with the `automation_retention` reason.
+  In a previous/current database fixture, enable a limit after upgrade on a
+  standalone backend with a verifiable pre-upgrade Worktree and on shared
+  retention with an unstamped one. Assert the first is pruned under its
+  captured incarnation and the second, and an ambiguous one, keep task, run
+  and files with a logged reason.
   Validate the coordinated cutover in an isolated previous/current writer
   fixture (`TestAutomationRetentionCutover`, backendapp). Exercise a legacy
   writer still connected before cutover and reconnect afterward with the old
@@ -175,9 +188,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Use the real SSH materialization, tracked/persisted stop and removal paths:
   pause after preflight, replace or dirty the directory, and verify neither
   scripts nor deletion touch it. Include a clean successful removal.
-  Admit a Kandev-managed SSH shell after preflight and before removal:
-  the task, run and bytes stay. An out-of-band write before the final
-  reclaim recheck keeps the bytes and the recoverable job.
+  Admit a Kandev-managed SSH shell before reservation: the task, run and
+  bytes stay. After reservation, a new shell is rejected without any runtime
+  call. An out-of-band write before the final reclaim recheck keeps the
+  bytes and the recoverable job.
   Pause real local worktree cleanup after audit, substitute the path, and
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
@@ -189,6 +203,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   hidden from parent status: preflight refuses with task, run and nested
   bytes intact; if it first appears before the final recheck, the committed
   job stays pending. A clean, pushed submodule control is removed.
+  Hide a tracked change behind assume-unchanged, and a materialized
+  skip-worktree file outside sparse checkout: both refuse. Give a clean,
+  pushed submodule a local-only stash, and the worktree a local-only
+  `refs/worktree/*` ref: both refuse at preflight and at the final recheck.
+  A sparse checkout with unmaterialized skip-worktree paths stays eligible.
+  Add an unrelated stale registration in the same repository: retention
+  removal leaves it. A reference-transaction hook canary never runs during
+  branch deletion or compaction. A replacement object that makes a ref
+  appear to contain the branch commit does not prove redundancy; the branch
+  stays.
   At a barrier after preflight, attempt a session launch and a shell
   admission on a real host Worktree: both are refused or keep the task.
   Dirty the worktree before the destructive recheck: bytes and the job
@@ -201,6 +225,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Race a real file save and a real Git commit/pull against reservation in
   both orders: a winning writer keeps the task; a losing writer never sends
   its RPC. Hold an uncertain RPC result: the task stays until confirmation.
+  Race a cold read/ensure on a parked session and an HTTP streaming upload
+  against reservation in both orders, on SSH and on a repository-free
+  environment without a recovery claim: a reserved task creates no executor
+  or controller, and an upload winner keeps the task until it settles.
   Configure an fsmonitor canary and an external clean filter: aborted
   preparation and the committed-removal recheck invoke neither, refuse the
   filter, and leave the index bytes unchanged.
@@ -233,6 +261,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   hidden and visible automation tasks, including restart and replay: the
   hidden task is deleted once, the visible task and workspace survive, and
   both run rows are removed.
+  Start a second backend while the first is paused after the plugin worker's
+  claim and before task binding: the live owner continues and completes once.
+  Kill the first owner instead: the successor marks the claim failed without
+  a second task. Hold a reset past the old retry horizon on a controlled
+  clock with a pending plugin receipt: attempts are not spent, the payload is
+  kept, and exactly one dispatch follows release.
   For unscoped delete-all, pause after writer-side authorization/cohort
   admission and exercise late protected and unprotected firings from a peer.
   No post-snapshot task is swallowed. Mix a foreign receipt with an active

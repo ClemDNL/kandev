@@ -36,7 +36,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   handling and `canSave` validity.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
-  the narrowed channel listener type.
+  the narrowed channel listener type. The same handler refetches Kanban
+  membership once per workspace per coalescing window and revalidates an
+  open task route through `reconcileTaskMembership`; a missing task leaves
+  the route with the localized `automation_retention` deletion reason.
 - Subscribe the editor's Recent Runs table through `useAutomationRuns`.
   Persist one scoped invalidation during a guarded read/manual delete and
   consume it after reconciliation. Test successful and failed delete, stale

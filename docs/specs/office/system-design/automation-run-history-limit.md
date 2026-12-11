@@ -132,12 +132,22 @@ or actor, and do not add an import path.
   `seq` under the automation row lock already held. Rows are not deleted on
   publish; automation or workspace deletion removes them. The NATS publish
   is only a fast hint. Each gateway with authorized clients in a workspace
-  reads that workspace's notice rows every 15 s and keeps the last `seq`
-  per automation. The first read is a baseline. A later advance or new row
-  emits the same scoped `automation.runs.pruned` through the same
-  fail-closed audience checks. A crash before publish, a lost handoff, or
-  a transient reader error therefore converges without reconnect or a new
-  firing. Duplicate hints are harmless and go through the 300 ms coalescer.
+  reads that workspace's notice rows every 15 s. Its first successful read
+  (and the first after the workspace had no authorized clients) emits a
+  hint for every present row; later reads emit for advanced or new rows.
+  Advance the remembered `seq` only after the audience lookup and fanout
+  succeed (a result-returning variant of `BroadcastToWorkspaceOrDrop`); a
+  lookup error keeps it for the next read. A crash before
+  publish, a lost handoff or a transient reader error therefore converges
+  within one read interval. Hints use the same fail-closed audience checks
+  and the 300 ms coalescer; duplicates are harmless.
+- Pruned task deletions publish `task.deleted` with reason
+  `automation_retention`. Because that event can be process-local or lost,
+  the web handler for `automation.runs.pruned` also refetches the
+  workspace's Kanban membership (coalesced per workspace) and revalidates
+  an open task route through `reconcileTaskMembership`. A task found
+  missing leaves its route and shows the same reason. The workspace event
+  carries no task or run IDs.
 - `ws.ActionAutomationRunsPruned = "automation.runs.pruned"`, forwarded by a
   `SystemEventBroadcaster` subscription modelled on
   `subscribeAutomationRunCreated`: it copies only `workspace_id` and
@@ -282,7 +292,9 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    the writer fence; later admissions defer without success or key consumption.
 
 Task reservation, shared transaction, and cleanup recovery are specified in
-[automation run history: task cleanup](automation-run-history-task-cleanup.md).
+[automation run history: task cleanup](automation-run-history-task-cleanup.md);
+host Worktree removal in
+[automation run history: Worktree removal](automation-run-history-worktree-removal.md).
 
 ### Preserve admission evidence
 
