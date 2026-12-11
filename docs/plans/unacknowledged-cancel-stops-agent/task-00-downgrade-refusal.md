@@ -9,6 +9,7 @@ requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
 acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.11
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.13
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-fences.md

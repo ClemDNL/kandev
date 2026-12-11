@@ -8,7 +8,7 @@ owners:
 ---
 # Unacknowledged Cancellation Halts the Agent Requirements
 
-This file holds REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.12); the next free criterion number is 002.13.
+This file holds REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.13); the next free criterion number is 002.14.
 
 ## Overview
 
@@ -56,7 +56,7 @@ and preserve the workspace and sibling executions; 002.11 is installation-wide.
   cancel control remain available, and a retry reattempt or reconfirm it.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7:** Desktop and phone
   composers shall show the existing cancelling state until the stop and
-  reconciliation finish, then the idle composer, with no new control or copy.
+  reconciliation finish, then the idle composer, with no new composer control or copy.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged or retryable
   cancellation is unfinished, deleting, archiving, resetting context or
   environment, rebinding, restarting the agent process or switching its model,
@@ -74,6 +74,11 @@ and preserve the workspace and sibling executions; 002.11 is installation-wide.
   downgrade-type in-app updates shall be refused
   with a typed, localized "stop agents and drain" error; strict upgrades proceed, and an explicit
   operator override forfeits the unfinished state.
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.13:** A binary that predates
+  unfinished exact-cancel state shall refuse to start or run maintenance
+  against a store holding it; restore and factory reset are refused while an
+  intent or obligation is unfinished, with a bounded-forfeit or
+  `accept-downgrade` escape.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.12:** Session or task Stop
   may supersede an unfinished cancellation and shall record in the backend
   log that process exit is unverified when it could not be proven.

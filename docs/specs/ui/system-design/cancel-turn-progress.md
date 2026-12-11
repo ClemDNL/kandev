@@ -108,4 +108,4 @@ and verify the lower new-epoch settled revision clears the control.
 
 ## Related decisions
 
-- [ADR-2026-08-03: Keep Cancellation Progress Backend Owned](../../../decisions/2026-08-03-backend-owned-cancellation-progress.md)
+- [ADR-2026-08-03: Keep Cancellation Progress Backend Owned](../../../decisions/2026-08-03-backend-owned-cancellation-progress.md), partly superseded by [ADR-2026-12-08](../../../decisions/2026-12-08-unacknowledged-cancel-stops-agent.md)

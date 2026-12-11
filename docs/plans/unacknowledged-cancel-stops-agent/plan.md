@@ -41,7 +41,7 @@ the [cancelled-turn design](../../specs/tasks/system-design/workflow-cancelled-t
 The intended behavior was missing from requirements. Criterion 001.1 says that
 a cancelled turn stops, but the failure modes allowed escalation to reconcile
 locally without stopping a working agent. This package adds
-REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.12) and
+REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.13) and
 amends the escalation failure mode to reference it. The
 [exact stop design](../../specs/tasks/system-design/unacknowledged-cancellation-stop.md)
 extends the shared cancellation coordinator.
@@ -373,6 +373,8 @@ Round 45 (reviewed `61d76af701`, zero consecutive clean reviews): an updater adm
 Round 46 (reviewed `57755f74fe`, zero consecutive clean reviews): refusals narrowed to unacknowledged or retryable intents, draft failure and closed latch fall back to legacy with a warning, the updater latch tied to the apply guard, dead-harness streams recorded at startup, flag-off admission guard, retention exclusion, a shared i18n mapping, verification selectors.
 
 Round 47 (reviewed `622c34e945`, zero consecutive clean reviews): all refusals narrowed to the Gate-scope states, the updater helper reads the marker unlocked with a non-strict-only latch released on every error and an explicit timer, one closed-latch rule, per-package verification, accept-downgrade forfeit-release before clearing, explicit flag mutability, the 2026-08-03 ADR left unchanged, requirement mapping and idle-cancel guard specs.
+
+Round 48 (reviewed `899bb01a0d`, zero consecutive clean reviews): WO-02 matches the updater latch design, the latch is never released by timeout while the helper may swap and the check and close are atomic, the flag is mutable, cancellation consumers are inventoried, restore and reset escape for stuck obligations, new copy named consistently, ADR cross-references, staged `EnsureMetaTable`, AC-002.13.
 
 ## Dependency order
 

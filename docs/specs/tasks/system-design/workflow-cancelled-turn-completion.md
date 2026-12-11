@@ -236,6 +236,6 @@ Existing [cancellation responsiveness](../../../plans/turn-cancellation-responsi
 
 The existing [backend-owned progress decision](../../../decisions/2026-08-03-backend-owned-cancellation-progress.md)
 and [explicit cancellation decision](../../../decisions/2026-08-02-explicit-user-cancel-completion.md)
-remain authoritative. This local repair preserves their contracts; its rationale fits this design.
+remain authoritative, except where ADR-2026-12-08 partly supersedes the backend-owned progress decision. This local repair preserves their contracts; its rationale fits this design.
 The [unacknowledged cancellation decision](../../../decisions/2026-12-08-unacknowledged-cancel-stops-agent.md)
 governs REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.
