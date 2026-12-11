@@ -172,6 +172,7 @@ Stall specs (`tests/session/stall-notice-recovery.spec.ts` and mobile): the unce
 
 Acknowledged/same-process guards:
 
+- Desktop/mobile `cancel-turn-availability.spec.ts` (idle cancel visibility after settlement).
 - `tests/chat/message-queue.spec.ts` Send now with hold `8s` and join `12s`.
 
 - Desktop/mobile `mcp-pending-changes.spec.ts` and

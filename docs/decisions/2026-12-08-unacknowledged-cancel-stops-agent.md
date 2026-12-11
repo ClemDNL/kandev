@@ -73,7 +73,7 @@ supersede an in-flight turn cancel and keeps its existing outcome.
   verified process exit and matching delivery settlement; it never replays
   the old prompt or falls back to generic runtime teardown.
 
-- This decision partly supersedes the restart amendment of [ADR-2026-08-03](2026-08-03-backend-owned-cancellation-progress.md): the Cancelling control now also covers the retryable idle window.
+- This decision partly supersedes [ADR-2026-08-03](2026-08-03-backend-owned-cancellation-progress.md). Revisions are scoped to an authenticated backend epoch instead of process-local counters across reconnect, exact cancellation can reproject progress from its proven durable owner, and the Cancelling control also covers the retryable idle window; legacy cancellation still does not survive restart.
 
 ## Alternatives Considered
 

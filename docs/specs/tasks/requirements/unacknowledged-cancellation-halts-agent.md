@@ -24,7 +24,7 @@ For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or a prompt or cancel write is fenced as broken, not on lost completion alone. ACP v2
 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8, 002.10 and
 002.12 apply to qualified launches (standalone, contained, exact-stop flag on;
-a draft-write or proof-store failure falls back to legacy cancel with a warning)
+a draft-write failure, proof-store failure or closed admission latch falls back to legacy cancel with a warning)
 and preserve the workspace and sibling executions; 002.11 is installation-wide.
 
 #### Acceptance criteria
@@ -57,7 +57,7 @@ and preserve the workspace and sibling executions; 002.11 is installation-wide.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7:** Desktop and phone
   composers shall show the existing cancelling state until the stop and
   reconciliation finish, then the idle composer, with no new control or copy.
-- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged or retryable
   cancellation is unfinished, deleting, archiving, resetting context or
   environment, rebinding, restarting the agent process or switching its model,
   restoring a backup or factory resetting shall be refused as cancellation in

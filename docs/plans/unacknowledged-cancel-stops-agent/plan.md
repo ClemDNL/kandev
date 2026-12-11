@@ -372,6 +372,8 @@ Round 45 (reviewed `61d76af701`, zero consecutive clean reviews): an updater adm
 
 Round 46 (reviewed `57755f74fe`, zero consecutive clean reviews): refusals narrowed to unacknowledged or retryable intents, draft failure and closed latch fall back to legacy with a warning, the updater latch tied to the apply guard, dead-harness streams recorded at startup, flag-off admission guard, retention exclusion, a shared i18n mapping, verification selectors.
 
+Round 47 (reviewed `622c34e945`, zero consecutive clean reviews): all refusals narrowed to the Gate-scope states, the updater helper reads the marker unlocked with a non-strict-only latch released on every error and an explicit timer, one closed-latch rule, per-package verification, accept-downgrade forfeit-release before clearing, explicit flag mutability, the 2026-08-03 ADR left unchanged, requirement mapping and idle-cancel guard specs.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's

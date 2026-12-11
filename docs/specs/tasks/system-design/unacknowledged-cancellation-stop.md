@@ -317,7 +317,8 @@ Deletion (session, task/tree and workspace), archive/cascade and environment
 reset do not supersede cancellation. Reserve the real affected environment
 and incarnation scopes against exact intent creation before side effects.
 An intent CAS refuses an existing destructive claim; admission refuses an
-unfinished intent or pin-finalization even after process reap and early idle.
+unacknowledged or retryable intent (Gate scope, fences design) even after
+process reap and early idle.
 Use the existing reset/cleanup ownership generations with this guard;
 already queued workers must acquire and revalidate it before generic stop,
 provider or worktree teardown. Defer that cleanup on conflict without
