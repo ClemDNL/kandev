@@ -60,9 +60,15 @@ frame writer (see `server/acp/connection.go`); identify the single armed
 pre-wire attempt and its RPC ID on that connection. A cancellation that wins
 before the writer claims the frame revokes the reservation and suppresses
 the write even if the SDK goroutine starts later. Hold that arm until the old
-sender drains so it cannot consume a successor's slot. A write in progress
-must finish or report uncertainty using a bounded wait; partial or uncertain
-write is not unsent evidence.
+sender drains. If an admitted write fails partway or stalls past the peer's
+write budget, irrevocably close/fence the exact provider transport with
+bounded I/O interruption, including its writer. Persist `write_broken` for
+that operation/process after the fence: it authorizes the same exact stop
+as timeout without sending `session/cancel` on the poisoned pipe. Never
+infer acknowledgement, unsent work, or lack of effects. Treat its delivery
+as unknown under existing recovery. Qualify only transports whose writer can
+be revoked without waiting for SDK callbacks. Backend timeout alone is not
+this peer proof.
 
 A reserved steer never displaces a written predecessor for cancellation.
 Publish the foreground ownership transition only when the successor's frame
@@ -197,9 +203,9 @@ unchanged. Live and recovered join paths consume the same deterministic
 cancellation status and workflow receipts; they never send cancellation twice.
 
 An acknowledged or proven unsent outcome takes its normal settlement path
-and uses the receipt exchange above. On a committed peer timeout,
-quarantine is sticky for the abandoned execution; return
-`ErrCancelNotAcknowledged` even when local cleanup returns nil or a deadline.
+and uses the receipt exchange above. A committed peer timeout or verified
+`write_broken` outcome quarantines the abandoned execution. Return the
+typed peer cause even if local cleanup succeeds or hits a deadline.
 On an unresolved sent outcome retain the pending intent and both admission
 fences, but do not claim a timeout or run the stop without the peer result.
 While pending, hold state-changing terminal projection until the outcome is
@@ -260,7 +266,7 @@ the quarantined execution.
 
 Both `cancelAgentWhileUnlocked` and `cancelAgentWhileUnlockedForPrompt`
 consume the same captured outcome. They proceed on exact proof regardless of
-any local error joined to the peer timeout. Use the existing exact teardown
+any local error joined to the peer result. Use the existing exact teardown
 claim for arbitration, with `preserveActiveTurn=true` and token-scoped
 completion/deletion. The generic `cleanupCompleted` bit, `NotFound`, a bare
 `STOPPED` row, and missing registration are not exit evidence. Check
@@ -288,13 +294,15 @@ settlement, or permission to replay. If Stop's cleanup fails, the Stop
 owner retains its existing recovery obligation; do not restart the losing
 cancellation or reset the session to input-ready.
 
-Session deletion does not supersede this operation. Under the same exact
-ownership guard, reject deletion (including post-reap idle with no registered
-execution) until the intent and pin-finalization obligation are gone. Check
-again in the deletion transaction before incarnation removal or delivery
-retirement; use the same session/incarnation write fence as intent creation.
-Do not invoke generic teardown, mutate the session, or discard evidence on
-this retryable conflict.
+Session, task/tree and workspace deletion do not supersede cancellation.
+Refuse them at service admission (before teardown or secret cleanup) and
+the common transactional incarnation retirement boundary, including cascades.
+Reserve the deletion scope against exact intent creation before external work;
+the intent CAS checks that ancestor guard. Recheck all affected session
+incarnations in the transaction before
+delivery retirement or deletion. Unfinished intents or pin finalizations
+conflict even on post-reap idle rows with no registered execution. Preserve
+records, credentials and evidence on refusal.
 
 Send `POST /api/v1/agent/stop-exact` to the authenticated instance with the
 operation ID, manager and process generation. This route cannot degrade to
@@ -342,35 +350,17 @@ recovery block. The ordinary resume gate continues to honor those blocks.
 | --- | --- |
 | Whole foreground cohort proven unwritten | Invalidate the reservation and terminally cancel the captured accepted submission with a proven-unsent outcome. Suppressing an unwritten steer alone does not qualify. |
 | Timeout-local abandonment and exact process reap | Tag the matching `interrupted_unknown` transition with the operation and current revision. An exact transaction may settle that causal row (or matching still-live row) as cancelled after reap, with idempotent terminal insertion. |
+| Peer `write_broken` and exact process reap | Stop the fenced process and seal the stream; retain any uncertain submission with its exact owner and existing explicit recovery block. Do not retry the partial request. |
 | Retained genuine terminal | Keep it and reconcile matching SQL evidence; never replace it with a synthetic result. |
 | Journal-enabled synthetic RPC with no submission | Bind receipt to captured process, stream/incarnation/harness and RPC revision. After reap, confirm the peer's exact ordered stream terminal/seal watermark in SQL; no submission or submission effect is fabricated. |
 | Other or unproven unknown | Keep uncertainty and recovery blocks; don't relabel it using generic `CancelSubmission` or replay it. |
 
-Gate actual cumulative release for every exact-capable journal stream from
-authenticated stream admission, **independently of whether a cancel or pin
-is present**. Record this policy on the stream; reconnect and the legacy
-ACK endpoint cannot bypass it. Ordered frame and cursor commits can continue:
-allow a moving contiguous prefix of SQL-proven nonterminal frames, but not
-the first unresolved terminal/seal, even if a duplicate or higher frame
-is queued. At the peer, atomically validate and clamp the release against the
-journal's current first unresolved terminal/stream seal in the same writer
-transaction that advances the watermark. An HTTP ACK can be queued before
-SQL intent and arrive before the first exact WS frame; enforce this rule then
-as well. Release a terminal only with exact SQL outcome/sequence read-back
-bound to the captured stream. Earlier terminals
-use their own evidence-only SQL settlement, never the active cancellation's
-receipt or domain effects. If the target terminal has not been appended,
-confirmed prefixes can still free capacity.
-Keep the existing terminal reserve available for the exact terminal/seal;
-neither discard output nor bypass earlier ordered appends. Treat actual
-storage failure as unresolved, not as release authority.
-
-Use the same gate for `deliveryAckSender` (including already-queued,
-duplicate, expiry or higher frames), retained replay and native-resume
-release. Preserve the higher requested watermark across a clamp for
-resend after proof. A committed cursor alone or nil/no-op
-`SettleAgentDeliveryTerminal` is not terminal proof. Fence generic reconnect
-reconciliation and
+Use [proof-required journal release](../../platform/system-design/proof-required-journal-release.md)
+on negotiated streams. Its unconditional terminal/seal proof gate protects
+queued ACKs before an intent reaches the peer, while verified ordinary
+prefixes still free capacity. A synthetic exact stop uses the same
+submissionless receipt as ordinary submissionless completion. During
+cancellation fence generic reconnect reconciliation and
 `reconcileAgentDeliverySettlements` including its outbox worker under the
 same durable owner (not just terminal callbacks): no premature queue/Send now
 claim acknowledgement, recovery-notice clearing or state/turn convergence.
@@ -438,7 +428,7 @@ same revision/epoch ownership. Excluded composers still hide the control.
 ### Deadlines and resume
 
 Keep the original cancel-RPC deadline and release the session guard for
-transport. For a typed timeout, use one detached 30s
+transport. For either exact stop authorization, use one detached 30s
 `cancellationOperationTTL` for first relock plus stop. Use a fresh bounded
 settlement budget for second relock, journal and SQL recovery, and
 source-specific state writes/action admission. An expired relock still CAS-

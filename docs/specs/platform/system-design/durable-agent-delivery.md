@@ -448,6 +448,7 @@ Reuse existing SQL generation, submission, queue-claim, cursor, and effect recor
 No new table is required by this design.
 Any implementation-driven schema extension requires owner registration, SQLite fresh/replay/upgrade coverage, and PostgreSQL behavior evidence.
 Preserve retained journals during compatible upgrades and supported rollback.
+For protected streams, see [proof-required release](proof-required-journal-release.md).
 
 Shared recovery controls apply ownership guards before offering native replacement or context continuation.
 Durable uncertainty keeps Stop and state-only retry available on desktop and mobile.

@@ -8,19 +8,26 @@ depends_on:
 plan: "plan.md"
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
+  - REQ-PLATFORM-DURABLE-AGENT-DELIVERY-004
+  - REQ-PLATFORM-DURABLE-AGENT-DELIVERY-005
+  - REQ-PLATFORM-DURABLE-AGENT-DELIVERY-007
 acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
+  - AC-PLATFORM-DURABLE-AGENT-DELIVERY-004.1
+  - AC-PLATFORM-DURABLE-AGENT-DELIVERY-005.4
+  - AC-PLATFORM-DURABLE-AGENT-DELIVERY-007.2
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/platform/system-design/proof-required-journal-release.md
 ---
 
 # Task 02: Stop the agent after an unacknowledged cancel
 
 ## Summary
 
-When lifecycle cancellation reports `ErrCancelNotAcknowledged`, the shared
+When lifecycle proves `ErrCancelNotAcknowledged` or a fenced broken write, the shared
 cancellation operation stops the captured agent execution before the existing
 reconciliation settles the session as `WAITING_FOR_INPUT`. This applies to
 every cancellation source.
@@ -79,10 +86,10 @@ every cancellation source.
   fails closed. Tombstone before release of the reclaim pin. Atomically
   clear the SQL fence and persist a pin-finalization obligation, then release
   that pin idempotently; keep it across tombstone-reply loss.
-- Before session delete quiescence and again at the durable deletion
-  transaction, refuse unfinished exact intents and pin finalizations even
-  if `WAITING_FOR_INPUT` has no registered execution. Share the same
-  session/incarnation fence; no delivery retirement or generic stop occurs.
+- Before session, task/tree or workspace deletion side effects and again at
+  transactional incarnation retirement, refuse unfinished intent or pin work.
+  Fence ancestor admission against concurrent intent CAS; retain credentials
+  and delivery/peer evidence on conflict.
 - Bind durable logical submission ownership across steer handoff. A
   displaced predecessor's nil return is nonterminal; the latest revision's
   timeout and terminal reach the same submission even outside the ordinary
@@ -172,11 +179,13 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRetirementFinalizationSurvivesReapSweep` | Commit peer tombstone, lose reply, run idle and unowned sweep, reopen. Recover proof, clear fence and release entry once, then release reclaim pin via durable finalization |
 | `TestExactAgentStopPreservesCancelledTurnChanges` | Real checkout with distinct pre-stop and successor edits; capture before successor. Interrupted checkpoint yields typed unavailable, not late misattribution |
 | `TestCancelAgent_UnacknowledgedRetryAfterEarlyIdle` | Fail post-idle settlement or retirement without backend restart; idle retry resumes exact checkpoint and admits one follow-up |
-| `TestExactAgentStopFencesSessionDeletionAfterEarlyIdle` | Real repository with running row reaped and no registered execution refuses deletion at service and transaction boundaries. Restart keeps exact evidence and permits deletion only after settlement/finalization |
+| `TestExactAgentStopFencesDeletionAfterEarlyIdle` | Real service/repository: session, task/tree and workspace refuses while post-reap/no execution or racing intent CAS; preserve delivery, secret and pin evidence, including after restart |
 | `TestCancelAgent_UnacknowledgedWorkflowMoveEffectsAtomic` | Inject rollback before move, then restart immediately after a terminal-destination commit. No plan-mode mutation on rollback; after commit plan mode, exact signal and task state correct with one move and no intermediate REVIEW |
 | `TestExactAgentStopRecoversDurableDeliverySettlement` | Real adapter→dispatcher→journal→SQL: SDK returns locally before stop; settle matching unknown, keep unrelated unknown and terminal, and cancel accepted-but-unwritten. Drop peer reply and fail terminal SQL after cursor commit; reconnect/outbox cannot release or mutate claims early |
 | `TestExactAgentStopSettlesSteerAndSyntheticJournalOwnership` | Real ACP→journal→SQL: predecessor returns nil on handoff before successor times out; same durable submission settles once after reap. Synthetic journal turn confirms its stream seal without writing a submission |
 | `TestExactAgentStopCapsLiveCumulativeAck` | With live stream, commit cursor but fail or no-op SQL terminal write. Same terminal duplicate and higher ordinary frame cannot release it; read-back lifts cap and flushes once |
+| `TestExactAgentStopProofStreamReleasesOrdinarySubmissionlessTerminal` | Real journal with tiny capacity: natural wakeup or process error (no cancel/pin) commits and reads exact seal proof, then releases/continues without a fake submission |
+| `TestExactAgentStopNegotiatesProofReleaseRollback` | Old backend/new helper uses legacy on fresh ordinary admission; legacy reattach/release/teardown on protected stream refuses. Proof-aware retry returns applied watermark and never drops a desired suffix |
 | `TestExactAgentStopReleasesProvenPrefixUnderPressure` | Tiny real journal has a blocked ordinary append ahead of the genuine terminal. Verified prefix progresses capacity and the terminal appends; delayed higher ACK cannot release it before SQL proof |
 | `TestExactAgentStopAckBeforePeerAdmission` | Real HTTP/WS: queue cumulative HTTP ACK, commit draft/intent, hold exact WS admission, then release ACK. A SQL no-op leaves only the ordinary prefix releasable |
 | `TestExactAgentStopPinsReceiptThroughPassiveReap` | Real standalone idle and unowned sweeps with backend disconnected: after timeout and after reap but before SQL, the receipt and journal stay reachable. In draft-before-contact, let reclaim win and prove conditional abandonment without a cancel |

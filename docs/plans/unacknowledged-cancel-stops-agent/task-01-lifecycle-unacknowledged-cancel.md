@@ -64,9 +64,9 @@ unacknowledged work fenced against new dispatch and stale projection.
   write, pre-admission reply loss and receipt retirement; peer lookup absence
   is never unsent. Use the retained peer high-water mark to reject delayed
   duplicates after retirement. Persist no-notification on a definitive
-  first-attempt pre-wire rejection, then retire the exact prepare pin
-  before clearing SQL. Task 02 wires full startup
-  continuation and post-stop settlement.
+  first-attempt pre-wire rejection. Tombstone while retaining the pin,
+  commit fence release with durable finalization, then unpin. Task 02 wires
+  full startup continuation and post-stop settlement.
 - Resolve an unseen request for a definitively superseded revision by
   atomically recording `superseded_not_admitted` under peer admission.
   Tombstone the exact sequence so delayed originals cannot select the
@@ -132,7 +132,8 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelSyntheticTurnBindsObservedRevision` | real ACP/WS (journal and live-only variants) | A is backend-visible, withhold later frames, finish A and put B on the wire before the first capture; Stop cannot notify or reap B and must not resolve identity from the current peer |
 | `TestExactCancelSyntheticBindingSurvivesDroppedBoundary` | real non-journal ACP/WS | Drop the initial synthetic binding frame, reconnect and receive later A activity with its immutable binding. Stop A on that evidence; if B replaces A before admission the same request cannot notify B |
 | `TestExactCancelCannotArmUnpinnedDraft` | exact peer + SQLite | Peer lookup/reclaim wins after draft but before prepare; disarm the draft and prove a late continuation cannot arm it or send a provider cancel |
-| `TestExactCancelRetiresArmedUnsentPin` | real peer/SQLite transport restart | Prepare and arm, expire before WS write, drop retirement reply, restart. Same sequence clears the pin; delayed retry emits no cancel and idle reclamation is available |
+| `TestExactCancelRetiresArmedUnsentPin` | real peer/SQLite transport restart | Arm, expire before WS write, drop retirement reply, run real idle sweep and reopen. Pin survives until durable release. Separately lose the unpin reply and prove idempotent finalization and no delayed provider cancel |
+| `TestExactCancelFencesBrokenProviderWrite` | real ACP short-write and blocked-writer fixtures | A partial/error or indefinitely stalled write is boundedly revoked and grants only exact-process stop, never acknowledgement, unsent disposition, or a late cancel on the broken transport |
 | `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
 | `TestManager_CancelAgent_RepeatAfterNotAcknowledgedReturnsSentinel` | `manager_interaction_cancel_test.go` | Sends another cancel and succeeds |

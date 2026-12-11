@@ -4,10 +4,14 @@ status: planned
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
   - REQ-UI-CANCEL-TURN-PROGRESS-001
+  - REQ-PLATFORM-DURABLE-AGENT-DELIVERY-004
+  - REQ-PLATFORM-DURABLE-AGENT-DELIVERY-005
+  - REQ-PLATFORM-DURABLE-AGENT-DELIVERY-007
 system_design:
   - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/ui/system-design/cancel-turn-progress.md
+  - ../../specs/platform/system-design/proof-required-journal-release.md
 legacy_specs: []
 ---
 
@@ -254,6 +258,12 @@ Round 9 (reviewed `3d8ac2e823`, zero consecutive clean reviews): retained ACP
 process-tree ownership through kill/release; fenced deletion at service and
 transaction boundaries; recovered synthetic bindings after live-only drops;
 and made cancellation-owned workflow effects atomic with their move receipt.
+
+Round 10 (reviewed `33dfa38090`, zero consecutive clean reviews): fenced
+parent deletion and secret cleanup; defined ordinary submissionless terminal
+proof and reverse-version stream admission; made a revoked partial/stalled
+ACP wire authorize only exact stop; and aligned unsent-pin tests with the
+two-stage tombstone and finalization protocol.
 
 ## Dependency order
 

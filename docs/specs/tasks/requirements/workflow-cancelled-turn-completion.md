@@ -43,16 +43,17 @@ return the session to running, or receive the next prompt.
 even when it ignores the cancel request, so that the task stays stopped and my
 next message goes to a fresh turn.
 
-For ACP v1, cancellation is unacknowledged if a captured prompt RPC stays
-open past the cancel grace, not if its completion event is lost.
+For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
+or its irrecoverably broken prompt write is fenced. Lost completion alone
+is not an unacknowledged cancellation.
 ACP v2 and native no-RPC work keep existing cancellation behavior.
 Exact stop preserves the workspace and sibling executions.
 
 #### Acceptance criteria
 
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1:** When a turn
-  cancellation is unacknowledged, the system shall stop that agent execution's
-  process before the cancellation settles. This applies to every source that
+  cancellation is unacknowledged or the peer fences a broken write, the
+  system shall stop that agent execution's process before settlement. This applies to every source that
   cancels an agent turn: the composer Stop control, Send now, clarification
   pause, peer-message interrupt, workflow context reset, the step-completion
   watchdog, and coordinator turn cancellation.
