@@ -49,20 +49,26 @@ every cancellation source.
   startup housekeeping, reconnect and launch. No idle projection or turn
   abandonment while fenced. Manual retry can inspect the persisted owner
   without a live execution. Recover exact proof on the same peer without re-kill.
-- Use exact delivery settlement: proven unwritten accepted submission,
-  operation-tagged `interrupted_unknown` from timeout-local abandonment plus
-  reap, and genuine prior terminal are distinct proofs. Preserve unrelated
-  unknown history. Retained replay may persist the cursor but cannot release
-  the peer terminal until exact SQL outcome and sequence read-back. Fence
+- Bind durable logical submission ownership across steer handoff. A
+  displaced predecessor's nil return is nonterminal; the latest revision's
+  timeout and terminal reach the same submission even outside the ordinary
+  dispatch wrapper. Distinguish proven-unwritten accepted work, causal
+  `interrupted_unknown` plus reap, and genuine prior terminal. For a
+  journal-enabled synthetic turn with no submission, confirm the exact old
+  stream seal and reap without inventing a submission or submission effect.
+- Use one cumulative release ceiling at the actual stream release boundary,
+  shared by queued live ACKs, duplicate/expiry/higher events, peer release,
+  retained replay and native resume. Lift only on exact SQL disposition and
+  sequence read-back; keep a higher queued watermark for later flush. Fence
   reconnect reconciliation, delivery outbox claim/notice/state effects and
   `runtime_recovery_events` under the same owner.
-- Use persisted source, workflow entry/eligibility and checkpoints. Recover
-  after turn closure, deterministic status message or workflow move without
-  duplication. Apply an exact-entry workflow outcome/effect atomically with
-  its mutation; no runtime-only ledger or synthetic stream identity. Silent
-  cancel never applies explicit effects. Preserve source-specific queue
-  claims; do not replay ephemeral replacement dispatch. Advance intent
-  to retirement-pending then clear it after peer retirement proof.
+- Persist wire source separately from the explicit-effect obligation.
+  An eligible explicit join of a silent cancellation must CAS the obligation
+  and captured entry/policy before acceptance, without a second cancel.
+  Live and recovery share deterministic turn closure, status and workflow
+  effects; silent alone emits neither status nor workflow effect. Keep
+  source-specific claims without replaying ephemeral replacement actions.
+  Clear after durable settlement and exact peer retirement proof.
 - Give typed stop a detached bounded first relock plus stop budget, and a
   fresh bounded second relock/settlement context. Pass it through explicit,
   silent, Send now, `CancelTurn`, watchdog and the outer context-reset
@@ -106,7 +112,10 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
 | `TestExactAgentStopRecoversDurableDeliverySettlement` | Real adapter→dispatcher→journal→SQL: SDK returns locally before stop; settle matching unknown, keep unrelated unknown and terminal, and cancel accepted-but-unwritten. Drop peer reply and fail terminal SQL after cursor commit; reconnect/outbox cannot release or mutate claims early |
+| `TestExactAgentStopSettlesSteerAndSyntheticJournalOwnership` | Real ACP→journal→SQL: predecessor returns nil on handoff before successor times out; same durable submission settles once after reap. Synthetic journal turn confirms its stream seal without writing a submission |
+| `TestExactAgentStopCapsLiveCumulativeAck` | With live stream, commit cursor but fail or no-op SQL terminal write. Same terminal duplicate and higher ordinary frame cannot release it; read-back lifts cap and flushes once |
 | `TestCancelAgent_UnacknowledgedResumesSettlementCheckpoints` | Restart after turn closure, status creation and workflow move. Explicit workflow case yields one status/effect; silent yields neither; never target a successor step or replay a replacement prompt |
+| `TestCancelAgent_UnacknowledgedRecoversExplicitJoin` | Admit explicit join of silent owner, crash after join and after turn closure; exactly one status and eligible workflow effect, no second cancel or successor mutation. Silent without join still emits neither effect |
 | `TestExactAgentStopBackendTransportDeadline` | Stall backend lease writer and WS writer separately through status/settlement. Expired contexts cannot reach the wire or mutate a successor; already-sent request retains exact recovery |
 | `TestExactAgentStopFailsClosedWithoutExitProof` | Unreachable/old peer, timeout or wrong identity does not publish stopped; no broader teardown fallback |
 
@@ -162,6 +171,9 @@ From the repository root:
 - `apps/backend/internal/agent/runtime/lifecycle/native_resume_delivery.go`
 - `apps/backend/internal/agent/runtime/lifecycle/startup_preparation.go`
 - `apps/backend/internal/agent/runtime/lifecycle/retained_delivery_recovery.go`
+- `apps/backend/internal/agent/runtime/lifecycle/durable_delivery_ack.go`
+- `apps/backend/internal/agent/runtime/lifecycle/durable_delivery_stream.go`
+- `apps/backend/internal/agentctl/server/api/durable_delivery.go`
 - `apps/backend/internal/agentctl/server/process/submission_delivery.go`
 - `apps/backend/internal/orchestrator/service.go`
 - `apps/backend/internal/orchestrator/agent_delivery_settlement.go`

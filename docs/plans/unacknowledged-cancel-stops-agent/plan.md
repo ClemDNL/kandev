@@ -152,9 +152,12 @@ answered in a fresh execution. Re-run the affected specs and update public docs.
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
 | Managed local and remote runtimes | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
-| Old or unavailable agentctl peer | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
+| Old agentctl peer | Legacy cancel selects the current adapter | Authenticated incompatibility before intent; no legacy notice, normal prompt completion stays usable | WO-01 legacy WS guard |
+| Unavailable peer after exact admission | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
 | Sent response lost / backend restart | Local gate release may look like acknowledgement or permit adoption | Exact peer outcome plus durable backend intent; no success or dispatch without proof | WO-01 WS and WO-02 retained-peer tests |
 | Journal or SQL settlement fails after reap | Process cleanup cannot prove delivery | Keep intent and exact receipt, retry ordered settlement without replay | WO-02 real delivery test |
+| Unwritten or overlapping written steer | Turn handoff can hide a live predecessor | Cancel the frozen wire cohort; one genuine RPC reply cannot settle the rest | WO-01 wire barrier, WO-02 durable steer tests |
+| User joins silent cancellation | Explicit effects live only in the joining callback | Durable obligation with exact source-entry effect and message receipts | WO-02 restart test |
 | Passthrough (Ctrl-C) | Unchanged | Unchanged | Existing passthrough cancel tests |
 
 ## Design review
@@ -192,6 +195,12 @@ unwritten and unrelated unknown delivery; fenced actual startup housekeeping
 and delivery outbox; checkpointed source-specific turn, message and workflow
 effects; bounded backend transport admission; and corrected the E2E matrix
 and exact-process RED.
+
+Round 4 (reviewed `13da663488`, zero consecutive clean reviews): defined
+all-written-RPC acknowledgement through steer overlap; bound logical delivery
+through handoff and synthetic journal streams; capped live/replayed cumulative
+release; serialized every peer cancel writer; made explicit joins durable;
+and negotiated old-peer refusal before intent allocation.
 
 ## Dependency order
 

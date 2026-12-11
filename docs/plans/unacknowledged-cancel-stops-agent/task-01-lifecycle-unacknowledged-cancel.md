@@ -30,18 +30,27 @@ unacknowledged work fenced against new dispatch and stale projection.
   Expose the exact cancel WS action and outcome lookup; never send a legacy
   nil payload as fallback. Bind the operation to an immutable peer RPC/foreground
   revision (including same-generation steer handoff and synthetic wakeups).
+  Negotiate exact support on that binding before persisting intent.
+  Definitively unsupported peers send no cancel, allocate no intent, and
+  retain ordinary prompt completion/admission.
 - Reserve before agentctl's async prompt acceptance and fence the actual ACP
   SDK frame writer, not adapter turn registration. Cancel before the writer
   claims the frame revokes the reservation and suppresses the write. Cancel
   during write waits only within its budget, and no notification precedes
-  a successful full prompt write. Barrier tests must identify the actual
-  provider RPC notified. Zero-generation wakeups with a real RPC are not
-  native no-RPC work.
+  a successful full prompt write. An unwritten steer does not replace the
+  still-live written predecessor; revoke the reservation and cancel the whole
+  frozen wire cohort. Zero-generation wakeups with real RPCs join the same
+  identity model; they are not native no-RPC work.
 - Consolidate `waitForPromptRPCAfterCancel` and `settleUserCancelledPrompt`
-  around one committed per-operation result. Only a genuine provider
-  terminal response wins acknowledgement; commit timeout before ending the
+  around one committed per-operation result. Only provider terminal proof for
+  every written cohort member acknowledges; commit timeout before ending the
   SDK context. Retain the result on the peer after the waiter exits; a lost
   response uses exact query/retry, not a second provider notification.
+- Route all ACP `session/cancel` producers through one revision-scoped writer
+  arbiter, including native retry, delivery pressure, offline budget and
+  legacy client requests. Pin asynchronous ownership when scheduled and
+  revalidate before write; join the same in-flight outcome without resending
+  or letting a local SDK abort replace authoritative evidence.
 - Persist the exact cancel sequence on issue and terminal outcome before
   receipt retirement. Recovery retries the same operation across intent-before-
   write, pre-admission reply loss and receipt retirement; peer lookup absence
@@ -96,6 +105,9 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelAcceptedBeforeRPCRegistration` | `server/api` WS integration | Hold peer async launch after acceptance; cancellation proves unsent and releases the hold without provider dispatch |
 | `TestExactCancelRegisteredBeforeWire` | real ACP/WS boundary | Hold after turn registration; parent RPC suppressed before write, and a claimed write orders cancel behind the full frame |
 | `TestExactCancelBindsSameGenerationSteerAndWakeup` | real ACP/WS boundary | Opposite sides of handoff notify different captured RPC owners with the same backend number; a written generation-zero wakeup gets its own owner |
+| `TestExactCancelRequiresSteerCohortTerminalEvidence` | real ACP barrier | Cancel after reservation transfer but before steer write: written predecessor ignores cancel and wins timeout, not unsent. With both written, successor response alone still cannot acknowledge |
+| `TestExactCancelArbitratesBackgroundWriters` | real ACP/process fixture | Race native retry and pressure with exact cancel, and delay offline budget across handoff; one notify, no stale successor mutation or local-only acknowledgement |
+| `TestExactCancelLegacyPeerNegotiatesBeforeIntent` | real legacy WS router + repository | Unsupported response sends no legacy cancel and allocates no intent; the existing prompt later completes and admits a new one |
 | `TestExactCancelRecoversReceiptExchange` | real SQLite and non-journal ACP/WS | Crash after intent before send, lose reply before peer admission with delayed original, and crash/lose reply at both retirement boundaries; never misreport unsent or issue a second cancel |
 | `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
@@ -160,6 +172,9 @@ From the repository root:
 - `apps/backend/internal/agentctl/server/adapter/transport/acp/adapter_prompt.go`
 - `apps/backend/internal/agentctl/server/adapter/transport/acp/adapter_prompt_cancel.go`
 - `apps/backend/internal/agentctl/server/acp/connection.go`
+- `apps/backend/internal/agentctl/server/adapter/transport/acp/native_retry_wait.go`
+- `apps/backend/internal/agentctl/server/process/delivery_pressure.go`
+- `apps/backend/internal/agentctl/server/process/offline_budget.go`
 - Tests listed above
 
 ## Results
