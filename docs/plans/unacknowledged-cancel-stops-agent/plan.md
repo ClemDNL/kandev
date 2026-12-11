@@ -378,6 +378,8 @@ Round 48 (reviewed `899bb01a0d`, zero consecutive clean reviews): WO-02 matches 
 
 Round 49 (reviewed `bbe03ea363`, zero consecutive clean reviews): superseded entries are terminal, pin-only forfeit keeps a non-killing unpin retry, AC-002.13 scope and mapping, summary-pair seeding made consistent, one closed-latch rule.
 
+Round 50 (reviewed `c98e15a03a`, cap reached): forfeited pin-only rows keep counting and restore and reset unpin or refuse, an unprovable supersession is a counted state, deletion finalizes then stops, a file-based updater helper contract, SQLite `K_marker`, package selectors.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
