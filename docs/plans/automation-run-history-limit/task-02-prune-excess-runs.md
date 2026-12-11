@@ -109,6 +109,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Race manual last-owner removal against row-only pruning, in both orders
   on independent stores and for cross-automation references. Require a
   surviving discoverable owner or durable cleanup obligation.
+  On two connections, revoke or downgrade the policy setter's membership
+  before the protected prune commit: nothing is deleted, even for the
+  matching creator. In the inverse order, the revocation waits and then
+  observes the committed prune.
   Pause ordinary identified dispatch after its initial lookup and attempt to
   prune its exact run: pruning refuses while publication or dispatch is
   unresolved. Separately fence a proven non-launch (or use a duplicate of an
@@ -225,7 +229,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   directory) and before its `moved` checkpoint: recovery retries from the
   verified original, adopts only a matching destination, blocks on
   ambiguity, never settles inventory from absence after intent alone, and
-  never adopts a foreign registration lock.
+  never adopts a foreign registration lock. Crash after `move_intent` but
+  before the rename, then dirty the still-original checkout while the
+  backend is down: recovery reruns the full audit and keeps the bytes and a
+  blocked job; a clean original control completes. With a parent-root
+  footprint, put a sibling mount under the parent root (outside every
+  checkout) before commit: preflight refuses. Restart after a child
+  checkout is removed while the moved parent is still present: recovery
+  identifies the parent by its own incarnation and completes.
+  Hold a real job before and after commit and race storage dependency
+  cleanup and orphan quarantine in both orders, including a late-dirty
+  checkout: neither moves, deletes or finalizes any recorded root.
   Stop after the admin directory's children are removed but before its root
   unlink: restart identifies the moved admin directory by its extended
   attribute and completes; a replacement at that boundary is refused.
@@ -244,14 +258,18 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   unregistered sibling repository both keep task, run and files. Race a
   real local repository initialization under the root against reservation
   in both orders: a winning initialization keeps the footprint; a losing one
-  fails before writing.
+  fails before writing. Bind-mount the candidate checkout, and separately one
+  of its subdirectories, at an unrelated path, and attach that path as
+  another task's folder source: pruning keeps task, run and bytes, and a
+  new attachment of the alias is rejected while a reservation exists.
   A real populated submodule, clean or not, keeps task, run and files; an
   uninitialized submodule control is removed. Change an uninitialized
   submodule's gitlink in the index under `submodule.<name>.ignore=all`:
   preflight and the committed recheck refuse.
   Hide a tracked change behind assume-unchanged, and a materialized
   skip-worktree file outside sparse checkout: both refuse. A detached HEAD
-  and a `refs/worktree/*` ref both refuse at preflight and at the final
+  and any `refs/worktree/*` or standalone `refs/rewritten/*` ref to a commit
+  not reachable from the task branch refuse at preflight and at the final
   recheck.
   A sparse checkout with unmaterialized skip-worktree paths stays eligible.
   On Windows with native handles, a clean Worktree is removed, while a

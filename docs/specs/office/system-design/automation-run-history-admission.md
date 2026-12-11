@@ -19,7 +19,7 @@ in force.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Ordinary publication and launch; Plugin webhook dispatch; Managed delivery settlement; Unscoped reset |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Ordinary publication and launch; Plugin webhook dispatch; Managed delivery settlement; Unscoped reset; Protected prune authorization; Parent deletion |
 
 ## Ordinary publication and launch
 
@@ -258,6 +258,20 @@ status polling. On timeout/disconnect retain the ID and unresolved state,
 then resume the same read on reconnect or remount. At terminal outcome
 refresh authoritative history once and release the slot. Do not rely on run
 events to show completion.
+
+## Protected prune authorization
+
+Persisting the policy setter's ID proves who enabled the limit, not that
+they still have delete authority. The joint prune commit is the
+authorization linearization point. After the task and automation rows, and
+as its last lock, the transaction re-reads the setter's live workspace
+membership and role with `FOR SHARE NOWAIT` (SQLite: inside the reserved
+writer) and applies the same rule as the ordinary access check. Contention
+defers the candidate. `UpsertWorkspaceMember` and `RemoveWorkspaceMember`
+in `service_members.go` take that member row `FOR UPDATE` in the
+transaction that changes it. A revocation that commits first prevents
+deletion, including for the matching creator. One that waits observes the
+committed prune. Rows that need no protected authority are unaffected.
 
 ## Parent deletion
 

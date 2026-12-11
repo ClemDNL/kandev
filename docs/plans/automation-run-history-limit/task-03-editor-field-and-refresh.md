@@ -42,6 +42,15 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   policy-only save at `retention_busy`, change the prompt from a peer, then
   release: assert the exact wire keys, policy success and the peer's prompt.
   A dirty trigger draft plus a policy change never auto-retries.
+  Before promoting a discovered local repository (`createRepositoryAction`),
+  Save re-reads the automation's policy revision and busy state and stops
+  with no repository, trigger or automation mutation if either would reject
+  the update. Promotion is an existing, idempotent, user-chosen workspace
+  action and is not rolled back. If a race rejects the update after it,
+  only that registration remains, and the retained draft references it by
+  ID. Test a stale-policy and a busy mixed Save that include a discovered
+  repository and a dirty trigger draft: nothing changes before the check,
+  and the draft submits after the conflict is resolved.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type. The same handler refetches Kanban

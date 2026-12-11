@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Physical exclusivity; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Physical exclusivity; Storage maintenance; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -49,22 +49,32 @@ it can hold files written directly by the task. Exclusivity, placement,
 identity and mount checks below apply to the whole footprint; the
 cleanliness verdict applies to each checkout inside it. Phase 2 moves the
 footprint root as one unit; phase 4 removes each checkout's admin directory.
-Scan the whole footprint for independent repositories: any `.git` file or
-directory outside the known checkouts fails closed, while ordinary
-task-owned root files stay allowed. Record the footprint's canonical paths
-on the reservation and the committed cleanup job, so later path admissions
-are checked against them after the task row is gone until removal settles.
-A root that cannot be proved exclusive keeps the task and run.
+Enumerate every recursive removal root on its own: the original parent
+root, each checkout needed for the Git checks, and each admin directory.
+Identity, mount confinement and incarnation apply to every root that is
+renamed or removed, including the parent. Scan the whole footprint for
+independent repositories: any `.git` file or directory outside the known
+checkouts fails closed, while ordinary task-owned root files stay allowed.
+Record the footprint's canonical paths, and both names of every pending
+rename, on the reservation and the committed cleanup job. Later path
+admissions are checked against them after the task row is gone until
+removal settles. A root that cannot be proved exclusive keeps the task and
+run.
 
 ## Physical exclusivity
 
 Another Kandev task can reach the same files through a durable folder or
 repository workspace source, without sharing the candidate's environment.
 The existing borrower check counts environment references by worktree ID
-only. Before commit, compare canonical paths and placement of every durable
-source registered by any other task. A source that equals, contains or lies
-inside the candidate footprint (task root or checkout) makes the target
-nonexclusive: keep the task and run. Source attach and adoption
+only. Before commit, compare every durable source registered by any other
+task by physical ancestry, not by lexical paths. Resolve each path to its
+filesystem and its path inside that filesystem (Linux mountinfo root field,
+macOS `getmntinfo`, Windows final path after reparse resolution). A bind
+mount or other alias elsewhere can expose the footprint's bytes under an
+unrelated path. A source whose filesystem-relative path equals, contains or
+lies inside the candidate footprint makes the target nonexclusive: keep the
+task and run. If the placement cannot prove two paths disjoint, fail
+closed. Source attach and adoption
 (`service_workspace_sources.go`) canonicalize the requested path and check
 it under the candidate task's row fence, and after commit against the
 footprint recorded on the cleanup job. A source overlapping a footprint
@@ -82,18 +92,34 @@ cleanup footprints before it creates or mutates its staging parent, and
 holds the admission through publication and registration. An initialization
 that wins protects the footprint; one that loses fails before writing.
 
+## Storage maintenance
+
+Storage inventory, dependency cleanup and orphan quarantine must see
+retention work even after the task row is gone. Prepared, committed and
+blocked retention jobs project an explicit `retention_reserved`
+classification on every recorded root name that never conveys discard
+authority, unlike the ordinary cleanup projection in
+`task/retention/protection.go`. Dependency removal and orphan quarantine
+take the same reciprocal physical-path admission with a fresh check at the
+effect boundary, with or without a task row. Only the exact retention
+cleanup attempt bypasses it as owner. A storage operation already past its
+inventory read and losing that admission makes no move, deletion or
+inventory change.
+
 ## Mount confinement
 
 Pinned descent with `O_NOFOLLOW` does not stop at a mount point, and a mount
 under a Git-ignored directory passes the Git verdict. The preflight and the
 committed-removal recheck read the mount table (`/proc/self/mountinfo` on
 Linux, `getmntinfo` on macOS) and refuse if any mount point lies at or
-below the checkout or the moved directory, including same-device bind
-mounts. An unreadable mount table fails closed. Recursive removal also
-compares each opened directory's mount identity (Linux `statx` mount ID,
-otherwise device) with the root's and stops at any difference. A mount
-found after commit blocks the job before further traversal, keeping its
-inventory. Ordinary cleanup keeps its existing behavior.
+below any original destructive root (parent root, checkout or admin
+directory) or the moved directory, including same-device bind mounts, or if
+any mount exposes a subtree of the footprint elsewhere. An unreadable mount
+table fails closed. Recursive removal also compares each opened
+directory's mount identity (Linux `statx` mount ID, otherwise device) with
+the root's and stops at any difference. A mount found after commit blocks
+the job before further traversal, keeping its inventory. Ordinary cleanup
+keeps its existing behavior.
 
 ## Cleanliness verdict
 
@@ -127,8 +153,10 @@ verdict. It is separate from the preservation status projection:
   branch. Retention keeps that branch, Git refuses to delete a branch checked
   out in a registered worktree until phase 4, and fetch pruning never
   touches local branches, so every committed change stays reachable. A
-  detached HEAD or any per-worktree ref (`refs/worktree/*`, `refs/bisect/*`)
-  fails closed. Reflogs are not preserved, matching `git worktree remove`.
+  detached HEAD or any worktree-local ref fails closed. Enumerate all of
+  Git's worktree-local namespaces callback-free (`refs/worktree/*`,
+  `refs/bisect/*`, `refs/rewritten/*`); an unreadable enumeration fails
+  closed. Reflogs are not preserved, matching `git worktree remove`.
   The repository-shared `refs/stash` is not removed.
 - **Unfinished Git operations.** Porcelain status can be empty while an
   operation is in progress, for example after Kandev's merge leaves
@@ -139,13 +167,14 @@ verdict. It is separate from the preservation status projection:
 
 ## Directory incarnation
 
-At reservation, persist the incarnation of the checkout and of its admin
-directory with the cleanup job: device and inode, birth time where the
+At reservation, persist the incarnation of every recorded root (parent
+root, each checkout and each admin directory) with the cleanup job: device
+and inode, birth time where the
 filesystem reports it, and a random generation token. Store the token as a
 user extended attribute on each directory itself, not as a file inside it,
 so it stays readable until that directory's own root unlink and Git status
 does not see it. Device and inode alone can be reused after a removal and
-are never sufficient. If either directory has neither a birth time nor
+are never sufficient. If any recorded root has neither a birth time nor
 extended-attribute support, refuse before commit and keep the task and run.
 Every physical effect, including the first audit after restart and every
 step on a moved directory, compares a freshly pinned handle with that
@@ -181,10 +210,13 @@ on the cleanup job with separate checkout and admin-directory identities:
    an operation-specific directory on the same volume (for example
    `.kandev-retention/<operation-id>` under the worktree base). Verify the
    destination's incarnation, then persist `moved`. Recovery from
-   `move_intent` pins both names: an original with the recorded incarnation
-   and an absent destination is retried; a matching destination with an
-   absent original is recorded as `moved`; anything else blocks. A later
-   replacement at the original path is never touched.
+   `move_intent` pins both names. If the original still has the recorded
+   incarnation and the destination is absent, repeat the complete
+   no-discard audit and mount check under the current fences before
+   retrying the rename: a verdict from before a restart is never reused for
+   an unmoved source. A matching destination with an absent original is
+   recorded as `moved`; anything else blocks. A later replacement at the
+   original path is never touched.
 3. **Contents removed.** Recursively remove the moved directory. Restart in
    this phase resumes on the moved directory by its incarnation, without a
    new cleanliness audit: partial removal is Kandev's own work.
