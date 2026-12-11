@@ -130,6 +130,7 @@ returns the joined not-acknowledged error.
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
 | Protected-stream record (retired state), set at admission and cleared by the SQL drained record | task repository (WO-02) | Part of the keyed obligation migration; drives the marker predicate |
 | Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; off in prod and dev when merged, on in e2e (documented exception) |
+| Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only fake-leaf switch, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
@@ -329,6 +330,8 @@ Round 26 (reviewed `44319f0537`, zero consecutive clean reviews): a mechanical s
 Round 27 (reviewed `47f2a76177`, zero consecutive clean reviews): a drained-stream marker predicate that clears without deletion, a flag that follows the repo invariant, the authority at the stop choke point with `agent.stop` refused, a pinned-connection advisory lock, a spawn-record fake leaf, a force-unqualified switch and AC-002.10 scoping.
 
 Round 28 (reviewed `47fd382d4f`, zero consecutive clean reviews): agentctl as the real stop choke point with lifecycle-internal dispositions, backup restore and in-app updater guarded by the marker predicate, WO-00 and WO-03 verification alignment, criteria range.
+
+Round 29 (reviewed `7935030aea`, zero consecutive clean reviews): every process-mutating agentctl route gated, a defined authority token, job-time restore and reset checks with one predicate, the conflict code mapped at boundaries, the runtime flag's tests and files, traceability, systemd leaf pruning.
 
 ## Dependency order
 

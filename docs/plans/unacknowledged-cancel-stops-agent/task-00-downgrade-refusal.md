@@ -7,8 +7,7 @@ depends_on: []
 plan: "plan.md"
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
-acceptance_criteria:
-  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
+acceptance_criteria: []
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
 ---

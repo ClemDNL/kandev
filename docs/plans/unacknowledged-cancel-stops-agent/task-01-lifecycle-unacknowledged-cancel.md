@@ -133,6 +133,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 
 | Test | File | Fails before because |
 | --- | --- | --- |
+| `TestExactCancelFlagOffNegotiatesLegacy` | `runtimeflags` + lifecycle tests | Flag off: new bindings and streams negotiate legacy and cancel stays legacy; flag on: exact; an existing stream re-admits as legacy after its harness ends |
 | `TestManager_CancelAgent_NotAcknowledgedMarksExecution` | `manager_interaction_cancel_test.go` | The error lacks `ErrCancelNotAcknowledged` and the flag does not exist |
 | `TestManager_CancelAgent_NotAcknowledgedPublishesNoAgentReady` | `manager_interaction_cancel_test.go` | Escalation publishes `agent.ready` and requests MCP reconfiguration; assert neither, for the ordinary and dispatch-only branches |
 | `TestManager_CancelAgent_DispatchNotAcknowledgedMarksExecution` | `manager_interaction_dispatch_cancel_test.go` (fixture option `cancelNotAcknowledged`) | Same as the first row |
@@ -200,6 +201,8 @@ From `apps/backend`:
 
     go test -race ./internal/agent/runtime/lifecycle -run 'TestManager_CancelAgent|TestWakeup|TestUnacknowledgedCancel|TestDispatchCompletion|TestHandleStreamDisconnectPreservesExecutionAfterCancelEscalation|TestCancelAgentEscalation|TestCancelEscalation' -count=1
     go test ./internal/agent/runtime -count=1
+    go test ./internal/runtimeflags ./internal/common/config -count=1
+    pnpm --dir ../web exec vitest run lib/state/slices/features
     go test -race ./internal/agentctl/server/adapter/transport/acp -run 'Test.*Cancel' -count=1
     go test -race ./internal/agentctl/server/api ./internal/agent/runtime/agentctl ./internal/agent/runtime/lifecycle ./internal/task/repository/sqlite -run 'TestExactCancel|TestUnacknowledgedCancelPersistsIntent' -count=1
     go test -race ./internal/agentctl/server/acp ./internal/agentctl/server/process ./internal/agentctl/journal -run 'TestExactCancel|TestTerminal' -count=1
@@ -220,6 +223,7 @@ From the repository root:
 - `apps/backend/internal/agent/runtime/lifecycle/execution_store.go`
 - `apps/backend/internal/agent/runtime/lifecycle/session.go`
 - `apps/backend/go.mod` (ACP SDK fork replace) and the fork's `connection.go`/`client_gen.go`
+- `profiles.yaml` (`features`), `apps/backend/internal/common/config/config.go`, `apps/backend/internal/runtimeflags/` and `apps/web/lib/state/slices/features/types.ts` (the runtime flag)
 - `apps/backend/internal/agent/runtime/errors.go`
 - `apps/backend/internal/agent/runtime/agentctl/agent.go`
 - `apps/backend/internal/agent/runtime/agentctl/client_stream.go`

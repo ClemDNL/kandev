@@ -14,12 +14,16 @@ requirements:
 acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10
   - AC-UI-CANCEL-TURN-PROGRESS-001.9
   - AC-UI-CANCEL-TURN-PROGRESS-001.13
+  - AC-UI-CANCEL-TURN-PROGRESS-001.14
+  - AC-UI-CANCEL-TURN-PROGRESS-001.15
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-004.1
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-005.4
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-007.2
@@ -175,10 +179,10 @@ every cancellation source.
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
 
-- Factory reset (`runFactoryReset`) refuses with `cancellation_in_progress` while any intent or obligation exists; otherwise it clears the intent store, marker and control-state receipts together and leaves no pinned peer.
+- Factory reset (`runFactoryReset`) and backup restore refuse with `cancellation_in_progress` under the shared predicate (any intent, obligation or undrained protected stream), re-evaluated inside the job under the maintenance lock before `OrchestratorShutdown()`; otherwise it clears the intent store, marker and control-state receipts together and leaves no pinned peer.
 - Leaf-exit receipts: pin-aware `instance.Manager.Shutdown`, stop-exact and generic stop `cgroup.kill`, prove and write the typed receipt before removing the leaf; owner identity, orphan rules and the phase settlement table follow the scope design.
 - Stop supersession is a state of the keyed obligation entry; generic and superseding teardown of a generation bound to a pin or intent (including a superseded one) also `cgroup.kill` the leaf; unpinned contained generations keep the existing generic stop.
-- Make agentctl refuse `DELETE` instance and legacy agent stop on a pinned instance without the matching authority token; give the lifecycle-internal primitives, idle suspension, survival `RecoverInstances`, `cleanupTrackedExecution`, restart cleanup, run-owner persistence and launch rollback the scope design's dispositions.
+- Make agentctl refuse every process-mutating route (`DELETE /instances/:id`, `/api/v1/stop`, `/api/v1/agent/stop`, `/api/v1/start`, respawning configure, reclaim) on a pinned instance without the matching token (bound as in the scope design's authority token section); map `cancellation_in_progress` to `CONFLICT` at every WS and HTTP boundary (handler tests); give the lifecycle-internal primitives, idle suspension, survival `RecoverInstances`, `cleanupTrackedExecution`, restart cleanup, run-owner persistence and launch rollback the scope design's dispositions.
 - Refuse in-app backup restore and non-strict-upgrade in-app updates while the marker predicate holds; recompute the marker after restore.
 - Take the typed `StopAuthority` as a parameter of `StopAgentWithReason`/`StopAgent` and `executor.StopExecution`; refuse the client-reachable `agent.stop` while an intent or obligation is unfinished.
 - Mint the typed shutdown authority only in `StopAllAgents` and the shutdown coordinator; reject or normalize reserved reason strings at WS/REST stop; the UI Restart Stop leg supersedes (handler test).
@@ -213,10 +217,12 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
-| `TestBackupRestoreRefusesWithCancellation` | Restore refuses while an intent, obligation or undrained stream exists; marker recomputed after a restore |
+| `TestBackupRestoreRefusesWithCancellation` | Restore refuses while an intent, obligation or undrained stream exists, including an intent admitted between request and job; marker recomputed after a restore |
 | `TestUpdaterRefusesDowngradeWithMarker` | Channel return or non-strict-upgrade target refused with the marker set; strict upgrade allowed |
-| `TestExactAgentStopInternalPrimitivesDeferOnPinnedInstance` | Idle suspension, survival recovery orphan/duplicate stops, tracked-execution cleanup and launch rollback never stop or delete a pinned instance; agentctl refuses a `DELETE` without the token |
-| `TestFactoryResetRefusesWithCancellation` | Refuses while an intent exists; otherwise clears intent store, marker and receipts |
+| `TestExactAgentStopInternalPrimitivesDeferOnPinnedInstance` | Idle suspension, survival recovery orphan/duplicate stops, tracked-execution cleanup and launch rollback never stop or delete a pinned instance; agentctl refuses a `DELETE` without the token; a test walks the agentctl route table so every non-GET route on a pinned instance refuses or requires the token |
+| `TestCancellationInProgressConflictMapping` | WS and HTTP delete, archive, reset and restart handlers return `CONFLICT` with detail `cancellation_in_progress`, not `INTERNAL_ERROR` |
+| `TestExactAgentStopAuthorityTokenBinding` | A replayed token from another operation or generation, and a client-supplied token, are refused |
+| `TestFactoryResetRefusesWithCancellation` | Refuses under the shared predicate, including an intent admitted between request and job; otherwise clears intent store, marker and receipts |
 | `TestExactAgentStopAgentStopActionRefused` | WS `agent.stop` on an execution with an unfinished intent returns `cancellation_in_progress` and does not stop or supersede |
 | `TestExactCancelMarkerClearsAfterDrain` | Stop all agents and drain with no session deletion: the SQL drained record clears the marker and a WO-00 binary boots |
 | `TestExactAgentStopShutdownAuthority` | A `session.stop` with reserved reason `backend shutdown` cannot take the shutdown-detach path or leave the leaf alive after supersession; web Restart's Stop leg supersedes |
