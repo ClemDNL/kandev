@@ -335,7 +335,7 @@ Kill, release and adapter cleanup may close handles but never count as exit.
 Signal before blocking adapter close; bounded kill, not `ReleaseAll`.
 Independent workspace/user terminals and siblings are
 untouched. No unbounded lock/worker wait precedes reap. The bounded tail owns
-only those captured groups; incomplete reap reports unknown, no receipt.
+only the captured leaf; incomplete reap reports unknown, no receipt.
 Fence old callbacks before instance reuse; no environment-teardown fallback.
 
 Separate logical submission ownership from wire RPC revisions. Before

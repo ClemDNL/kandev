@@ -2,7 +2,7 @@
 status: active
 system: tasks
 created: 2026-08-02
-updated: 2026-12-08
+updated: 2026-12-11
 owners:
   - kandev
 ---
@@ -47,8 +47,8 @@ For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or its irrecoverably broken prompt write is fenced. Lost completion alone
 is not an unacknowledged cancellation.
 ACP v2 and native no-RPC work keep existing cancellation behavior.
-Exact stop applies to the standalone runtime; other runtimes and older
-agentctl peers keep the existing cancel and escalation.
+Exact stop applies to standalone launches with verified process containment;
+others and older peers keep the existing cancel.
 Exact stop preserves the workspace and sibling executions.
 
 #### Acceptance criteria

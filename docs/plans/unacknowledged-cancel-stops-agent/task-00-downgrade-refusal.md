@@ -28,7 +28,8 @@ before intent allocation is enabled.
   This binary supports level 0 and so refuses level 1.
 - The level constant, reader and one shared refusal helper, called inside
   `provideSQLite` and `providePostgres` right after `ensureMetaTable`, and from
-  `maintenance.Run` (before `NewWithDB`) and `inventoryrepair.Apply`, before staging sweeps,
+  `maintenance.Run` (right after `acquireExecuteLock`, before its verified
+  backup) and `inventoryrepair`'s shared `runRepair` (`Apply` and `Rollback`), before staging sweeps,
   the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
   real predicate (intents, obligations, protected streams with unreleased
   frames) and factory-reset clearing come from WO-01 and WO-02.
@@ -55,7 +56,7 @@ before intent allocation is enabled.
 
 From `apps/backend`:
 
-    go test -race ./internal/persistence ./internal/maintenance ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker' -count=1
+    go test -race ./internal/persistence ./internal/maintenance ./internal/task/inventoryrepair ./cmd/worktree-inventory-repair ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
 
@@ -65,7 +66,7 @@ From the repository root:
 
 ## Likely files
 
-- `apps/backend/internal/persistence/provider.go`, `apps/backend/internal/maintenance/run.go`, `apps/backend/cmd/worktree-inventory-repair` (`inventoryrepair/apply.go`)
+- `apps/backend/internal/persistence/provider.go`, `apps/backend/internal/maintenance/run.go`, `apps/backend/internal/task/inventoryrepair/apply.go`
 - `apps/backend/internal/task/repository/sqlite/`
 
 ## Results

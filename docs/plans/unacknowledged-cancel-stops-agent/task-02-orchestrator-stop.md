@@ -43,9 +43,8 @@ every cancellation source.
 - Implement exact-only `POST /api/v1/agent/stop-exact`: verified typed cancel
   receipt, instance, manager and process generation, peer-side clamped
   deadline before context-aware start/stop admission, and one captured owner.
-  Signal/reap the agent's owned process group before potentially stalled
-  adapter shutdown. Separate process/group exit evidence from worker
-  drainage. Bound the reap tail and forbid replacement in that manager
+  Kill the agent's launch-time leaf before potentially stalled adapter
+  shutdown. Separate leaf exit evidence from worker drainage. Bound the reap tail and forbid replacement in that manager
   before old callbacks are fenced. Do not call generic `StopExecution` or
   `StopInstance`, including through a prompt-readiness fallback.
 - Fence and reap the agent's launch-time cgroup v2 leaf, including ACP
@@ -155,9 +154,11 @@ every cancellation source.
   delivery disposition allow workflow context reset to clear the token;
   plain escalation stays fail-closed.
 
-- Qualify a launch only when `execution.RuntimeName` is standalone and the platform can prove tree exit; Docker, Kubernetes, SSH, Sprites,
-  plugin runtimes and older peers keep legacy cancel with no intent. Admission
-  decides this from the executor runtime, never from a missing proof store.
+- Qualify a launch only when `execution.RuntimeName` is standalone and its
+  binding is contained (leaf verified by the scope design's probe, no
+  `LaunchWrapper`); other launches and older peers keep legacy cancel with no
+  intent. Add `Delegate=yes` to `renderSystemdUnit` and the cgroup probe and
+  per-generation leaf lifecycle in agentctl.
 - Cover every source in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md),
   including plugin `CancelAgentIfTarget` and the retry/provider-interruption
   continuation cancels; persist the source kind so recovery settles with the
@@ -194,8 +195,8 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestSendNow_UnacknowledgedCancellationBudget` | Expire original context before first relock and during successful stop, in separate cases; deliver replacement once from new process after settlement |
 | `TestCancelTurn_UnacknowledgedCancellationBudget` | Same expired-context schedules via ForPrompt; captured turn settles and successor does not |
 | `TestResetAgentContext_UnacknowledgedCancelStopsThenResets` | Expire original context in the outer reset waiter; confirmed stop clears the token under owned budget, and plain escalation or failed stop cannot reset |
-| `TestExactAgentStopPreservesWorkspaceAndSibling` | Real ACP terminal group and descendant plus provider reaped; race terminal creation against stop. Unrelated user terminal and sibling survive; no environment stop |
-| `TestExactAgentStopRetainsReleasedTerminalDescendants` | ACP kill/release closes an output handle and leader exits, but a descendant remains; exact stop still owns the group and cannot report success until it is gone |
+| `TestExactAgentStopPreservesWorkspaceAndSibling` | Real ACP terminal command and descendant plus provider in the leaf, all reaped; race terminal creation against stop. Unrelated user terminal and sibling survive; no environment stop |
+| `TestExactAgentStopRetainsReleasedTerminalDescendants` | ACP kill/release closes an output handle and leader exits, but a descendant remains; exact stop still owns the leaf and cannot report success until it is empty |
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
@@ -227,7 +228,9 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
 | `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller listed in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`, never a mint point): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
-| `TestExactCancelUnqualifiedContainment` | macOS, Windows, Linux without cgroup delegation and an adopted agent without a leaf allocate no intent and keep legacy cancel |
+| `TestCgroupProbe` | Probe matrix: missing mount, undelegated scope, read-only cgroupfs, unwritable `cgroup.procs` and a failing `UseCgroupFD` spawn each report unqualified |
+| `TestRenderSystemdUnitDelegates` | The unit emits `Delegate=yes` and regenerates on update |
+| `TestExactCancelUnqualifiedContainment` | macOS, Windows, Linux without cgroup delegation, an adopted agent without a leaf and a `LaunchWrapper` launch allocate no intent and keep legacy cancel |
 | `TestExactAgentStopCgroupForkRace` | Linux cgroup fixture: a member double-forks `setsid` children in a loop while stop runs; the leaf is empty before receipt and no member survives |
 | `TestSessionSubscribeCancellationSnapshot` | Gateway: duplicate subscribe, failure-marked reply and marked snapshot carry epoch and `subscription_generation` |
 | `TestCancelAgent_UnacknowledgedProofStoreUnavailable` | Qualified runtime with an unwritable store fails admission before any intent and uses legacy cancel and escalation |
@@ -260,6 +263,8 @@ From `apps/backend`:
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
     go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot' -count=1
+    KANDEV_E2E_CGROUP_DELEGATION=1 go test -race ./internal/agentctl/server/process -run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -count=1
+    go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
     KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/task/repository/sqlite ./internal/persistence/storeconformance -count=1
@@ -308,7 +313,7 @@ From the repository root:
 - `apps/backend/internal/orchestrator/event_handlers_workflow.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow_reset_quiescence_test.go`
 
-- `apps/backend/internal/agentctl/server/process/` (cgroup leaf creation at launch), `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
+- `apps/backend/internal/agentctl/server/process/` (cgroup probe and leaf creation at launch), `apps/backend/internal/launcher/service.go` (`Delegate=yes`), `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
 - `apps/backend/internal/backendapp/agentctl.go`, `apps/backend/internal/backendapp/helpers.go`
 - `apps/backend/internal/gateway/websocket/client.go`, `apps/backend/internal/task/dto/cancellation_pending.go`
 - `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`

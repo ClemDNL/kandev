@@ -34,8 +34,10 @@ prompts against the abandoned turn.
 When ACP v1 prompt RPCs do not acknowledge cancellation within the
 grace, or a fenced prompt or cancel write is irrecoverably broken, Kandev stops
 the exact agent process before settling, regardless of cancellation source.
-The first delivery qualifies the standalone runtime only; other runtimes and
-older peers keep the existing cancel and escalation. It does not tear down the workspace or stop siblings.
+The first delivery qualifies standalone launches with verified launch-time
+containment (Linux delegated cgroup v2); other launches, wrapped launches and
+older peers keep the existing cancel and escalation, and the incident remains
+possible there. It does not tear down the workspace or stop siblings.
 The session settles as `WAITING_FOR_INPUT` with its conversation and resume
 identity intact. The next prompt uses the existing resume path. Once the cancel
 goes unacknowledged, the abandoned execution cannot be reused, and its output
@@ -58,10 +60,9 @@ supersede an in-flight turn cancel and keeps its existing outcome.
 - The agent's launch-time cgroup is killed and proven empty, including
   detached tool children such as `setsid` commands. Launches without that
   containment keep the legacy cancel.
-- Agent-owned process groups are reaped, including earlier RPCs still open
-  after a foreground handoff. Earlier turns keep separate delivery evidence.
-  Independent workspace tools and work already detached from the agent tree
-  are not implicitly stopped.
+- Earlier RPCs still open after a foreground handoff are covered; earlier
+  turns keep separate delivery evidence. Independent workspace tools and
+  processes started outside the agent's cgroup are not stopped.
 - Cancellation progress remains pending until the stop finishes, so a slow
   process stop extends the visible cancelling state.
 - A failed or unconfirmed stop fails the cancellation. Persisted exact intent

@@ -34,8 +34,9 @@ unacknowledged work fenced against new dispatch and stale projection.
   revision (including same-generation steer handoff and synthetic wakeups).
   Negotiate exact support on the effective authenticated ACP v1 adapter
   before intent. ACP v2 retains its existing cancellation; verified fallback
-  to v1 rebinds capability. An old v1 peer and unqualified runtimes (all but standalone)
-  keep legacy cancel and escalation unchanged with no intent.
+  to v1 rebinds capability. An old v1 peer, an uncontained binding and unqualified runtimes
+  (all but standalone) keep legacy cancel and escalation unchanged with no
+  intent. Containment is a per-binding attribute of the authenticated adapter.
 - Carry the immutable ordered peer foreground-binding record into the
   backend turn when a synthetic RPC writes. Capture from the stored turn,
   never from a current-peer snapshot. Apply to journal and live-only
@@ -108,7 +109,7 @@ unacknowledged work fenced against new dispatch and stale projection.
   `CancelDeliverySubmission` and the reusable `cancelEscalatedPromptGeneration`
   marker; the submission stays live or `interrupted_unknown` until exact reap.
 - Define `lifecycle.ErrCancelNotAcknowledged` as in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md#unacknowledged-outcome-sentinel).
-- Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge).
+- Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge) and only for a contained process generation.
 - agentctl refuses reclaim, shutdown and destructive calls for a pinned
   instance from a non-negotiated backend. The durable refusal marker is WO-00.
 - Defer failure projection for a disconnect of the quarantined generation
@@ -139,7 +140,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelBindsSameGenerationSteerAndWakeup` | real ACP/WS boundary | Opposite sides of handoff notify different captured RPC owners with the same backend number; a written generation-zero wakeup gets its own owner |
 | `TestExactCancelRequiresSteerCohortTerminalEvidence` | real ACP barrier | Cancel after reservation transfer but before steer write: written predecessor ignores cancel and wins timeout, not unsent. With both written, successor response alone still cannot acknowledge |
 | `TestExactCancelArbitratesBackgroundWriters` | real ACP/process fixture | Race native retry and pressure with exact cancel, and delay offline budget across handoff; one notify, no stale successor mutation or local-only acknowledgement |
-| `TestExactCancelLegacyPeerNegotiatesBeforeIntent` | real legacy WS router + repository | A legacy peer or unqualified runtime keeps the existing legacy cancel and escalation and allocates no intent; the existing prompt later completes and admits a new one |
+| `TestExactCancelLegacyPeerNegotiatesBeforeIntent` | real legacy WS router + repository | A legacy peer, an uncontained binding on a capable agentctl or an unqualified runtime keeps the existing legacy cancel and escalation and allocates no intent; the existing prompt later completes and admits a new one |
 | `TestExactCancelRecoversReceiptExchange` | real SQLite and non-journal ACP/WS | Crash after intent before send, lose reply before peer admission with delayed original, and crash/lose reply at both retirement boundaries; never misreport unsent or issue a second cancel |
 | `TestExactCancelCrossGenerationForegroundIdleHandoff` | real ACP barrier | Old logical RPC remains open, new one returns after cancel: no acknowledgement until old RPC also ends; no change to ordinary handoff admission or logical ownership |
 | `TestExactCancelTombstonesSupersededFirstSend` | real non-journal ACP/WS and restarted SQLite | Persist intent, withhold first send, finish original and synthetic successor; retry reports superseded, retires, and never notifies the successor including when the original arrives late |

@@ -104,6 +104,11 @@ that now take the stop path, and document the outcome.
   marked snapshot or bounded REST fallback establishes the epoch, and the
   composer is never stuck in Cancelling.
 - Add an `/e2e:ignore-cancel` variant whose tool double-forks a `setsid` child; assert it exits after exact stop (Linux with cgroup delegation; otherwise assert legacy cancel).
+- Add a CI job with a delegated cgroup v2 subtree (a runner with
+  `systemd-run --user --scope -p Delegate=yes` or a container with a private
+  cgroupns and writable mount) that sets `KANDEV_E2E_CGROUP_DELEGATION=1`; the
+  qualified-path specs and WO-02 tests fail rather than skip there, and run
+  the legacy-path assertion elsewhere.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
   or prod): a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to
@@ -117,7 +122,9 @@ that now take the stop path, and document the outcome.
   agent process and keeps the session. Agents that support session restore
   resume the conversation on the next message. Add a note that
   agents must be stopped and delivery drained before downgrading Kandev, and
-  that tool processes already detached from the agent tree are not stopped.
+  that processes started outside the agent's cgroup, for example by an
+  already-running daemon, are not stopped. State the outcome for service,
+  npx, desktop and Docker installs (qualified only with delegation).
   Do not use em dashes.
 
 ## Out of scope

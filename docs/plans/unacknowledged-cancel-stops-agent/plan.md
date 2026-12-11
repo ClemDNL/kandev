@@ -306,6 +306,8 @@ Round 17 (reviewed `5b80056c21`, zero consecutive clean reviews): descendant-tre
 
 Round 18 (reviewed `afcb21d26f`, zero consecutive clean reviews): replaced the racy descendant walk with launch-time cgroup v2 containment (other platforms unqualified), shared the downgrade check across offline writers, recomputed the marker on every retirement path, and fixed names and wording.
 
+Round 19 (reviewed `2a6e60de4d`, zero consecutive clean reviews): made containment a per-binding admission attribute, defined the cgroup probe, `Delegate=yes`, deployment outcomes and a CI job, excluded wrapped launches, per-generation leaves, and aligned the requirement and ADR wording.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release (stable or nightly) before WO-01 and WO-02 merge (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
