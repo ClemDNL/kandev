@@ -166,6 +166,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   its base. Assert the first is pruned under its proved HEAD and captured
   incarnation; the second and an ambiguous one keep task, run and files
   with a logged reason.
+  On a shared previous/current database, leave an already-deleted task with
+  a pending ordinary cleanup job and no placement: the cutover readiness
+  check fails until the job is drained by the old worker or resolved by a
+  proven-identity backfill; a same-path file in a different home survives.
   Validate the coordinated cutover in an isolated previous/current writer
   fixture (`TestAutomationRetentionCutover`, backendapp). Exercise a legacy
   writer still connected before cutover and reconnect afterward with the old
@@ -217,6 +221,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   after the moved directory is gone but before the admin directory is
   removed: restart completes the original without a firing, while a new
   checkout at the original path and an unrelated registration survive.
+  Crash before and after each no-replace rename (footprint root and admin
+  directory) and before its `moved` checkpoint: recovery retries from the
+  verified original, adopts only a matching destination, blocks on
+  ambiguity, never settles inventory from absence after intent alone, and
+  never adopts a foreign registration lock.
   Stop after the admin directory's children are removed but before its root
   unlink: restart identifies the moved admin directory by its extended
   attribute and completes; a replacement at that boundary is refused.
@@ -230,21 +239,24 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   and a managed write through it, against reservation in both orders and
   after commit but before teardown: a winning borrower keeps everything; a
   losing attachment is rejected. A clean parent-root workspace with a
-  root-level artifact is removed as one footprint.
-  Add a real initialized submodule whose local edit and local-only commit are
-  hidden from parent status: preflight refuses with task, run and nested
-  bytes intact; if it first appears before the final recheck, the committed
-  job stays pending. A clean, pushed submodule control is removed.
-  In a linked worktree whose submodule Git directory lies under the admin
-  directory, leave the tip reachable only from that submodule's own stale
-  tracking ref: pruning keeps task, run and files. Under
-  `submodule.<name>.ignore=all`, leave a clean child at a different, pushed
-  commit than its gitlink: preflight and the committed recheck refuse.
+  root-level artifact is removed as one footprint. A sibling repository
+  under that root, registered to the workspace but not attached, and an
+  unregistered sibling repository both keep task, run and files. Race a
+  real local repository initialization under the root against reservation
+  in both orders: a winning initialization keeps the footprint; a losing one
+  fails before writing.
+  A real populated submodule, clean or not, keeps task, run and files; an
+  uninitialized submodule control is removed. Change an uninitialized
+  submodule's gitlink in the index under `submodule.<name>.ignore=all`:
+  preflight and the committed recheck refuse.
   Hide a tracked change behind assume-unchanged, and a materialized
-  skip-worktree file outside sparse checkout: both refuse. Give a clean,
-  pushed submodule a local-only stash, and the worktree a local-only
-  `refs/worktree/*` ref: both refuse at preflight and at the final recheck.
+  skip-worktree file outside sparse checkout: both refuse. A detached HEAD
+  and a `refs/worktree/*` ref both refuse at preflight and at the final
+  recheck.
   A sparse checkout with unmaterialized skip-worktree paths stays eligible.
+  On Windows with native handles, a clean Worktree is removed, while a
+  junction in the footprint and a replacement directory at the original
+  name both refuse.
   Add an unrelated stale registration in the same repository: retention
   removal leaves it. A reference-transaction hook canary never runs, and
   the branch and its OID are unchanged after retention and after

@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Physical exclusivity; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Physical exclusivity; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -49,10 +49,12 @@ it can hold files written directly by the task. Exclusivity, placement,
 identity and mount checks below apply to the whole footprint; the
 cleanliness verdict applies to each checkout inside it. Phase 2 moves the
 footprint root as one unit; phase 4 removes each checkout's admin directory.
-Record the footprint's canonical paths on the reservation and the
-committed cleanup job, so source attachment can be checked against them
-after the task row is gone until removal settles. A root that cannot be
-proved exclusive keeps the task and run.
+Scan the whole footprint for independent repositories: any `.git` file or
+directory outside the known checkouts fails closed, while ordinary
+task-owned root files stay allowed. Record the footprint's canonical paths
+on the reservation and the committed cleanup job, so later path admissions
+are checked against them after the task row is gone until removal settles.
+A root that cannot be proved exclusive keeps the task and run.
 
 ## Physical exclusivity
 
@@ -70,6 +72,15 @@ with a live retention reservation or committed cleanup job is rejected. A
 source that wins first protects the footprint. Managed writes through such
 a source are admitted against the source's task and also against every
 overlapping footprint's task.
+
+Workspace repository registrations count as well: a registered local path
+that equals, contains or lies inside the footprint makes it nonexclusive,
+attached or not. Host-path operations that create or adopt a directory take
+the same path admission. Local repository initialization
+(`local_repository_initialization.go`) checks reservations and committed
+cleanup footprints before it creates or mutates its staging parent, and
+holds the admission through publication and registration. An initialization
+that wins protects the footprint; one that loses fails before writing.
 
 ## Mount confinement
 
@@ -102,32 +113,29 @@ verdict. It is separate from the preservation status projection:
   entry is accepted only when sparse checkout is enabled, the path is outside
   the sparse patterns and the path is not materialized. A materialized
   skip-worktree file fails closed.
-- **Submodules and nested repositories.** The preservation projection
-  ignores submodules. Recursively verify each populated submodule with the
-  same callback-safe status, flag and filter checks. Every local branch tip,
-  HEAD and other ref in its Git directory must be reachable from a ref in an
-  object store outside every removal target, for example the primary
-  checkout's `.git/modules/<name>`. A submodule's own tracking ref stored
-  inside a removal target (as with a linked worktree's `modules/` under its
-  admin directory) is not a surviving copy. It must have no stash entry. Any
-  nested Git directory that is not a registered submodule, or any submodule
-  that cannot be verified, fails closed and keeps the task and run.
-- **Gitlinks.** At every level, compare each initialized child's HEAD with
-  the parent's index gitlink and the parent's index with its HEAD, and run
-  the parent status with all submodule ignores overridden. A clean child at a
-  different commit than its gitlink is an uncommitted change.
-- **Per-worktree Git state.** Removing the admin directory drops
-  per-worktree HEAD and refs such as `refs/worktree/*` and `refs/bisect/*`.
-  Each must be reachable from a ref outside every removal target; the kept
-  branch counts. Reflogs are not preserved, matching `git worktree remove`.
+- **Submodules and nested repositories.** Any populated submodule makes the
+  checkout ineligible: keep the task and run and log the reason. In a
+  linked worktree its Git directory lies under the admin directory, so its
+  commits can exist only there, and no witness outside the target can be
+  kept valid without writing refs. Any nested Git directory, or a submodule
+  whose population cannot be determined, also fails closed. Uninitialized
+  submodules are allowed.
+- **Gitlinks.** Run the parent status with all submodule ignores
+  overridden, so a changed gitlink in the index counts as an uncommitted
+  change.
+- **Per-worktree Git state.** HEAD must be a symbolic ref to the task's own
+  branch. Retention keeps that branch, Git refuses to delete a branch checked
+  out in a registered worktree until phase 4, and fetch pruning never
+  touches local branches, so every committed change stays reachable. A
+  detached HEAD or any per-worktree ref (`refs/worktree/*`, `refs/bisect/*`)
+  fails closed. Reflogs are not preserved, matching `git worktree remove`.
   The repository-shared `refs/stash` is not removed.
 - **Unfinished Git operations.** Porcelain status can be empty while an
   operation is in progress, for example after Kandev's merge leaves
   conflicts that a user resolves to the current contents. Reject state in
   the pinned admin directory for merge (`MERGE_HEAD`), cherry-pick or
   revert (`CHERRY_PICK_HEAD`, `REVERT_HEAD`, `sequencer/`), rebase
-  (`rebase-merge/`, `rebase-apply/`) and bisect (`BISECT_LOG`). Apply the
-  same check to each populated submodule's Git directory.
+  (`rebase-merge/`, `rebase-apply/`) and bisect (`BISECT_LOG`).
 
 ## Directory incarnation
 
@@ -166,21 +174,29 @@ Retention removes only what its audit pinned, in durable phases recorded
 on the cleanup job with separate checkout and admin-directory identities:
 
 1. **Audited.** The final verdict passed on the pinned handle.
-2. **Moved.** Record intent, then rename the pinned checkout, relative to its
-   pinned parent, to an operation-specific directory on the same volume
-   (for example `.kandev-retention/<operation-id>` under the worktree
-   base). Verify that the moved directory has the recorded incarnation. The
-   original path is then vacant; a later replacement there is never touched.
+2. **Moved.** Persist `move_intent` with the source and destination names
+   and the pinned incarnation. Rename the pinned footprint root, relative to
+   its pinned parent, with no-replace semantics (`renameat2` with
+   `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS) to
+   an operation-specific directory on the same volume (for example
+   `.kandev-retention/<operation-id>` under the worktree base). Verify the
+   destination's incarnation, then persist `moved`. Recovery from
+   `move_intent` pins both names: an original with the recorded incarnation
+   and an absent destination is retried; a matching destination with an
+   absent original is recorded as `moved`; anything else blocks. A later
+   replacement at the original path is never touched.
 3. **Contents removed.** Recursively remove the moved directory. Restart in
    this phase resumes on the moved directory by its incarnation, without a
    new cleanliness audit: partial removal is Kandev's own work.
 4. **Registration removed.** Under the fence, verify the exact admin
    directory by recorded identity and generation, found by that identity
-   rather than through a checkout handle, and rename it to an
-   operation-specific directory under the common Git directory (for example
-   `kandev-retention/<operation-id>`). Git no longer sees it as a
-   registration, so no prune can act on it. Then recursively remove it;
-   restart resumes on the moved directory by its generation. Never run
+   rather than through a checkout handle. Move it out of the registration
+   area to an operation-specific directory under the common Git directory
+   (for example `kandev-retention/<operation-id>`) with the same intent,
+   no-replace rename and recovery as phase 2. Git no longer sees it as a
+   registration, so no prune can act on it. Then recursively remove it.
+   Recovery replays the registration lock only when the existing lock
+   carries the same operation ID and never adopts a foreign lock. Never run
    repository-wide `git worktree prune`; unrelated stale or temporarily
    unavailable registrations stay.
 5. **Refs untouched.** Retention writes no refs: no branch deletion and no
@@ -190,13 +206,25 @@ on the cleanup job with separate checkout and admin-directory identities:
    Redundant automation branches therefore remain after pruning; public docs
    state this.
 
-A failure before phase 2 keeps the original and the job. If the rename
-cannot be verified, the job stays blocked. Absence of the moved directory
-or admin directory under the verified placement proves that phase complete.
+A failure before phase 2 keeps the original and the job. Absence under the
+verified placement proves completion only for a name whose `moved` state is
+recorded; absence after `move_intent` alone is reconciled as above.
 
 Configured repository, workspace and session cleanup scripts never run for
 retention, and no script runs with the worktree as its working directory.
 Ordinary manual task deletion keeps its existing hooks and Git effects.
+
+## Windows hosts
+
+Native Windows Worktrees follow the same phases with native equivalents.
+The existing no-reparse handles in `directory_handle_windows.go` refuse any
+junction, symbolic link or volume mount point in the footprint; that
+replaces the mount-table check. Incarnation is the volume serial number and
+128-bit file ID plus the generation token in an NTFS alternate data stream
+on each directory; a volume without alternate streams refuses before commit.
+Moves use `MoveFileEx` without `MOVEFILE_REPLACE_EXISTING`, with the same
+intent and recovery. Tests cover a clean success, a junction, and a
+replacement directory at the original name.
 
 ## Overlapping legacy removal
 

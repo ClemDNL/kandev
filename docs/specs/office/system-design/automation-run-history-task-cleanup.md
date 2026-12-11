@@ -259,6 +259,15 @@ placement's portion. Unknown placement remains pending rather than being
 silently assigned to the caller. Retain the existing verified local-home
 behavior for standalone legacy jobs.
 
+Ordinary cleanup jobs committed before the upgrade carry no placement. On
+shared PostgreSQL, the cutover readiness check fails while any unplaced
+pending or active ordinary job remains. Operators drain those jobs with the
+old workers after fencing old producers, or resolve each one offline:
+backfill placement only from proven identity (the resource path verified
+under exactly one home with matching incarnation evidence), or abandon it
+with an explicit operator command that keeps its files and logs them. Never
+guess a home. A standalone backend keeps its verified local-home behavior.
+
 Compatible peers can record runs and participate in retries. Only the
 designated retention custodian prunes and executes retention work for its
 verified scope. A different lock directory must not claim or reset that

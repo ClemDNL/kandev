@@ -80,6 +80,8 @@ starting an older binary. Document that restore can discard post-backup work.
 Validate the procedure with a previous/current writer fixture: attempt legacy
 admission and cleanup after the cutover, assert both fail before changing
 state, then prove a compatible worker retains dedup and resumes cleanup.
+Shared deployments also drain or resolve unplaced ordinary cleanup jobs
+first ([task cleanup](automation-run-history-task-cleanup.md#committed-cleanup-custody-and-ssh-retries)).
 For a compatible restore onto new storage, use the
 [offline cleanup custody rebind](automation-run-history-task-cleanup.md#restoring-compatible-backups)
 instead of weakening the live owner check.

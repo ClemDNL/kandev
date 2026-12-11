@@ -174,6 +174,7 @@ still in progress.
   their run and logged; no provider destroy operation is invoked.
   Kandev-managed writers are excluded until removal. Writes by processes
   outside Kandev after the final check are not covered and may be lost.
+  A Worktree with a populated submodule is kept with its run.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
   automation matches retry groups or assigns new PR review-request generations.

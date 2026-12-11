@@ -148,7 +148,7 @@ the user switches to it.
 ```bash
 (cd apps && pnpm install --frozen-lockfile)
 (cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
-(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts)
+(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts)
 (cd apps/web && pnpm run typecheck)
 (cd apps/web && pnpm run i18n:check)
 (cd apps/web && pnpm run lint)
@@ -169,6 +169,9 @@ the user switches to it.
 - `apps/web/components/automations/automation-editor-groups.test.tsx`
 - `apps/web/hooks/domains/settings/use-automation-runs.ts` and paired tests,
   plus the automation-run store slice for pending invalidation
+- `apps/web/components/runs/use-automation-activity.ts` and
+  `use-workspace-runs.ts` with their paired tests (one notice, a failed or
+  superseded read, bounded retry, accepted rows, cancellation on scope exit)
 - `apps/web/src/locales/*/automations.json`
 
 ## Dependencies
