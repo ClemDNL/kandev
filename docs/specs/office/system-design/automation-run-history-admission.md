@@ -193,10 +193,16 @@ The final transaction removes only the admitted cohort and authorized
 receipts, settles the reset operation, and releases the gate together.
 The new client uses the versioned unscoped `automation.runs.reset_history`
 action with a logical operation ID and the opaque history revision shown at
-confirmation. The authorized run page reports a revision for the whole
-automation, not its loaded page; run membership, receipt cohort and delete
-ownership/continuation changes advance it under the automation row fence.
-Check the revision there before first admission. Bind the logical ID to
+confirmation. The revision is never taken from a list page or merged
+timeline. Opening either reset dialog calls a dedicated
+`automation.runs.reset_preview` read. In one writer-consistent snapshot under
+the automation row fence it returns the whole-automation revision, the
+run count in scope and the receipt count; the dialog shows those counts.
+Run membership, receipt cohort and delete ownership/continuation changes
+advance the revision under the same fence. The dialog freezes scope and
+revision at open. A later list refresh or notification can invalidate the
+dialog (disable confirm, require reopening) but never updates its revision.
+Check the revision under that fence before first admission. Bind the logical ID to
 automation, workspace, caller, purpose, and confirmed revision. Preserve it
 through uncertain replies and reuse it with a new transport correlation ID.
 Reauthorize retrieval and return the existing outcome, never capture a new

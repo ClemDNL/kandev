@@ -127,6 +127,13 @@ or actor, and do not add an import path.
   `workspace_id` and `automation_id`. Notify after a committed deletion batch,
   before processing another batch; also flush completed deletions before a
   long task cleanup or exiting a pass. Do not wait for workspace teardown.
+  Each committing transaction also upserts a coalesced durable notice row
+  `automation_prune_notices(workspace_id, automation_id, seq)`, bumping
+  `seq`. After a successful publish, delete the row only if `seq` is
+  unchanged; keep it on publish failure and retry with backoff. The custodian
+  drains remaining notices at startup and on takeover, so a crash between
+  commit and publish still reaches connected peers. Duplicate hints are
+  harmless. Workspace or automation deletion removes its notices.
 - `ws.ActionAutomationRunsPruned = "automation.runs.pruned"`, forwarded by a
   `SystemEventBroadcaster` subscription modelled on
   `subscribeAutomationRunCreated`: it copies only `workspace_id` and
@@ -390,7 +397,8 @@ notifications. Pin the deployment's bridge identity and verify peers share
 its fanout subjects before enabling retention on shared PostgreSQL. Reject a
 local-only or mismatched bridge in that mode. Each gateway fans out only to
 its own authorized workspace clients. Reconnect or transport recovery reloads
-authoritative history; a missed wake does not erase durable pruning work.
+authoritative history; a missed wake does not erase durable pruning work, and
+a crash after commit is covered by the durable notice drain above.
 With retention off, existing retry-only participation stays supported.
 
 The automation editor's `RunsSection` also subscribes through

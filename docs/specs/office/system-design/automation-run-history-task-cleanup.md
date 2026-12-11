@@ -46,6 +46,13 @@ It uses the task system's existing cleanup queue without adding a second queue.
   its working directory. Replaced paths, late changes and unverified handles
   cannot authorize removal or success. This is a retention-only disposition:
   ordinary manual task deletion keeps its hooks.
+  Every Git inspection in retention preflight and in the committed removal
+  audit uses the callback-safe primitives in `worktree/preservation.go`
+  (`--no-optional-locks`, `core.fsmonitor=false`,
+  `core.untrackedCache=false`) and fails closed on external clean/process
+  filters via `rejectPreservationFilters`. Plain `git status` from
+  `InspectDirtyWorktrees` or `verifyCheckoutClean` must not run for
+  retention. Keep the cleanup audit's identity, registration and dirt checks.
   Host Worktree workspaces are supported under the maintainer decision on
   issue #5804 (option 1). The guarantee covers Kandev-managed writers only.
   The idle predicate and task-row admission barrier exclude live turns,
@@ -104,6 +111,12 @@ It uses the task system's existing cleanup queue without adding a second queue.
   result on the custodian may settle it. Report the placement block without
   attempting cleanup there. Outside shared retention, keep the previous
   legacy placement contract.
+  When legacy removal targets an overlapping candidate (its automation has
+  an enabled history policy), it uses the retention disposition while
+  holding the shared reservation: callback-safe no-discard audit including
+  dirt checks even with `removeBranch=false`, no configured cleanup hook,
+  and inventory retained on refusal. Count and ranking are unchanged;
+  non-overlapping legacy removal keeps its current behavior.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -174,6 +187,18 @@ It uses the task system's existing cleanup queue without adding a second queue.
   pruning that task. No retention operation may call `StopScope` on admitted
   work. The shell that loses a race fails or defers before touching the
   runtime or workspace, not after returning a successful start.
+- Direct workspace mutations are writers too. Inventory every backend path
+  that mutates a task workspace through agentctl or the host checkout,
+  including the file editor (`ApplyFileDiff` and other file writes in
+  `workspace_file_handlers.go`), Git operations in `git_handlers.go`,
+  `manager_workspace_branch.go`, the task changes coordinator, provider
+  PR/merge/fork helpers that touch the checkout, and canvas authoring
+  writes. Before calling the client, each records an admission against the
+  owning task under the shared task-row fence. It holds the admission until
+  authoritative completion. An uncertain RPC result keeps admission until
+  the execution is stopped or the operation is confirmed finished. A client
+  lease pins only the client, so it is not admission. A losing writer fails
+  before issuing the RPC; a winning writer keeps the task.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction

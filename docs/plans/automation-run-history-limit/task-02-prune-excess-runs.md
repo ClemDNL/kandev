@@ -54,7 +54,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   task fence for Office blocker writers and the same reservation token for
   retained usage preparation, release and recovery.
 - Dedup receipts, atomic delete-all reset, prune-only first-attempt retry
-  fallback, prune event and workspace-scoped gateway subscription.
+  fallback, prune event and workspace-scoped gateway subscription, the
+  durable `automation_prune_notices` drain, and the `reset_preview` read.
+- Direct workspace mutation admission (file editor, Git handlers, branch,
+  changes coordinator, provider PR helpers, canvas authoring) under the task
+  fence, and callback-safe Git inspection for retention and overlapping
+  legacy removal.
 
 ## Out of scope
 
@@ -135,6 +140,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Test an active task canvas, a separately promoted workspace canvas, and
   interrupted/rolled-back deletion; preserve release authority and files.
   Prune events follow commits and are forwarded only to the owning workspace.
+  Crash the custodian after a prune commit and before publish while a peer
+  gateway stays connected; after restart its notice drains and the peer is
+  notified with no later firing. Publish failure keeps the notice for retry.
   Validate the coordinated cutover in an isolated previous/current writer
   fixture (`TestAutomationRetentionCutover`, backendapp). Exercise a legacy
   writer still connected before cutover and reconnect afterward with the old
@@ -181,6 +189,15 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   the task and run stay, a log names the provider, and no destroy is
   called, with a manual-delete control. For a Local task, assert the
   selected folder survives deletion.
+  Race a real file save and a real Git commit/pull against reservation in
+  both orders: a winning writer keeps the task; a losing writer never sends
+  its RPC. Hold an uncertain RPC result: the task stays until confirmation.
+  Configure an fsmonitor canary and an external clean filter: aborted
+  preparation and the committed-removal recheck invoke neither, refuse the
+  filter, and leave the index bytes unchanged.
+  Age a dirty idle checkout under an enabled policy beyond ten and force
+  legacy-first ordering: bytes and inventory survive and no hook runs; a
+  clean control is removed. Non-overlapping legacy removal is unchanged.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -195,6 +212,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   empty history again. Replay the original revision and logical ID through
   WS with a fresh correlation ID; the later keys remain held until a fresh
   confirmation.
+  Insert a run between a list read and `reset_preview`, and another after the
+  preview opens; neither confirmation deletes the inserted run.
   For unscoped delete-all, pause after writer-side authorization/cohort
   admission and exercise late protected and unprotected firings from a peer.
   No post-snapshot task is swallowed. Mix a foreign receipt with an active
@@ -241,7 +260,7 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 (cd apps/backend && go test ./internal/automation/ ./internal/github ./internal/orchestrator/messagequeue -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded|AutomationRetention' -race -count=1)
 (cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/github ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
-(cd apps/backend && go test ./internal/agent/runtime/lifecycle ./internal/orchestrator ./internal/worktree -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/orchestrator ./internal/worktree ./internal/task/changes -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
