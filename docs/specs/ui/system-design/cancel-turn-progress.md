@@ -39,8 +39,9 @@ inputs and stale REST/hydration requests.
 The snapshot is the existing session data notification extended with a
 `snapshot` flag, the connection-scoped `subscription_generation`, and the
 tuple. Each `session.subscribe` for a session already subscribed on that
-connection also replies with that snapshot, so a duplicate subscribe cannot
-leave the first without one. If the snapshot read fails or arrives empty,
+connection also replies with that snapshot (a marked notification carrying only the
+tuple, `snapshot` and `subscription_generation`, with no git, model or command
+replay), so a duplicate subscribe cannot leave the first without one. If the snapshot read fails or arrives empty,
 the server sends a failure-marked response and the client retries with a
 bounded backoff, then hydrates through REST tagged with the current
 connection generation. Buffered live tuples keep the composer disabled but

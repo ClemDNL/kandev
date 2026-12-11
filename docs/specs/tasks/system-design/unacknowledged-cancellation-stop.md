@@ -136,8 +136,9 @@ the same process; unverified identity still fails closed.
 
 Peer retirement first tombstones the sequence but **keeps the reclaim pin**.
 Persist the terminal outcome before that step. If its reply is lost, the
-pin preserves the authenticated receipt/high-water mark across idle and
-unowned sweeps. After observing proof, commit fence release and any destination
+pin preserves the authenticated receipt/high-water mark across idle, orphan
+and passive sweeps; unowned, deadline and duplicate shutdown convert it into
+the durable leaf-exit receipt. After observing proof, commit fence release and any destination
 eligibility together with a durable pin-finalization obligation, independent
 of the removed intent. Under peer admission, finalize by durably committing
 an exact release receipt before making the pin reclaimable. That commit is
@@ -414,7 +415,9 @@ Use stored source and captured entry/policy for the following effects:
    Non-journal ACP uses the same durable boundary, not a fabricated stream.
    Suppress both `launchProcessOnEnter` and repository `dispatchStepEntry`
    until eligibility below. Record superseded source entry as a no-op.
-3. Checkpoint source-specific queue settlement; keep recoverable claims
+3. Checkpoint source-specific queue settlement (an explicit owner, or a silent
+   owner with an explicit join, re-runs `PauseAutoRunIfPending`; a silent owner
+   skips it); keep recoverable claims
    exact and idempotent. Do not replay a lost in-memory Send now, peer or
    clarification callback. Context reset can clear the captured resume
    identity only after process and delivery proof; plain escalation retains

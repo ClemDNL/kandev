@@ -38,9 +38,9 @@ Delivery is tracked in the [queued-prompt pause fix package](../../../plans/queu
 **Intent:** An unacknowledged cancellation must still end the agent's work.
 
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
-or its prompt write is fenced as broken, not on lost completion alone. ACP v2
+or a prompt or cancel write is fenced as broken, not on lost completion alone. ACP v2
 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8 and
-002.10 apply to qualified launches (standalone, verified process containment, exact-stop flag on)
+002.10 apply to qualified launches (standalone, contained, exact-stop flag on)
 and preserve the workspace and sibling executions.
 
 #### Acceptance criteria

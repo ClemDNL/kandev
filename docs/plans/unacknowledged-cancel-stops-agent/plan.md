@@ -202,7 +202,7 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
-| Backup restore and factory reset | Predicate on intents and obligations | Non-detaching drain of only protected-stream executions; base quiesce and detach for everything else | WO-02 restore/reset tests, flag off and on |
+| Backup restore and factory reset | Legacy quiesce, no predicate | Non-detaching drain of only protected-stream executions; base quiesce and detach for everything else | WO-02 restore/reset tests, flag off and on |
 | Ordinary qualified (contained) standalone delivery, no cancellation | Cumulative ACK | Proof-required: release stops at unproven terminals; submissionless terminals write evidence | WO-02 delivery tests |
 | Uncontained standalone launch (no delegation, wrapper, adopted, macOS, Windows) | Legacy cancel | Unchanged; no intent; the incident remains possible | WO-02 unqualified-containment test |
 | Qualified standalone launch | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
@@ -357,6 +357,8 @@ Round 38 (reviewed `dab4739177`, zero consecutive clean reviews): pinned instanc
 Round 39 (reviewed `98a1a2084b`, zero consecutive clean reviews): fence-time queue admission kept for MCP and external sends, stall specs split by qualification, one rule for token-less generic stop of a pinned generation, the epoch log in `kandev_meta` rows, a renamed test.
 
 Round 40 (reviewed `64992c11ad`, zero consecutive clean reviews): duplicate fences sections removed, idle-window MCP and external sends re-queued, WO-02 MCP files and package, restore and reset contract alignment, a requirement cross-reference.
+
+Round 41 (reviewed `bdf2ad2641`, zero consecutive clean reviews): WO-00 writes the epoch cause and a missing cause is a forfeit, unowned shutdown converts the pin receipt into the leaf-exit receipt, duplicate subscribe carries a tuple-only notification, PostgreSQL marker and epoch transactions share an advisory lock, the flag travels with each launch request, web direct sends, and wording.
 
 ## Dependency order
 

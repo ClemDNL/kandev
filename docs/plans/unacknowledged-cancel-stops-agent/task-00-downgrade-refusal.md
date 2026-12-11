@@ -36,7 +36,7 @@ before intent allocation is enabled.
 - No intent allocation, agentctl change or UI in this work order.
 
 - On PostgreSQL every backend acquires a shared advisory lock on a dedicated, pinned connection for the process lifetime, before the marker check (WO-00 must ship first so later binaries hold it).
-- Define the `exact_cancel_store_epoch` key (`kandev_meta`) and a generic advance, and advance it in the same transaction as the forfeit record. The PostgreSQL override requires an explicit `--no-running-backends` flag (tested).
+- Define the `exact_cancel_store_epoch` key (`kandev_meta`) and its advance, and in the same transaction as the forfeit record advance it and write `exact_cancel_epoch_cause.<epoch>=accept_downgrade`. The PostgreSQL override requires an explicit `--no-running-backends` flag (tested).
 - `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock (on PostgreSQL, exclusive on the database-scoped advisory lock that every running backend holds, failing fast) record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
 
 ## Out of scope
@@ -48,7 +48,7 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
-| `TestAcceptDowngradeAdvancesEpochAndRequiresConfirmation` | The override advances the epoch in the forfeit transaction and, on PostgreSQL, refuses without `--no-running-backends` |
+| `TestAcceptDowngradeAdvancesEpochAndRequiresConfirmation` | The override advances the epoch and writes the accept_downgrade cause in the forfeit transaction and, on PostgreSQL, refuses without `--no-running-backends` |
 | `TestAcceptDowngradeRefusesWhileBackendRuns` | Two-process PostgreSQL test: the override fails fast while a backend holds the shared lock |
 | `TestAcceptDowngradeOverride` | The override clears the marker on SQLite and PostgreSQL, records what was forfeited, and refuses without the ownership lock |
 | `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |

@@ -207,7 +207,8 @@ already cached the task's workspace before deletion.
   authorization and subscription boundary as other task updates.
 - `session.subscribe` sends the full initial session snapshot only when that
   client newly joins the session. A duplicate subscribe only acknowledges the
-  request.
+  request, plus a marked notification carrying only the cancellation tuple (no
+  full replay; see the exact stop fences design).
 - `session.focus` changes focus/poll priority and acknowledges the request; it
   does not replay a session snapshot.
 - `session.git.refresh` requests a fresh Git observation for the selected
