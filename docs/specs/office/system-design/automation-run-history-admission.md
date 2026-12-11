@@ -113,6 +113,12 @@ Previously admitted operations can settle under their exact enrolled identities
 and record the resulting task reference for this cohort, never an unrelated
 run. Do not add runs to the frozen cohort after admission.
 
+Manual resets keep today's task disposition, with or without a limit: they
+delete only hidden automation-run tasks, like `DeleteAllRuns` and per-run
+delete, and remove run rows while visible automation-created tasks and
+their workspaces survive. Only automatic pruning deletes tasks of both
+origins.
+
 An authenticated, valid HTTP webhook that reaches a busy reset gate receives
 the same retryable 503 with `Retry-After`, regardless of whether it would be
 filtered, duplicate, or new. Serialize that decision with audit recording
@@ -194,14 +200,18 @@ receipts, settles the reset operation, and releases the gate together.
 The new client uses the versioned unscoped `automation.runs.reset_history`
 action with a logical operation ID and the opaque history revision shown at
 confirmation. The revision is never taken from a list page or merged
-timeline. Opening either reset dialog calls a dedicated
-`automation.runs.reset_preview` read. In one writer-consistent snapshot under
-the automation row fence it returns the whole-automation revision, the
-run count in scope and the receipt count; the dialog shows those counts.
-Run membership, receipt cohort and delete ownership/continuation changes
-advance the revision under the same fence. The dialog freezes scope and
-revision at open. A later list refresh or notification can invalidate the
-dialog (disable confirm, require reopening) but never updates its revision.
+timeline. Opening either reset dialog calls a dedicated, purpose-scoped
+`automation.runs.reset_preview` read, which first authorizes that reset for
+the caller and discloses nothing otherwise. For `history` it returns, from one
+writer-consistent snapshot under the automation row fence, the
+whole-automation revision and run count; the dialog shows that count. That
+snapshot is the confirmed cohort: a run recorded before the preview is
+included, and any later run membership, receipt cohort or delete
+ownership/continuation change advances the revision and rejects the
+operation before effects. For `receipts` it requires global emptiness and
+returns the receipt revision, with no counts. The dialog freezes purpose,
+scope and revision at open. A later list refresh or notification can
+invalidate it (disable confirm, require reopening) but never updates it.
 Check the revision under that fence before first admission. Bind the logical ID to
 automation, workspace, caller, purpose, and confirmed revision. Preserve it
 through uncertain replies and reuse it with a new transport correlation ID.

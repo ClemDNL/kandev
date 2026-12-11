@@ -127,13 +127,17 @@ or actor, and do not add an import path.
   `workspace_id` and `automation_id`. Notify after a committed deletion batch,
   before processing another batch; also flush completed deletions before a
   long task cleanup or exiting a pass. Do not wait for workspace teardown.
-  Each committing transaction also upserts a coalesced durable notice row
-  `automation_prune_notices(workspace_id, automation_id, seq)`, bumping
-  `seq`. After a successful publish, delete the row only if `seq` is
-  unchanged; keep it on publish failure and retry with backoff. The custodian
-  drains remaining notices at startup and on takeover, so a crash between
-  commit and publish still reaches connected peers. Duplicate hints are
-  harmless. Workspace or automation deletion removes its notices.
+  Each committing transaction also upserts a durable notice row
+  `automation_prune_notices(workspace_id, automation_id, seq)` and bumps its
+  `seq` under the automation row lock already held. Rows are not deleted on
+  publish; automation or workspace deletion removes them. The NATS publish
+  is only a fast hint. Each gateway with authorized clients in a workspace
+  reads that workspace's notice rows every 15 s and keeps the last `seq`
+  per automation. The first read is a baseline. A later advance or new row
+  emits the same scoped `automation.runs.pruned` through the same
+  fail-closed audience checks. A crash before publish, a lost handoff, or
+  a transient reader error therefore converges without reconnect or a new
+  firing. Duplicate hints are harmless and go through the 300 ms coalescer.
 - `ws.ActionAutomationRunsPruned = "automation.runs.pruned"`, forwarded by a
   `SystemEventBroadcaster` subscription modelled on
   `subscribeAutomationRunCreated`: it copies only `workspace_id` and
@@ -313,10 +317,11 @@ Use the same decision result for ordinary and retry admission.
 The existing unscoped delete-all resets history-backed dedup on a nonempty
 history. Keep the legacy `automation.runs.list` array unchanged. Extend its
 existing opt-in `page` and per-automation retry-history envelopes with the
-authorized boolean `can_reset_pruned_dedup` and opaque `pruned_dedup_revision`
-only when history is globally empty and reset is authorized. Change the
-revision on any receipt or creator-scope change, with no reuse across
-different cohorts. Never expose receipt keys or counts.
+authorized boolean `can_reset_pruned_dedup` only when history is globally
+empty and reset is authorized. It controls visibility only; the revision sent
+with the reset comes from the `receipts` reset preview. That revision changes on
+any receipt or creator-scope change, with no reuse across different cohorts.
+Never expose receipt keys or counts.
 The editor offers **Reset trigger deduplication** only in the empty **All**
 view with a fresh true value. Confirm through the ordinary
 destructive settings dialog/drawer, explaining that previously processed
@@ -324,7 +329,7 @@ deliveries may run again. This is separate from opting into retention.
 Send dedicated WS action `automation.runs.reset_pruned_dedup`. Never encode
 this as an option on delete-all and never fall back to delete-all: old
 backends must reject the unknown action, including after a client reconnects
-with a reset dialog open. Send the revision shown at confirmation and a
+with a reset dialog open. Send the preview revision frozen at confirmation and a
 logical operation ID scoped to workspace, automation and caller. Reauthorize,
 return the immutable result of a known logical ID with the same revision,
 or under the automation row fence verify both global emptiness and the exact
@@ -398,7 +403,7 @@ its fanout subjects before enabling retention on shared PostgreSQL. Reject a
 local-only or mismatched bridge in that mode. Each gateway fans out only to
 its own authorized workspace clients. Reconnect or transport recovery reloads
 authoritative history; a missed wake does not erase durable pruning work, and
-a crash after commit is covered by the durable notice drain above.
+lost or unpublished hints converge through the notice reconciliation.
 With retention off, existing retry-only participation stays supported.
 
 The automation editor's `RunsSection` also subscribes through

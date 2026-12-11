@@ -55,7 +55,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   retained usage preparation, release and recovery.
 - Dedup receipts, atomic delete-all reset, prune-only first-attempt retry
   fallback, prune event and workspace-scoped gateway subscription, the
-  durable `automation_prune_notices` drain, and the `reset_preview` read.
+  durable `automation_prune_notices` gateway reconciliation, and the
+  purpose-scoped `reset_preview` read.
 - Direct workspace mutation admission (file editor, Git handlers, branch,
   changes coordinator, provider PR helpers, canvas authoring) under the task
   fence, and callback-safe Git inspection for retention and overlapping
@@ -140,9 +141,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Test an active task canvas, a separately promoted workspace canvas, and
   interrupted/rolled-back deletion; preserve release authority and files.
   Prune events follow commits and are forwarded only to the owning workspace.
-  Crash the custodian after a prune commit and before publish while a peer
-  gateway stays connected; after restart its notice drains and the peer is
-  notified with no later firing. Publish failure keeps the notice for retry.
+  Crash the custodian after a prune commit and before publish, and separately
+  accept the publish but fail the peer handoff (transient workspace reader
+  error), while a peer browser stays connected and idle. With no later firing
+  or navigation, gateway notice reconciliation refreshes it within 15 s.
   Validate the coordinated cutover in an isolated previous/current writer
   fixture (`TestAutomationRetentionCutover`, backendapp). Exercise a legacy
   writer still connected before cutover and reconnect afterward with the old
@@ -180,6 +182,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
   manual cleanup still invokes its ordinary hook.
+  Stop after commit, replace the worktree directory before restart with the
+  same pathname, branch/HEAD and registration: no removal or inventory
+  finalization, and the job stays blocked. A verified original completes.
+  Add a real initialized submodule whose local edit and local-only commit are
+  hidden from parent status: preflight refuses with task, run and nested
+  bytes intact; if it first appears before the final recheck, the committed
+  job stays pending. A clean, pushed submodule control is removed.
   At a barrier after preflight, attempt a session launch and a shell
   admission on a real host Worktree: both are refused or keep the task.
   Dirty the worktree before the destructive recheck: bytes and the job
@@ -198,6 +207,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Non-overlapping legacy removal is unchanged.
+  On a parked Worktree task, race a real non-PTY process start and an
+  embedded code-server start (and an already running instance) against
+  reservation in both orders: the winner keeps the task and files, the loser
+  never starts, and an ambiguous start stays protective across restart.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -212,8 +225,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   empty history again. Replay the original revision and logical ID through
   WS with a fresh correlation ID; the later keys remain held until a fresh
   confirmation.
-  Insert a run between a list read and `reset_preview`, and another after the
-  preview opens; neither confirmation deletes the inserted run.
+  For `history`, a run inserted before `reset_preview` is in the shown count
+  and the confirmed cohort; a run inserted after the preview rejects the
+  operation before any effect. For `receipts`, a receipt-cohort change after
+  the preview rejects; the preview reveals nothing to an unauthorized caller.
+  Through the versioned WS dispatcher with the limit off, reset history with
+  hidden and visible automation tasks, including restart and replay: the
+  hidden task is deleted once, the visible task and workspace survive, and
+  both run rows are removed.
   For unscoped delete-all, pause after writer-side authorization/cohort
   admission and exercise late protected and unprotected firings from a peer.
   No post-snapshot task is swallowed. Mix a foreign receipt with an active

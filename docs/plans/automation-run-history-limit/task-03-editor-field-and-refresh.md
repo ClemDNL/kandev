@@ -61,11 +61,15 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   Send the exact confirmed history revision and handle `not_admitted` as a
   terminal no-effect outcome requiring a fresh confirmation. Test a lost
   first frame and rejection of its late arrival after resolution.
-- Both reset dialogs fetch `automation.runs.reset_preview` on open, show its
-  counts and freeze scope and revision. A later refresh or notification
-  disables confirm and asks to reopen; it never updates the frozen revision.
-  Test a refresh while the dialog is open, including timeline mode.
-- Copy in every supported locale.
+- Both reset dialogs fetch the purpose-scoped `automation.runs.reset_preview`
+  on open and freeze purpose, scope and revision; the delete-all dialog shows
+  its run count, the receipt dialog shows no count. A later refresh or
+  notification disables confirm and asks to reopen; it never updates the
+  frozen revision, and no destructive request takes a revision from a list or
+  timeline. Test a refresh while the dialog is open, including timeline mode.
+- Copy in every supported locale. Correct `deleteAllRunsDescription` and
+  `deleteAllRunsScopedDescription`: manual deletion removes run records and
+  hidden run tasks, while visible Kanban tasks stay.
 
 ## Out of scope
 

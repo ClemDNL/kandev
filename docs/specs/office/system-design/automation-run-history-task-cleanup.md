@@ -53,6 +53,21 @@ It uses the task system's existing cleanup queue without adding a second queue.
   filters via `rejectPreservationFilters`. Plain `git status` from
   `InspectDirtyWorktrees` or `verifyCheckoutClean` must not run for
   retention. Keep the cleanup audit's identity, registration and dirt checks.
+  The retention cleanliness verdict is separate from the preservation status
+  projection, which ignores submodules. Recursively verify every populated
+  submodule with the same callback-safe status, filter refusal and dirt
+  check, and require its HEAD and local branch tips to be reachable from a
+  remote-tracking ref. Any nested Git directory that is not a registered
+  submodule, or any submodule that cannot be verified, fails closed. Top-level
+  status or branch redundancy never implies nested safety. The preflight,
+  the committed-removal audit and overlapping legacy removal use this verdict.
+  At reservation, persist the workspace directory incarnation (device,
+  inode and birth time where available, plus the worktree admin-directory
+  identity) with the cleanup job. Every physical effect, including the first
+  audit after restart, compares a freshly pinned handle with that evidence.
+  Path, branch/HEAD, registration and the task-root marker are insufficient.
+  A mismatch or missing evidence keeps a blocked job and never finalizes
+  inventory.
   Host Worktree workspaces are supported under the maintainer decision on
   issue #5804 (option 1). The guarantee covers Kandev-managed writers only.
   The idle predicate and task-row admission barrier exclude live turns,
@@ -199,6 +214,15 @@ It uses the task system's existing cleanup queue without adding a second queue.
   the execution is stopped or the operation is confirmed finished. A client
   lease pins only the client, so it is not admission. A losing writer fails
   before issuing the RPC; a winning writer keeps the task.
+- Kandev-managed processes are writers for their lifetime. This includes
+  non-PTY commands from `process_runner.go` (dev servers, scripts) and the
+  embedded code-server from `vscode_handlers.go`, including instances
+  already running. Record admission against the exact task, environment and
+  executor incarnation before launch, and keep it until the agentctl process
+  inventory proves the process and its owned descendants exited. A
+  disconnected browser, a launch response, or unknown/incomplete inventory
+  is not quiescence; reuse the runtime-reclaim process checks in
+  `manager_lifecycle.go`. An ambiguous start stays protective across restart.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction

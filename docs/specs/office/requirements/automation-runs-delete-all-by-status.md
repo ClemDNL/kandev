@@ -38,7 +38,7 @@ misread.
   If the cohort changed before first admission, reject the stale confirmation.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.4:** Any status filter → exactly the runs shown in that view are deleted; runs of every other status are untouched.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.5:** The confirmation dialog names the scope: the existing copy when the filter is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when a status filter is active.
-- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.6:** Deleting runs also deletes their associated tasks — identical to the per-run delete and the existing delete-all today.
+- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.6:** Deleting runs deletes their hidden automation-run tasks, identical to the per-run delete and the existing delete-all today. Visible automation-created Kanban tasks and their workspaces survive every manual delete, including the versioned unscoped reset, whether the run history limit is on or off. Only automatic pruning deletes visible tasks.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.7:** The delete-all control is hidden when the active view shows no runs.
   A separate receipt-only reset may appear in an empty **All** view under the
   [automation run history limit](automation-run-history-limit.md) contract;
