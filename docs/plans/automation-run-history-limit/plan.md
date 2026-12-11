@@ -46,7 +46,8 @@ package once both halves exist.
 ### Out of scope
 
 - Time-based retention, scheduled or on-save pruning, confirmation dialogs,
-  workspace defaults, YAML import, and branch deletion.
+  workspace defaults, YAML import, and branch deletion (pruning writes no
+  refs, so automation branches accumulate; public docs state this).
 - Changes to the ten-checkout worktree-only policy; overlapping removals
   use the shared custody and idle checks.
 - Changes to manual **task disposition**: manual deletion keeps deleting only

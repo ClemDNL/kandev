@@ -101,9 +101,11 @@ instead of weakening the live owner check.
   [Worktree removal](automation-run-history-worktree-removal.md#legacy-reclaim-ordering).
   While an off-mode legacy reservation for the automation is unsettled, the
   update returns a typed retryable `retention_busy` and applies nothing. The
-  editor auto-retries only a retention-only patch (policy fields alone), with
-  backoff for up to 30 s. A mixed save is not retried: keep its draft and
-  show the error until the user resubmits after refresh.
+  editor classifies the whole Save, including trigger drafts, against the
+  saved baseline. Only a policy-only change is sent as a dedicated request
+  with `run_history_limit` and its expected revision alone, and only that
+  request is auto-retried, with backoff for up to 30 s. A mixed save is not
+  retried: keep its draft and show the error until the user resubmits.
 - Validation in the service, shared by create and update:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error

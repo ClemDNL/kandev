@@ -199,8 +199,8 @@ still in progress.
 - **Mixed-version upgrades and in-place downgrades.** The upgrade requires
   coordinated cutover; rolling back to an older backend requires a compatible
   backup, not simply turning the limit off.
-- **Branches.** Deleting a task follows the existing task delete contract for
-  workspace cleanup; this capability does not add branch deletion.
+- **Branches.** Automatic pruning deletes no branches and writes no refs;
+  automation branches remain after their checkout is removed.
 - **The worktree reclaim of older runs.** The existing per-automation workspace
   reclaim, which keeps the newest ten checkouts and never deletes runs, is
   unchanged and runs whether the limit is on or off.

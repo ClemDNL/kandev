@@ -224,35 +224,37 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
   sentinel survives.
-  Attach a folder source from an independent task to the candidate checkout
-  and to a child directory of it: pruning keeps task, run and bytes. Race
-  that attachment, and a managed write through it, against reservation in
-  both orders: a winning borrower keeps everything; a losing attachment is
-  rejected.
+  Attach a folder source from an independent task to the candidate checkout,
+  to a child directory of it, and to a sibling folder under a parent-root
+  task workspace: pruning keeps task, run and bytes. Race that attachment,
+  and a managed write through it, against reservation in both orders and
+  after commit but before teardown: a winning borrower keeps everything; a
+  losing attachment is rejected. A clean parent-root workspace with a
+  root-level artifact is removed as one footprint.
   Add a real initialized submodule whose local edit and local-only commit are
   hidden from parent status: preflight refuses with task, run and nested
   bytes intact; if it first appears before the final recheck, the committed
   job stays pending. A clean, pushed submodule control is removed.
+  In a linked worktree whose submodule Git directory lies under the admin
+  directory, leave the tip reachable only from that submodule's own stale
+  tracking ref: pruning keeps task, run and files. Under
+  `submodule.<name>.ignore=all`, leave a clean child at a different, pushed
+  commit than its gitlink: preflight and the committed recheck refuse.
   Hide a tracked change behind assume-unchanged, and a materialized
   skip-worktree file outside sparse checkout: both refuse. Give a clean,
   pushed submodule a local-only stash, and the worktree a local-only
   `refs/worktree/*` ref: both refuse at preflight and at the final recheck.
   A sparse checkout with unmaterialized skip-worktree paths stays eligible.
   Add an unrelated stale registration in the same repository: retention
-  removal leaves it. A reference-transaction hook canary never runs during
-  branch deletion or compaction. A replacement object that makes a ref
-  appear to contain the branch commit does not prove redundancy; the branch
-  stays. With two sibling worktrees on one repository, delete or move the
-  only proof ref between audit and ref settlement: the branch stays. Run a
+  removal leaves it. A reference-transaction hook canary never runs, and
+  the branch and its OID are unchanged after retention and after
+  overlapping checkout-only legacy reclaim, including after restart. Run a
   real sibling recovery `git worktree prune` after the checkout move: the
-  locked pending registration survives until the job removes it. Crash
-  after registration removal, reattach the branch at the same OID through
-  Kandev, and recover: the job settles while the new checkout's HEAD and
-  branch stay valid.
+  locked pending registration survives until the job removes it.
   At a barrier after preflight, attempt a session launch and a shell
   admission on a real host Worktree: both are refused or keep the task.
   Dirty the worktree before the destructive recheck: bytes and the job
-  survive. Give the branch an unpublished commit: the worktree may go, the
+  survive. Give the branch an unpublished commit: the worktree goes and the
   branch stays. Include a clean real Worktree success.
   For Docker, Kubernetes, Sprites and plugin environments with data, assert
   the task and run stay, a log names the provider, and no destroy is

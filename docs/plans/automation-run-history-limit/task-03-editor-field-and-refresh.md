@@ -33,10 +33,15 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 ## In scope
 
 - Type, form fields, defaults, policy revision, payload mapping, conflict
-  handling and `canSave` validity. On `retention_busy`, auto-retry only a
-  retention-only patch with backoff for up to 30 s; a mixed save keeps its
-  draft unsent and shows the error until the user resubmits. Test a paused
-  busy mixed save while a peer edits the prompt: the peer's edit survives.
+  handling and `canSave` validity. Classify each Save against the saved
+  baseline, including trigger drafts. Send a policy-only change as a
+  dedicated request with `run_history_limit` and
+  `expected_run_history_policy_revision` alone; on `retention_busy`, retry
+  exactly that request with backoff for up to 30 s. A mixed save keeps its
+  draft unsent and shows the error until the user resubmits. Hold a
+  policy-only save at `retention_busy`, change the prompt from a peer, then
+  release: assert the exact wire keys, policy success and the peer's prompt.
+  A dirty trigger draft plus a policy change never auto-retries.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type. The same handler refetches Kanban

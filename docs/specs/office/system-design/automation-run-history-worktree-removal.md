@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Physical exclusivity; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Physical exclusivity; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -40,20 +40,36 @@ not fenced; an out-of-band write after the final destructive recheck can be
 lost. Public docs and the plan state this boundary. Write isolation and
 isolated workspace provisioning are out of scope.
 
+## Removal footprint
+
+The removal target is each provider-owned recursive removal root, not only
+the checkouts. In the parent-root layout (`env_preparer_worktree.go`), that
+root is the task workspace directory above the repository checkouts, and
+it can hold files written directly by the task. Exclusivity, placement,
+identity and mount checks below apply to the whole footprint; the
+cleanliness verdict applies to each checkout inside it. Phase 2 moves the
+footprint root as one unit; phase 4 removes each checkout's admin directory.
+Record the footprint's canonical paths on the reservation and the
+committed cleanup job, so source attachment can be checked against them
+after the task row is gone until removal settles. A root that cannot be
+proved exclusive keeps the task and run.
+
 ## Physical exclusivity
 
-Another Kandev task can reach the same checkout through a durable folder or
+Another Kandev task can reach the same files through a durable folder or
 repository workspace source, without sharing the candidate's environment.
 The existing borrower check counts environment references by worktree ID
 only. Before commit, compare canonical paths and placement of every durable
 source registered by any other task. A source that equals, contains or lies
-inside the candidate checkout makes the target nonexclusive: keep the task
-and run. Source attach and adoption (`service_workspace_sources.go`)
-canonicalize the requested path and check it under the candidate task's
-row fence. A source overlapping a checkout with a live retention reservation
-or committed cleanup job is rejected. A source that wins first protects the
-checkout. Managed writes through such a source are admitted against the
-source's task and also against every overlapping checkout's task.
+inside the candidate footprint (task root or checkout) makes the target
+nonexclusive: keep the task and run. Source attach and adoption
+(`service_workspace_sources.go`) canonicalize the requested path and check
+it under the candidate task's row fence, and after commit against the
+footprint recorded on the cleanup job. A source overlapping a footprint
+with a live retention reservation or committed cleanup job is rejected. A
+source that wins first protects the footprint. Managed writes through such
+a source are admitted against the source's task and also against every
+overlapping footprint's task.
 
 ## Mount confinement
 
@@ -89,16 +105,22 @@ verdict. It is separate from the preservation status projection:
 - **Submodules and nested repositories.** The preservation projection
   ignores submodules. Recursively verify each populated submodule with the
   same callback-safe status, flag and filter checks. Every local branch tip,
-  HEAD and other ref in its Git directory must be reachable from one of its
-  remote-tracking refs, and it must have no stash entry. Any nested Git
-  directory that is not a registered submodule, or any submodule that
-  cannot be verified, fails closed. Top-level status or branch redundancy
-  never implies nested safety.
+  HEAD and other ref in its Git directory must be reachable from a ref in an
+  object store outside every removal target, for example the primary
+  checkout's `.git/modules/<name>`. A submodule's own tracking ref stored
+  inside a removal target (as with a linked worktree's `modules/` under its
+  admin directory) is not a surviving copy. It must have no stash entry. Any
+  nested Git directory that is not a registered submodule, or any submodule
+  that cannot be verified, fails closed and keeps the task and run.
+- **Gitlinks.** At every level, compare each initialized child's HEAD with
+  the parent's index gitlink and the parent's index with its HEAD, and run
+  the parent status with all submodule ignores overridden. A clean child at a
+  different commit than its gitlink is an uncommitted change.
 - **Per-worktree Git state.** Removing the admin directory drops
-  per-worktree refs such as `refs/worktree/*` and `refs/bisect/*`. Each
-  must be reachable from a remote-tracking ref or another surviving ref, or
-  the verdict fails. Reflogs are not preserved, matching
-  `git worktree remove`. The repository-shared `refs/stash` is not removed.
+  per-worktree HEAD and refs such as `refs/worktree/*` and `refs/bisect/*`.
+  Each must be reachable from a ref outside every removal target; the kept
+  branch counts. Reflogs are not preserved, matching `git worktree remove`.
+  The repository-shared `refs/stash` is not removed.
 - **Unfinished Git operations.** Porcelain status can be empty while an
   operation is in progress, for example after Kandev's merge leaves
   conflicts that a user resolves to the current contents. Reject state in
@@ -128,13 +150,11 @@ leftover token never authorizes another operation.
 
 Sibling worktrees share a common Git directory, so Kandev writers there are
 not fenced by the task or path checks. Take a fence keyed by verified
-placement and the canonical common Git directory for phases 1–2 and 4–5
+placement and the canonical common Git directory for phases 1–2 and 4
 below, but not across recursive removal. The same fence must also be taken by
 repository refresh (`repository_fetch.go` `fetch --all --prune`), worktree
-add and recovery, every Kandev `git worktree prune` caller, every Kandev
-path that attaches a branch to a checkout (worktree add, branch switch in
-`manager_workspace_branch.go`), and ordinary cleanup. Before the move,
-lock the registration with
+add and recovery, every Kandev `git worktree prune` caller, and ordinary
+cleanup. Before the move, lock the registration with
 `git worktree lock --reason kandev-retention:<operation-id>` so that a
 sibling's prune cannot retire the pending admin directory across the
 phase gap or a restart. Phase 4 then moves the admin directory out of the
@@ -163,19 +183,12 @@ on the cleanup job with separate checkout and admin-directory identities:
    restart resumes on the moved directory by its generation. Never run
    repository-wide `git worktree prune`; unrelated stale or temporarily
    unavailable registrations stay.
-5. **Refs settled.** Under the fence, first recheck branch ownership and
-   every surviving checkout binding: the primary checkout's HEAD and every
-   registered worktree's HEAD, read callback-free. Keep the ref if any
-   surviving checkout uses it or the bindings cannot be read; a branch
-   reattached after a crash at the same OID stays valid. Ref mutations,
-   including branch deletion and `compactManagedBranch`, run with hooks
-   disabled (as `submodule.go` already does) in one `update-ref --stdin`
-   transaction. That transaction verifies the target's expected old value
-   and the proof ref's observed value together, so a moved or deleted proof
-   ref aborts the mutation. Ancestry proofs for branch redundancy use actual
-   objects, with replacement objects disabled as in `workspace_adoption.go`.
-   Without proved redundancy the branch is kept, with no ref mutation and no
-   compaction.
+5. **Refs untouched.** Retention writes no refs: no branch deletion and no
+   `compactManagedBranch`. The branch stays in the common Git directory and
+   keeps its commits, so no ref race with sibling checkouts, Local
+   preparation or agent Git commands can strand a surviving checkout.
+   Redundant automation branches therefore remain after pruning; public docs
+   state this.
 
 A failure before phase 2 keeps the original and the job. If the rename
 cannot be verified, the job stays blocked. Absence of the moved directory
@@ -192,8 +205,10 @@ automation has an enabled history policy), it uses this disposition while
 holding the shared reservation from task cleanup: the full cleanliness
 verdict including dirt checks even with `removeBranch=false`, the removal
 effects above, no configured cleanup hook, and inventory retained on
-refusal. Count and ranking are unchanged; non-overlapping legacy removal
-keeps its current behavior.
+refusal. Its job records a checkout-only disposition: the footprint is the
+checkout alone, the task root, run and task stay, and no ref is written,
+on the first attempt and after restart. Count and ranking are unchanged;
+non-overlapping legacy removal keeps its current behavior.
 
 ## Legacy reclaim ordering
 
