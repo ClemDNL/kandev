@@ -32,13 +32,14 @@ document the setting in the public automation guide.
 
 ## In scope
 
-- Desktop: enable, save, reload, invalid value blocks save. On the history
-  and workspace Automations pages, use a test-only pruning barrier before its
-  first destructive claim. Seed terminal runs and wait for the real
-  `automation.run.created` refresh and response to settle on both pages with
-  the older row still present. Release the worker and assert the older row
-  disappears without navigation or reload. Ensure there's no open-run poll or
-  unrelated refresh; the test must fail with the prune notification dropped.
+- Desktop: enable, save, reload, invalid value blocks save. Open both history
+  pages and the editor's Recent Runs table with only terminal rows. Hold
+  pruning before its first destructive claim. Seed another terminal run and
+  wait for the real `automation.run.created` refresh and response to settle
+  everywhere with the older row still present. Release the worker and assert
+  that row disappears without navigation or reload. Ensure there's no
+  polling or unrelated refresh; the test must fail if the prune notification
+  is dropped.
 - Phone: save and reload the enabled limit, check control order, actual 44 px
   hit targets and wrapping without horizontal overflow. Both viewports assert
   the explicit visible Kanban-task warning when on and its absence when off.

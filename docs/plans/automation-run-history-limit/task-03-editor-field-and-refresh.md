@@ -36,6 +36,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type.
+- Subscribe the editor's Recent Runs table through `useAutomationRuns`.
+  Persist one scoped invalidation during a guarded read/manual delete and
+  consume it after reconciliation. Test successful and failed delete, stale
+  response order, and remount while deletion owns the store.
 - Copy in every supported locale.
 
 ## Out of scope
@@ -76,6 +80,7 @@ phone view.
 ```bash
 (cd apps && pnpm install --frozen-lockfile)
 (cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
+(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts)
 (cd apps/web && pnpm run typecheck)
 (cd apps/web && pnpm run i18n:check)
 (cd apps/web && pnpm run lint)
@@ -94,6 +99,8 @@ phone view.
 - `apps/web/components/automations/automation-editor-save.ts` and its paired test
 - `apps/web/components/automations/automation-editor-groups.tsx`
 - `apps/web/components/automations/automation-editor-groups.test.tsx`
+- `apps/web/hooks/domains/settings/use-automation-runs.ts` and paired tests,
+  plus the automation-run store slice for pending invalidation
 - `apps/web/src/locales/*/automations.json`
 
 ## Dependencies

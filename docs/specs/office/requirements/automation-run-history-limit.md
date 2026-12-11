@@ -144,12 +144,12 @@ still in progress.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.9:** No new deletion shall
   commit with the limit off or for a run within the newest N at the point of
   deletion. Ordinary deletion continues to have its existing semantics.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10:** While the Automations page
-  or the automation's history page is open in a client with access to the
-  automation's workspace, pruned runs shall disappear without navigation or
-  reload. With a healthy connection the client shall start a history refresh
-  within two seconds of receiving a matching prune notification, including
-  during bursts of events.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10:** Pruned runs shall disappear
+  without navigation or reload from the workspace Automations page, automation
+  history page, and the open Recent Runs table in the editor. With a healthy
+  connection, start a refresh within two seconds of a matching notification,
+  even during bursts. If an in-progress guarded mutation or read owns the run
+  list, coalesce the invalidation and refresh after that operation settles.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.11:** When a run and its
   exclusively owned task are pruned, their deletion commits together. If the
   backend stops afterward, any unfinished resource cleanup shall resume on
@@ -160,8 +160,9 @@ still in progress.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
   automation matches retry groups or assigns new PR review-request generations.
-  An explicit delete-all shall still reset trigger deduplication; deleting an
-  individual retained run shall keep its existing effect.
+  An explicit delete-all shall still reset history-backed trigger deduplication;
+  deleting an individual retained run shall keep its existing effect. The
+  independent plugin webhook duplicate window does not change.
 
 ## Out of scope
 

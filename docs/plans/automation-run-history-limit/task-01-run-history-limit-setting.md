@@ -31,6 +31,9 @@ deleted by this task.
 - `Automation.RunHistoryLimit`, policy revision, request fields and validation.
   Update compares the expected revision under the policy write lock when the
   limit is supplied; omitted fields leave policy and actor untouched.
+  Map typed conflict details and invalid numeric inputs in the actual
+  `automation.update` WebSocket handler; test two observed revisions, including
+  a stale explicit `0`, alongside an unrelated edit that must not commit.
 - Export DTO, `buildExportAutomation`, AC-22 field disposition, and AC-40
   key-order/omission amendment.
 
@@ -66,6 +69,7 @@ deleted by this task.
 - `apps/backend/internal/automation/models.go`
 - `apps/backend/internal/automation/service.go`
 - `apps/backend/internal/automation/export.go`
+- `apps/backend/internal/automation/handlers.go` and `handlers_test.go`
 - `apps/backend/internal/automation/export_service.go` and export integration tests
 - `apps/backend/internal/automation/export_ac22_test.go`
 - `apps/backend/internal/automation/export_document_test.go`

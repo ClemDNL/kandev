@@ -65,11 +65,10 @@ package once both halves exist.
 
 ### Pruning (Task 02)
 
-- `internal/automation`: record the durable prune request in all committed
-  inserts under the saved policy epoch. Use the existing run-recorded observer
-  as a wake signal for a lifecycle-owned worker. Page with a stable cursor;
-  under the automation row fence recheck authority, policy, rank and
-  eligibility in the delete transaction.
+- `internal/automation`: include the request epoch in each eligible run
+  insert and write claim state only on the worker. Use the existing
+  run-recorded observer as a wake signal. Page with a stable cursor;
+  recheck claim, authority, policy, rank and eligibility at commit.
 - `internal/task` and `internal/backendapp`: route idle-only, no-cascade
   pruning through the existing durable cleanup preparation and task deletion
   transaction. Fence start/resume, queued interactions, blockers and other
@@ -162,10 +161,10 @@ input keep 44 px targets; help text wraps below the input.
 | 001.2 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_MigrationDefaultsExistingRowsOff` |
 | 001.8 | Export integration test seeded through the store; assert enabled/off and key order in single YAML and each ZIP entry |
 | 002.1–.3, .7, .9 | `TestPruneRunHistory` and `TestListPrunableRuns`: newest N, epoch/rank changes, all insert paths, active/retry/delivery exclusions, 100 refusals followed by success |
-| 002.3–.8 | `TestAutomationRetention` lifecycle integrations: admission races, parked vs. pending interactions, blocker edges, independent firing during stalled teardown, access and ownership |
-| 002.10 | `TestAutomationRunsPrunedNotification`; `automation-runs.test.ts` workspace scoping; `use-automation-run-recorded.test.ts` sustained burst |
+| 002.3–.8 | `TestAutomationRetention`: admission races, parked vs. pending interactions, blockers, cleanup producer exclusion with Usage History off, and surviving cleanup owner |
+| 002.10 | `TestAutomationRunsPrunedNotification`; WS workspace scoping; sustained burst and `use-automation-runs-delete.test.ts` invalidation through manual deletes |
 | 002.11 | `TestAutomationRetention` restart boundaries: usage fence/cursor ownership, task/run commit, cleanup activation and on-disk recovery |
-| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, manual vs. pruned first attempt with empty/nonempty keys, PR re-request generation |
+| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, plugin TTL, retry first-attempt differences, PR re-request generation |
 | 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, unrelated save omits policy, stale explicit edit conflicts |
 | 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
 
@@ -174,7 +173,7 @@ input keep 44 px targets; help text wraps below the input.
 | Flow | AC | File | Project |
 | --- | --- | --- | --- |
 | Turn the limit on, save, reload, see 50 and help text; invalid value blocks save | 001.1, 001.3, 001.4, 001.5, 001.6 | `e2e/tests/automations-run-history-limit.spec.ts` | `chromium` |
-| Limit 2, seed runs; on both history surfaces observe the create refresh before releasing pruning, then verify removal without reload | 002.1, 002.10 | `e2e/tests/automations-run-history-limit.spec.ts` | `chromium` |
+| Limit 2, seed runs; on both history pages and Recent Runs observe the create refresh before releasing pruning, then verify removal without reload | 002.1, 002.10 | `e2e/tests/automations-run-history-limit.spec.ts` | `chromium` |
 | Phone: configure and save the limit; verify the visible-Kanban warning, 44 px targets, and wrapping | 001.5, 001.7 | `e2e/tests/mobile-automations-run-history-limit.spec.ts` | `mobile-chrome` |
 
 ## Work orders

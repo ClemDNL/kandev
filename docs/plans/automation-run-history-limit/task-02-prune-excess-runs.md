@@ -36,9 +36,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 
 ## In scope
 
-- Shared run-insert request helper, policy epoch and actor, durable pass
-  ownership and generation-fenced acknowledgement, observer wake, lifecycle
-  startup/shutdown, and stable keyset batches.
+- Stamp epoch-bound signals in each run insert without a second write. Claim
+  exact cohorts from the worker only; verify worker claim failure does not
+  abort admission or dispatch. Keep later signals unconsumed and recover
+  missed wakes, interrupted leases, and policy changes.
 - Writer-side final rank, work, retry, authority and ownership checks. Keep
   protected rows when necessary for creator access. Distinguish active tasks
   from referenced tasks, including operation-backed and PR references.
@@ -63,6 +64,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   delivery, resets PR review-request generation, or changes retry matching.
   Test manual deletion with retention off against automatic pruning and verify
   the old empty-key fallback, explicit empty first attempts, and nonempty keys.
+  Test plugin body replay inside its TTL after prune and delete-all, and
+  unchanged post-expiry behavior using a controlled clock.
 - Only an idle, authorized, exclusively owned automation task can be jointly
   deleted with its run. A late start or task binding cannot cross the
   reservation. Prove concurrent firing still works while teardown is stalled;
@@ -72,10 +75,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Contrast a completed parked session with an outstanding interaction/answer.
   A failed blocker keeps its dependent inadmissible; race both creation and
   replacement against pruning and require no dangling edge.
+  Row-only pruning leaves a discoverable retry-task owner; after its last
+  real reference is removed, exercise cleanup and stale delivery fencing.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
   Verify live and expired claim ownership on two stores. Restart after usage
   fence acquisition and after ready, assert resumed writes on intact tasks,
   reject stale owner release, and retain usage exactly once on commit.
+  With Usage History off, race reservation against manual Keep Files and
+  archive reclaim on separate PostgreSQL connections in both directions.
+  Assert that uncommitted activation/cancel/restore attempts cannot start
+  cleanup or change the reservation and that the workspace survives.
   Prune events follow commits and are forwarded only to the owning workspace.
 
 ## Verification

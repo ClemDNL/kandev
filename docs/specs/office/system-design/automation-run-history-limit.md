@@ -70,6 +70,13 @@ Adjacent contracts used, not owned here:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error
   before any write (AC-001.4).
+- `automation.update` maps the typed stale-policy error in
+  `automationMutationError` to `ErrorCodeConflict`, with `details.kind =
+  "run_history_policy_conflict"`, `details.run_history_limit`, and
+  `details.run_history_policy_revision` from the authorized current policy.
+  Leave unrelated conflict mappings untouched. Route malformed numeric or
+  null values, and missing/invalid revision on explicit updates, to
+  `ErrorCodeValidation`; absence of the limit means no policy mutation.
 - The generic MCP `settings.update` patch does not expose this destructive
   policy. Omit the limit and its revision from writable discovery and reject
   them in generic changes (`settings_handlers.go`); this surface cannot carry
@@ -99,31 +106,37 @@ or actor, and do not add an import path.
 
 ### Trigger and worker
 
-The saved limit has an internal monotonically increasing policy epoch. A
-value change increments it and clears outstanding requests for the old epoch
-in the same transaction, including off → on → off → on. Unrelated edits do
-not invalidate a pass.
+The monotonically increasing policy epoch is the API policy revision.
+A value change advances it in the automation update transaction; evidence
+from older epochs stops qualifying, including off → on → off → on.
+Unrelated edits do not invalidate a pass.
 
-Every insert path (`CreateRun`, retry admission, retry follow-up, plugin
-webhook admission) uses the same transaction helper to signal pruning only
-when the limit is enabled **in that transaction**. Under the automation row
-fence, it advances one durable request generation per automation, bound to
-that policy epoch. The post-commit run-recorded observer only wakes the
-worker; it carries no authority to prune and may never derive it by loading
-today's limit for yesterday's insert. Rollback produces no request. Saving
-changes the epoch, not the request generation.
+The committed run row is the durable request signal. In the **same insert
+statement**, stamp nullable `prune_request_epoch` from the enabled policy
+read under the existing automation admission boundary; off yields `NULL`.
+Apply this to `CreateRun`, retry admission and follow-up, and plugin webhook
+admission. No separate prune-state write, lease, or callback can fail or
+block dispatch of the new run. Rollback leaves no evidence. The run-recorded
+observer wakes the worker only after commit; its delivery is best-effort.
+Never infer the recording epoch from today's policy after the insert.
 
-`Components.Start` owns one coalescing worker, joined by `Stop`. It reads
-durable requests on wake and on restart, with a bounded periodic check for
-missed wakes or requests committed by another backend. It does not scan
-automations without outstanding requests. A bounded pass uses the generation
-it read; acknowledgement compares that generation and cannot consume a later
-one. A candidate failure is not an implicit new request. An interrupted pass
-can resume under the same epoch. Serialize a pass per automation across
-processes, using writer-side claim/lease ownership with token fencing at
-deletion and acknowledgement; never hold a transaction open for the pass.
-Use bounded claims renewed while owned and recover expired claims. Work other
-pending automations between bounded pages.
+`Components.Start` owns one coalescing worker, joined by `Stop`. Scan a
+partial index of non-null request epochs joined to the current enabled revision
+on wake, after restart, or on a bounded periodic missed-wake check. Only the
+worker writes claim and consumer state. In a short transaction it selects a
+bounded cohort of pending run IDs and binds them to an automation/epoch
+claim with a durable cursor and an expiring ownership token. Claiming
+acknowledges those exact signals in the same transaction, not a wall-clock
+watermark: neither later commits nor equal timestamps can be swallowed.
+An interrupted claim resumes under the same policy with a new token. An
+explicit delete-all invalidates pending and in-flight work in the reset
+transaction. A candidate failure is not a new request.
+
+Authorize a delete and acknowledge pass completion only for the current
+claim owner; renew bounded leases and rotate pending automations between
+bounded pages. Do not remove outside-cohort pending signal rows in a pass
+until a claim consumes them; a subsequent claim starts from the oldest
+candidate with a fresh cursor. No transaction spans a pass or teardown.
 
 ### Candidate traversal and final admission
 
@@ -156,9 +169,13 @@ pending automations between bounded pages.
    and answers accepted for delivery but not yet handled. A completed parked
    turn without outstanding work is idle; a later user turn with a live
    interaction protects the task regardless of the originating run's status.
-   Reference checks include bound runs, shared continuation pointers,
-   PR continuations, task intents and committed or ambiguously accepted
-   retry task-create operation IDs, across automations. An idle task with a
+   Across automations, inspect other bound runs, shared continuation pointers,
+   PR continuations, task intents and retry operations. A committed operation
+   or intent counts as a cleanup owner only if linked to a different surviving
+   run discoverable by `ListRunTaskIDs`. The candidate's own records are not
+   foreign references. Detached terminal records are not owners; unresolved
+   accepted or ambiguous records (even detached ones) protect the candidate
+   until reconciliation. An idle task with a
    retained reference results in row-only pruning, not task deletion; a
    running task causes both records to be kept. Preserve all authority-bearing
    references: at the same locked snapshot, compare effective creator access
@@ -167,6 +184,13 @@ pending automations between bounded pages.
    not provide an MCP binding today; keep its last authority-bearing run.
    Never promote an ambiguous binding to a grant. A known non-automation task
    is never deleted; unreadable or conflicting ownership fails closed.
+   In the prune transaction retire candidate-owned terminal operation records
+   before their terminal intents when no replay or recovery still needs them;
+   preserve separate launch/receipt tombstones and pending work. If a necessary
+   terminal tombstone is detached, it remains a replay guard, not a task owner.
+   Never rely on a terminal record that becomes `run_id = NULL` as the retained
+   task's only cleanup reference. Test that the final real owner still routes
+   to task cleanup after row-only pruning.
 
 ### Idle task deletion and recovery
 
@@ -201,6 +225,17 @@ pending automations between bounded pages.
   commit; a stalled old worker cannot revive its reservation, commit deletion,
   or touch the new cleanup job. Recovery never cancels a currently owned
   reservation just because another backend started.
+- Reservation is reciprocal with ordinary delete (including Keep Files),
+  archive, cascade, and archive/workspace reclaim. Before changing ownership
+  or consent, normal producers must reject/defer a live retention reservation,
+  and retention must refuse any foreign prepared or active cleanup, under the
+  same task-row lock. Check the actual lifecycle entry and all underlying
+  reservation writers. `resource_cleanup.go` activation, cancel, restore and
+  snapshot CAS paths must recognize retention: only the committed phase can
+  activate; only the exact owner can prepare or cancel while uncommitted (or
+  token-fenced expiry reconciliation can cancel). Generic callers cannot
+  overwrite consent, activate an uncommitted job, cancel or revive it.
+  This fence does not depend on Usage History being enabled.
 - Serialize reservation and final commit with all task admission paths
   (new or existing sessions, prompt/queue admission, resume, launch recovery)
   and task-reference writers. Extend the existing shared row fence rather
@@ -275,16 +310,19 @@ completed preservation or abort the attempt without deleting either row.
 ### Preserve admission evidence
 
 Deleting a run must not become trigger replay. Before removing a nonempty
-dedup key, store a minimal automation-owned receipt (automation ID and key
-only), in the same transaction. Admission checks both the retained history
-and these receipts; use the automation row fence from the check through the
-admission write so concurrent PostgreSQL admissions cannot miss a receipt
-that was installed while replacing a deleted row. Audit ordinary/retry
-admission and the plugin's own webhook receipt path; do not treat a duplicate
-skip without a key as the receipt. Receipts outlive pruned history and are not
-exported. Explicit delete-all clears them atomically with the history reset;
-deleting an individual retained run does not create one. Automation/workspace
-deletion cascades receipts. Leave the accepted delivery ledger intact.
+**history-backed** dedup key, store a minimal automation-owned receipt
+(automation ID and key only), in the same transaction. Admission checks both
+the retained history and these receipts under the automation row fence from
+check through insert. A duplicate skip without a key is not a receipt.
+Receipts outlive pruned history, are not exported, and are cleared atomically
+by explicit delete-all or automation/workspace deletion. Individual manual
+run deletion does not create one.
+
+Plugin webhooks dedup separately by binding and body digest in their durable
+webhook ledger with a seven-day expiry. The run's generated plugin receipt ID
+is not a history-backed identity: do not copy it to prune receipts. Neither
+pruning nor delete-all clears or extends the plugin ledger. Within or after
+its TTL, a repeated body follows exactly the current plugin policy.
 
 `MaxReviewRequestGeneration` allocates from the union of retained keys and
 prune receipts; keep the existing PR-prefix parsing and pending-reservation
@@ -316,11 +354,18 @@ manual deletion. Leave unresolved admission/retry operations in place.
 `lib/ws/handlers/automation-runs.ts` handles `automation.runs.pruned` for the
 active workspace and emits `{ workspace_id, automation_id }` on the existing
 channel in `lib/automation-run-recorded.ts`. The channel listener type narrows
-to those two fields, which is all that `useAutomationRunRecorded` reads. The
-Automations page, history page, and sidebar continue to use their request-order
-guards. Replace the unbounded trailing debounce with a 300 ms coalescing window
-anchored to the first matching notification, not restarted by later events.
-Continuous notifications therefore cannot defer the next request indefinitely.
+to those two fields, which is all that `useAutomationRunRecorded` reads. Use
+a 300 ms coalescing window anchored to the first matching notification, not
+restarted by later events. Keep request-order guards in the Automations page,
+history page, and sidebar.
+
+The automation editor's `RunsSection` also subscribes through
+`useAutomationRuns` for its workspace and automation. Reuse the hook's
+history mode, request-order and mutation-epoch checks. While manual delete
+or another guarded read owns the run store, retain one invalidation and
+refresh after it settles; never overwrite its optimistic reconciliation or
+restore. Carry a pending invalidation in the per-automation store until the
+matching read starts so unmount/remount during deletion does not lose it.
 
 ## Frontend
 
