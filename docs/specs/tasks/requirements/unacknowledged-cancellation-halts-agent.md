@@ -25,7 +25,7 @@ or a prompt or cancel write is fenced as broken, not on lost completion alone. A
 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8, 002.10 and
 002.12 apply to qualified launches (standalone, contained, exact-stop flag on;
 a draft-write failure, proof-store failure or closed admission latch falls back to legacy cancel with a warning)
-and preserve the workspace and sibling executions; 002.11 is installation-wide.
+and preserve the workspace and sibling executions; 002.11 and 002.13 are installation-wide (releases before the WO-00 gate stay unprotected).
 
 #### Acceptance criteria
 
@@ -74,15 +74,14 @@ and preserve the workspace and sibling executions; 002.11 is installation-wide.
   downgrade-type in-app updates shall be refused
   with a typed, localized "stop agents and drain" error; strict upgrades proceed, and an explicit
   operator override forfeits the unfinished state.
-- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.13:** A binary that predates
-  unfinished exact-cancel state shall refuse to start or run maintenance
-  against a store holding it; restore and factory reset are refused while an
-  intent or obligation is unfinished, with a bounded-forfeit or
-  `accept-downgrade` escape.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.12:** Session or task Stop
   may supersede an unfinished cancellation and shall record in the backend
   log that process exit is unverified when it could not be proven.
-
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.13:** A binary containing the
+  WO-00 gate but supporting a lower enforcement level shall refuse to start or run maintenance
+  against a store holding it; restore and factory reset are refused while an
+  intent or obligation is unfinished, with a bounded-forfeit or
+  `accept-downgrade` escape.
 Passthrough and pre-send disconnect keep their behavior.
 See the [exact stop](../system-design/unacknowledged-cancellation-stop.md) and
 [scope](../system-design/unacknowledged-cancellation-scope.md) designs.

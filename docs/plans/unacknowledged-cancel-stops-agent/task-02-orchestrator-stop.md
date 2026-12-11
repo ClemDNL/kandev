@@ -240,6 +240,8 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestRetentionSkipsIntentBoundEvidence` | Offline maintenance retention never selects streams or evidence bound to an unfinished intent or obligation |
 | `TestUpdaterLatchHoldsAcrossHelperSwap` | An admission and a TTL expiry exactly between the helper's marker read and its swap never reach a swapped binary with a live protected stream; the latch is released only when the helper is observed terminated without a swap |
 | `TestUpdaterLatchReleasedOnApplyFailure` | The latch closes only for non-strict targets after the marker check, and is released on every `Apply` error return (including the downgrade 409) and when the helper is observed terminated without a swap (never by timeout once launched); and user Cancel under a closed latch falls back to legacy with a WARN |
+| `TestSupersededEntryTerminalAfterStop` | Stop supersession then restore and factory reset succeed; supersession plus drain clears the marker and a WO-00 binary boots |
+| `TestPinOnlyForfeitRetriesNonKillingUnpin` | Survival on, controller unreachable past the timeout then reachable: pin released, agent not killed, later Stop succeeds, controller reclaimable |
 | `TestStopSupersessionLogsUnverifiedExit` | A Stop supersession without exit proof logs that process exit is unverified and changes no response shape |
 | `TestExactAgentStopInternalPrimitivesDeferOnPinnedInstance` | Idle suspension, survival recovery orphan/duplicate stops, tracked-execution cleanup and launch rollback never stop or delete a pinned instance; agentctl refuses a `DELETE` without the token; a test walks the agentctl route table so every process-mutating route (the enumerated set only) on a pinned instance refuses or requires the token |
 | `TestRestoredSnapshotObligationsReconcileAtStartup` | Restore a snapshot holding an intent and a set marker (restored rows' epoch below the boot epoch), with survival on and off; the next startup supersedes them as restored-unverifiable, unfenced and retryable |
@@ -326,7 +328,7 @@ From `apps/backend`:
 
     go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown|TestCancellationProjection' -count=1
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|TestExactCancelUnqualifiedContainment|Test.*StopAgentProcess' -count=1
-    go test -race ./internal/orchestrator -run 'TestExactAgentStop|TestMessagesDuringPromptFenceKeepQueueAdmission|TestStopSupersessionLogsUnverifiedExit' -count=1
+    go test -race ./internal/orchestrator -run 'TestExactAgentStop|TestMessagesDuringPromptFenceKeepQueueAdmission|TestStopSupersessionLogsUnverifiedExit|TestSupersededEntryTerminalAfterStop|TestPinOnlyForfeitRetriesNonKillingUnpin' -count=1
     go test -race -v ./internal/system/updates -run 'TestUpdaterLatchReleasedOnApplyFailure|TestUpdaterRefusesDowngradeWithMarker' -count=1   # each package listing fails on 'no tests to run'
     go test -race -v ./internal/plugins -run 'TestPluginManagedStopsRefuseWithTypedConflict' -count=1
     go test -race -v ./internal/maintenance ./internal/task/repository/sqlite -run 'TestRetentionSkipsIntentBoundEvidence' -count=1

@@ -105,7 +105,7 @@ Cancellation progress is a backend runtime projection keyed by task-session ID:
   Revisions order updates only within one backend epoch. The current
   authenticated session subscription establishes epoch changes for connected
   clients; delayed snapshots or events from a retired epoch cannot overwrite it.
-  Keep progress session-scoped, not in task-switcher traffic. Summary DTOs keep the legacy pair for compatibility only and clients ignore it.
+  Keep progress session-scoped, not in task-switcher traffic. Summary DTOs keep the legacy pair; clients use it only to seed display-only kanban and drawer status.
 
 ## State machine
 

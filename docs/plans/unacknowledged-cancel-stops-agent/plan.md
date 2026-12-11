@@ -376,6 +376,8 @@ Round 47 (reviewed `622c34e945`, zero consecutive clean reviews): all refusals n
 
 Round 48 (reviewed `899bb01a0d`, zero consecutive clean reviews): WO-02 matches the updater latch design, the latch is never released by timeout while the helper may swap and the check and close are atomic, the flag is mutable, cancellation consumers are inventoried, restore and reset escape for stuck obligations, new copy named consistently, ADR cross-references, staged `EnsureMetaTable`, AC-002.13.
 
+Round 49 (reviewed `bbe03ea363`, zero consecutive clean reviews): superseded entries are terminal, pin-only forfeit keeps a non-killing unpin retry, AC-002.13 scope and mapping, summary-pair seeding made consistent, one closed-latch rule.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -395,6 +397,7 @@ end-to-end assertions need both.
 - Agents that settle cancellation in more than 3 seconds now restart on their
   next prompt. This is the selected trade-off. Watch the WARN log for
   frequency.
+- A launch admitted as legacy during an updater latch window keeps legacy cancel for its whole harness lifetime.
 - Every cancel on a qualified launch, acknowledged or not, adds the intent draft, peer prepare-pin, arm CAS, outcome persistence and finalization round trips. An SQL intent-draft write failure or an unavailable proof store falls back to legacy cancel, since nothing has been sent to the peer.
 - The Cancelling control lasts through process stop and guarded settlement.
   Forced stops took 3 to 21 seconds in the retained logs. The 15s UI request
