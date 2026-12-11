@@ -167,11 +167,12 @@ every cancellation source.
   same eligibility.
 - Own the revision bump on every projection tuple change, including retryable, and the intentional-stop disposition: `stop-exact` marks the process generation as an intentional stop before
   signalling: no process-exit error, `AgentFailed` or remediation follows.
-- Refuse workspace rebind, user context reset, `RestartAgentProcess` and model restart, default to refuse-or-defer unless a typed `StopAuthority` minted by user `StopSession`/`StopTask` is present, and refuse `executors_running` row deletion (see the scope design).
+- Refuse workspace rebind, user context reset, `RestartAgentProcess` and model restart, default to refuse-or-defer unless a typed `StopAuthority` minted in the user transport handlers is present (`Service.StopSession`/`StopTask` default to non-superseding), and refuse `executors_running` row deletion (see the scope design).
 - Refuse deletion, archive and reset with a typed `cancellation_in_progress`
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
 
+- Stop-exact captures and kills the descendant tree (freeze, enumerate to a fixed point, kill, verify identities) per the scope design; darwin and Windows lacking enumeration are unqualified.
 - Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
 - Pin the `ResetAgentContext` refusal to the user entry only; the workflow-reset continuation is exempt.
 
@@ -229,7 +230,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | Orchestrator + runtime seam: Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
-| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree `StopAgentWithReason`, `StopSession` and `StopTask` caller: only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
+| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller listed in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
 | `TestExactCancelWindowsUnqualified` | A platform returning `ErrUnverifiableIdentity` allocates no intent and keeps legacy cancel |
 | `TestSessionSubscribeCancellationSnapshot` | Gateway: duplicate subscribe, failure-marked reply and marked snapshot carry epoch and `subscription_generation` |
 | `TestCancelAgent_UnacknowledgedProofStoreUnavailable` | Qualified runtime with an unwritable store fails admission before any intent and uses legacy cancel and escalation |
@@ -316,7 +317,7 @@ From the repository root:
 - `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`
 
 - `apps/backend/internal/task/dto/dto.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_workspace_rebind.go`
-- `apps/backend/internal/task/models/resume_safety.go` (`RowMustBePreserved`) and the `executors_running` delete paths
+- `apps/backend/internal/task/models/resume_safety.go` (`RowMustBePreserved` gains an explicit obligation input) and the `executors_running` delete paths
 
 ## Results
 

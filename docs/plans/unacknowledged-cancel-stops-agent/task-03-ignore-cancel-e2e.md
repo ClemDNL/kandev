@@ -103,6 +103,7 @@ that now take the stop path, and document the outcome.
   duplicate `session.subscribe` and a failed or empty snapshot read: the
   marked snapshot or bounded REST fallback establishes the epoch, and the
   composer is never stuck in Cancelling.
+- Add an `/e2e:ignore-cancel` variant whose tool spawns a `setsid` child; assert it exits after exact stop.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
   or prod): a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to
@@ -115,7 +116,8 @@ that now take the stop path, and document the outcome.
   It says that if the agent does not stop within a few seconds, Kandev stops the
   agent process and keeps the session. Agents that support session restore
   resume the conversation on the next message. Add a note that
-  cancellations must settle before downgrading Kandev.
+  agents must be stopped and delivery drained before downgrading Kandev, and
+  that tool processes already detached from the agent tree are not stopped.
   Do not use em dashes.
 
 ## Out of scope

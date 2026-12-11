@@ -82,7 +82,7 @@ unacknowledged work fenced against new dispatch and stale projection.
   Recovery of a lost prepare reply keeps the same operation/pin.
 - Reserve the captured backend execution against final prompt/steer
   admission under `promptLifecycleMu`. Use exact CAS to persist pending
-  intent in runtime metadata before sending anything. Keep the reservation
+  intent in the keyed obligation table before sending anything. Keep the reservation
   across I/O without holding the mutex; revalidate before marking
   quarantine. Conflict neither marks nor stops a successor. Distinguish
   proven unsent/acknowledged, unacknowledged, and unresolved sent outcomes.

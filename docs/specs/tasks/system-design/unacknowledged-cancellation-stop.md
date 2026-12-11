@@ -193,14 +193,14 @@ Ambiguous loss or an armed intent must not use draft abandonment.
 Reserve cancellation on the lifecycle execution under `promptLifecycleMu`,
 mutually exclusive with final ordinary dispatch and bounded steer admission.
 Release the mutex around callback-producing work and the cancel RPC. Before
-the first peer contact, persist one bounded draft intent as typed
-`executors_running` metadata: operation ID and sequence; captured
+the first peer contact, persist one bounded draft intent in the keyed
+obligation table (scope design): operation ID and sequence; captured
 session/turn, execution, prompt and peer process identity; journal binding
 when present; initiating wire source and a separate explicit-effect
 obligation (with cancellation eligibility and workflow entry/policy identity);
 and settlement checkpoint. Write and
-clear it by exact conditional update; normal inventory writers preserve it
-and cannot overwrite a rotated owner. If the
+clear it by exact conditional update on that table; inventory writers never
+touch it. If the
 write fails, do not send. Revalidate the execution object, generation and
 reservation before committing quarantine after the RPC. Ownership loss
 returns `ErrPromptActivityNotOwned`; never mark or stop the successor.

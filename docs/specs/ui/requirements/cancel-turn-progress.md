@@ -86,6 +86,7 @@ Cancellation progress is a backend runtime projection keyed by task-session ID:
 - `cancellation_revision: uint64` is a per-session generation scoped to a backend epoch. It increments on
   the first accepted reference (`0 → 1`), the final release (`1 → 0`) and every change of the retryable
   state; overlapping references do not create extra generations. The backend reads the boolean and revision atomically.
+- `cancellation_retryable: boolean` is `true` while an owned exact cancellation is unfinished but retryable; `cancellation_epoch` is minted once per backend start and scopes revisions.
 - The field is orthogonal to `TaskSession.state`; cancellation does not introduce a `CANCELLING`
   lifecycle state and the session remains `RUNNING` until the existing lifecycle reconciliation
   changes it.

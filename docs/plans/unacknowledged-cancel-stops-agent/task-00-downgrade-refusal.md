@@ -26,9 +26,9 @@ before intent allocation is enabled.
 - A `kandev_meta` key holding a required enforcement level. Startup refuses,
   with an operator message, when the level exceeds what the binary supports.
   This binary supports level 0 and so refuses level 1.
-- The level constant, reader and refusal, run right after
-  `persistence.ProvideContext` ensures `kandev_meta` and before repository
-  migrations and launcher work. Writer API with an injectable predicate; the
+- The level constant, reader and refusal, read inside `provideSQLite` and
+  `providePostgres` right after `ensureMetaTable`, before staging sweeps,
+  the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
   real predicate (intents, obligations, protected streams with unreleased
   frames) and factory-reset clearing come from WO-01 and WO-02.
 - No intent allocation, agentctl change or UI in this work order.
@@ -48,7 +48,7 @@ before intent allocation is enabled.
 
 1. A binary supporting the level starts normally with and without the marker.
 2. A binary simulated at a lower supported level refuses a higher marker.
-3. The refusal runs before any migration or launcher mutation, and the writer follows an injected predicate globally.
+3. The refusal runs before any sweep, snapshot, prune, migration or launcher mutation (a refused boot leaves `backups/` byte-identical), and the writer follows an injected predicate globally.
 
 ## Verification
 
@@ -64,7 +64,7 @@ From the repository root:
 
 ## Likely files
 
-- `apps/backend/internal/backendapp/storage.go`
+- `apps/backend/internal/persistence/provider.go`
 - `apps/backend/internal/task/repository/sqlite/`
 
 ## Results

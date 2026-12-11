@@ -122,7 +122,7 @@ returns the joined not-acknowledged error.
 | Contract or record | Owner | Migration / rollback |
 | --- | --- | --- |
 | `POST /api/v1/agent/stop-exact`, exact cancel and outcome WS actions | agentctl (WO-01/02) | Capability negotiated before intent; old peers and unqualified runtimes use legacy cancel with no intent |
-| Typed cancellation intent and pin-finalization obligation (keyed collection independent of the `executors_running` owner; see the scope design) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the WO-00 marker while an intent or finalization exists |
+| Typed cancellation intent and pin-finalization obligation (keyed table only; `executors_running` carries no intent; see the scope design) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the WO-00 marker while an intent or finalization exists |
 | Stop supersession record | task repository (WO-02) | Same migration and rollback as the intent |
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
 | Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
@@ -300,6 +300,8 @@ Round 14 (reviewed `63eed9a50b`, zero consecutive clean reviews): replaced the n
 Round 15 (reviewed `1b31d54612`, zero consecutive clean reviews): coupled WO-01 and WO-02, listed every other stop and restart entry point, made the marker a level-based global guard, qualified by platform proof and resolved runtime, and fixed owners, names and contradictions.
 
 Round 16 (reviewed `e3759083ac`, zero consecutive clean reviews): typed stop authority instead of reason strings, a narrower marker predicate, WO-00 refusal placement, keyed obligation storage, the reset refusal scope, the sentinel definition and stale references.
+
+Round 17 (reviewed `5b80056c21`, zero consecutive clean reviews): descendant-tree capture for detached tool children, a single keyed obligation table, authority minted at the user handlers, a mutation-free refusal point, marker maintenance transactions and the stale UI data model.
 
 ## Dependency order
 
