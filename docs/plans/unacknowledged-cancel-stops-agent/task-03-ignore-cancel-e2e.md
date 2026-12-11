@@ -57,11 +57,14 @@ that now take the stop path, and document the outcome.
      existing disabled "Cancelling..." state, then the idle composer.
   4. Expect the session to be `WAITING_FOR_INPUT` and the task not to be
      `IN_PROGRESS`.
-  5. Send `/e2e:simple-message` and expect its mock response.
-  6. Expect `agent_execution_id` B to differ from A, which proves the process was
-     replaced and resumed.
-  7. From `apiClient.listSessionMessages`, expect no `IGNORE_CANCEL_TICK` text
-     persisted after the cancellation status message.
+  5. At observed Stop settlement and before any follow-up, assert the original
+     mock process has exited. Use the isolated host fixture to capture its PID
+     and process birth identity before Stop and check that exact process, not
+     runtime inventory, agentctl-server exit or a new execution ID. Compare
+     abandoned message contents and revisions (or tick watermark) across
+     settled reload and follow-up to catch in-place updates.
+  6. Send `/e2e:simple-message` and expect its mock response.
+  7. Expect nonempty `agent_execution_id` B to differ from A.
   8. Phone only: the cancel control keeps a touch target of at least 44px, and
      the document has no horizontal overflow (reuse
      `assertNoDocumentHorizontalOverflow`).

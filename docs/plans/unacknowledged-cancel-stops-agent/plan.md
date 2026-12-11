@@ -84,13 +84,10 @@ returns the joined not-acknowledged error.
 
 ### In scope
 
-- Lifecycle signal: `ErrCancelNotAcknowledged`, the sticky per-execution flag,
-  suppression of `agent.ready` on unacknowledged escalation, revival fences for
-  activity and unnumbered completion, admission fences for prompt, steer, and
-  readiness, and sticky retry.
-- Orchestrator stop helper used by both shared cancellation seams, with exact
-  token-scoped teardown ownership, a detached relock, settlement to
-  `WAITING_FOR_INPUT`, and the workflow context reset quiescence rule.
+- Sticky quarantine bound to exact cancellation ownership, with terminal
+  event and final prompt/steer admission fences.
+- Process-only termination via authenticated agentctl, exact teardown claims,
+  independent bounded stop/settlement phases and resumable terminal inventory.
 - A mock-agent scenario that ignores `session/cancel`, plus desktop and phone
   E2E coverage.
 - Re-running the existing E2E flows that cancel `/e2e:cancel-hold` past the
@@ -102,8 +99,8 @@ returns the joined not-acknowledged error.
 - Agent-side cancel compliance in omp or other providers.
 - Changing the prompt-cancel join timeout, `cancelWaitTimeout`, or
   `cancelEscalationTimeout`.
-- Passthrough terminal sessions, disconnected-stream cancellation, session
-  Stop, and task Stop.
+- Native async work without an in-flight agent prompt RPC, passthrough
+  terminals, disconnected-stream cancellation, session Stop and task Stop.
 - agentctl event tagging for abandoned turns.
 - Stale output emitted by an agent right after native restore. This was seen
   once on 2026-12-07 at 15:55:04 with execution `765d3de0-...` and needs its
@@ -114,39 +111,32 @@ returns the joined not-acknowledged error.
 
 ### Work order 01: Lifecycle signal, ready suppression, and fences
 
-Add `ErrCancelNotAcknowledged` and the sticky
-`AgentExecution.cancelUnacknowledged`. Set the flag in every
-`cancelAgentExecution` branch where agentctl reports the cancel as
-unacknowledged and this execution still owns the prompt. Return the sentinel
-joined with whatever the escalation returned. Ownership conflicts stay
-unmarked. With the flag set, escalation does not publish `agent.ready` or
-request MCP reconfiguration. Otherwise `handleAgentReady` would settle the turn
-after a failed stop. Neither activity nor generation-0 completion can revive
-the execution. Prompt, steer, readiness, and active generation refuse it for
-its lifetime, and a repeat cancel returns the sentinel immediately. Update the
-`CancelAgent` doc comment, which currently promises that the process is never
-terminated.
+Reserve cancellation against final ordinary/steer dispatch and carry captured
+execution and generation through the RPC. Revalidate under the lifecycle
+lock before installing sticky quarantine. Fence unnumbered, numbered and
+submission-bound completion, suppress synthetic ready/terminal projection, and
+reject all admissions into the abandoned execution.
 
-### Work order 02: Orchestrator stop
+### Work order 02: Exact process stop and cancellation settlement
 
-Add the stop helper in a new orchestrator file. Call it from
-`cancelAgentWhileUnlocked` and `cancelAgentWhileUnlockedForPrompt` after the
-guard is reacquired. Claim exact teardown under the guard with
-`preserveActiveTurn=true` and fail closed on an incomplete foreign claim. Stop
-the process with the guard released, classify absence with
-`agentruntime.IsNotFound`, and relock with a detached bounded context. Then
-CAS-complete or token-delete the claim. A confirmed stop proceeds to existing
-reconciliation whatever else the joined error carries. Workflow context reset
-treats a not-acknowledged outcome as quiescent and keeps plain escalation
-fail-closed.
+Use the existing agentctl process-only reap behind a new internal endpoint
+that verifies instance, process-manager ID and process generation. Do not
+force-stop the workspace runtime. Retain the exact inventory row as terminal
+with its saved resume token and attachment. Resume starts a fresh execution
+and process in the retained environment.
+
+Apply the exact stop in both orchestration seams, with detached, bounded first
+relock/stop and second relock/settlement phases. Fence already queued terminal
+events after their guard waits. Keep teardown claims token-scoped; no
+settlement on inconclusive stop or successor mismatch. Run workflow context
+reset only after a confirmed stop, and preserve plain escalation behavior.
 
 ### Work order 03: Ignore-cancel mock and E2E
 
-Add `/e2e:ignore-cancel <marker>` to the mock agent. Cover the user flow on
-desktop and phone: Stop settles, the session stays input-ready, no output from
-the abandoned turn appears, and a follow-up message is answered by a replaced
-execution. Re-run the affected `cancel-hold` specs and add the public
-documentation sentence.
+Add `/e2e:ignore-cancel <marker>` to the mock agent. On desktop and phone,
+verify the original process has exited at Stop settlement before sending a
+follow-up. Check the old transcript watermark and confirm the follow-up is
+answered in a fresh execution. Re-run the affected specs and update public docs.
 
 ### Compatibility matrix
 
@@ -157,12 +147,14 @@ documentation sentence.
 | Unacknowledged cancel, Kandev prompt in flight | Local escalation; agent keeps running | Process stopped; session `WAITING_FOR_INPUT` | WO-01, WO-02, WO-03 |
 | Unacknowledged cancel, dispatch-only prompt | Same as above | Same as above | WO-01 dispatch-only test |
 | Unacknowledged cancel, dispatch-only, successor took ownership | `ErrPromptActivityNotOwned` | Unchanged; successor neither marked nor stopped | WO-01 ownership test |
-| Unacknowledged cancel, no Kandev prompt (agent-started turn) | Returned nil; agent keeps running | Process stopped | WO-01 no-prompt test |
+| Native async turn without in-flight prompt RPC | Existing notification path | Unchanged; nil is not timeout evidence | WO-01 real adapter compatibility test |
 | Disconnected stream before cancel | Local escalation | Unchanged | WO-01 disconnected test |
 | Send now, peer, clarification | Shared seam | Stop, then the existing resume path for the replacement prompt | WO-02 silent-seam test; WO-03 cancel-hold reruns |
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
+| Managed local and remote runtimes | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
+| Old or unavailable agentctl peer | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
 | Passthrough (Ctrl-C) | Unchanged | Unchanged | Existing passthrough cancel tests |
 
 ## Design review
@@ -176,6 +168,14 @@ relock and `IsNotFound` classification. Of the suggested E2E re-runs,
 `quick-chat-cancel-palette.spec.ts` already sets the 12s join timeout and stays
 an acknowledged-path guard. `queue-admission-reliability.spec.ts` joins the
 stop-path re-run list.
+
+Round 1 (reviewed `f21bebe792`, zero consecutive clean reviews): revised
+terminal inventory and real resume proof; replaced runtime-level force with
+identity-bound process reap; separated cancel, stop and settlement contexts;
+bound both cancellation seams to the captured execution/generation; fenced all
+terminal forms and queued orchestration callbacks; reserved cancellation against
+final dispatch/steer; scoped native async work by actual in-flight RPC evidence;
+and required pre-follow-up process exit plus a message watermark in E2E.
 
 ## Dependency order
 
@@ -198,8 +198,8 @@ end-to-end assertions need both.
   but backend progress keeps the control state accurate.
 - Existing E2E flows that cancel `/e2e:cancel-hold` without a longer join
   timeout now exercise the stop and resume path. WO-03 names and re-runs them.
-- If `StopExecution` fails, prompts wait for the 30-second prompt-readiness
-  recovery. This fallback already exists.
+- If exact stop fails, the session remains retryable and blocked from prompt
+  admission. Readiness recovery must not substitute a broader runtime stop.
 
 ## Verification strategy
 

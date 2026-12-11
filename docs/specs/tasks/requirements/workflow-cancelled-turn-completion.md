@@ -43,10 +43,10 @@ return the session to running, or receive the next prompt.
 even when it ignores the cancel request, so that the task stays stopped and my
 next message goes to a fresh turn.
 
-An **unacknowledged cancellation** is a turn cancellation whose in-flight agent
-prompt does not end within the bounded cancellation grace. A cancellation is
-acknowledged when the agent ends that prompt within the grace, even if its
-terminal completion frame is later lost.
+An **unacknowledged cancellation** means an in-flight agent prompt RPC did
+not end within the cancel grace, not a lost completion after that RPC ended.
+Native async work without a prompt RPC keeps its existing cancel behavior.
+An exact stop leaves the workspace and sibling executions intact.
 
 #### Acceptance criteria
 

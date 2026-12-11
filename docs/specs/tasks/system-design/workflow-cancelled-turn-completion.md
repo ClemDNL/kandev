@@ -232,75 +232,75 @@ orchestrator then projects the session as `RUNNING` and the task as
 
 ### Lifecycle signal
 
-- `lifecycle.ErrCancelNotAcknowledged` identifies an unacknowledged
-  cancellation. `internal/agent/runtime/errors.go` re-exports it, and
-  `executor.IsCancelNotAcknowledgedError` tests it.
-- `AgentExecution.cancelUnacknowledged` is an `atomic.Bool`. Once set, it stays
-  set for that execution's lifetime. The execution is never reused: the
-  orchestrator stops it, and resume or prompt-readiness recovery creates a new
-  `AgentExecution`.
-- `cancelAgentExecution` sets the flag when agentctl returns
-  `ErrTurnCancelNotAcknowledged` and the cancelled prompt is still owned by this
-  execution. The ordinary branch sets it after the snapshot ownership check
-  passes and before `escalateStuckCancel` signals the waiter. The dispatch-only
-  branch sets it inside `escalateCapturedDispatchWithoutPromptLock` or
-  `escalateStuckCancel`, after ownership is validated under
-  `promptLifecycleMu` and before any completion signal or ready transition. The
-  branch with no Kandev prompt in flight sets it directly. A snapshot
-  `ownershipConflict` or an `ErrPromptActivityNotOwned` escalation result leaves
-  the flag unset and is returned without the sentinel, so a successor prompt is
-  never marked or stopped.
-- When the flag was set, `cancelAgentExecution` returns
-  `errors.Join(ErrCancelNotAcknowledged, result)`. `result` is whatever the
-  escalation returned: `ErrCancelEscalated`, the caller's `ctx.Err()`, or nil
-  when completion was already accepted. The branch with no Kandev prompt, which
-  returns nil today, joins `ErrCancelEscalated`.
-- With the flag set, both escalation helpers still release local waiters and
-  record the execution as `Ready`. They do not publish `events.AgentReady` and
-  do not call `requestBackgroundSessionMCPReconfiguration`. Otherwise
-  `handleAgentReady`, which waits for the cancellation and continues after it
-  fails, would complete the still-open turn, write `WAITING_FOR_INPUT`,
-  evaluate `on_turn_complete`, and drain the queue after a failed stop.
-  Settlement belongs only to the orchestrator's cancellation reconciliation,
-  which runs after a confirmed stop.
-- Revival fence. While the flag is set, `recordActivity` keeps refreshing
-  activity time and leaves stream persistence unchanged, but it does not move
-  a `Ready` execution to `Running` or publish `agent.running`.
-  `unnumberedGenerationAllowsCompletion` returns false, so a generation-0
-  `complete` event cannot run `claimUnnumberedCompletionState` and publish
-  `agent.running` or `agent.ready`.
-- Admission fence. While the flag is set, `IsAgentReadyForPrompt` returns
-  false, `ActivePromptGeneration` reports no active generation, and the
-  `PromptAgent*` entry points and `SteerAgentWithDispatchCallback` return an
-  error wrapping `ErrCancelNotAcknowledged` before any prompt allocation or
-  transport call. Steering does not consult prompt readiness, so it needs its
-  own check.
-- While the flag is set, a later `cancelAgentExecution` returns
-  `errors.Join(ErrCancelNotAcknowledged, ErrCancelEscalated)` without sending
-  another cancel, so a retried cancellation reaches the orchestrator stop.
-- An acknowledged cancellation, the acknowledged-but-incomplete timeout in
-  `waitForPromptFinishedAfterCancel`, and the disconnected-stream escalation
-  keep their current errors, ready publication, and unset flag.
+- Pass the captured execution ID and prompt generation through both lifecycle
+  cancellation seams, plus activity epoch where the caller already requires
+  it. The ordinary seam must not look up a different execution by session
+  after releasing the session guard. An empty capture cannot authorize a stop.
+- Use a short-lived cancellation reservation on the exact execution. Reserve
+  under `promptLifecycleMu` before calling agentctl, mutually exclusive with
+  final ordinary dispatch and bounded steer admission. Release the mutex
+  during cancel I/O so completion can drain. Revalidate the execution object,
+  generation and reservation under the same mutex after the RPC. Stale or
+  conflicting ownership returns `ErrPromptActivityNotOwned` without modifying
+  the successor. Apply this to dispatch-only, waiter and no-local-waiter forms.
+- On the peer's `ErrTurnCancelNotAcknowledged` for an in-flight prompt RPC,
+  install a sticky execution quarantine at that ownership boundary, before
+  releasing the reservation or unblocking the local waiter. Return
+  `ErrCancelNotAcknowledged` joined with the local cleanup result even when
+  cleanup returns nil or its context expires. A retry of that exact execution
+  reports the same outcome without sending a second provider cancel. Capture
+  can still identify a quarantined generation for cancellation retry; this
+  is distinct from `ActivePromptGeneration` for dispatch.
+- Unacknowledged escalation releases only the captured local waiter. Neither
+  escalation helper publishes `AgentReady`, requests background MCP
+  reconfiguration, or projects a synthetic terminal outcome. Acknowledged,
+  missing-completion and disconnected-stream paths stay unchanged. A nil
+  result with no in-flight ACP RPC is not timeout evidence; native async work
+  without a prompt RPC retains its existing cancellation contract. A locally
+  untracked ACP RPC is covered only when the adapter reports a timeout.
+- Fence activity and all terminal claims under the quarantine boundary:
+  generation zero, explicitly numbered, and submission-only recovered
+  completion and failure. Orchestrator consumers of already queued running,
+  ready and terminal events check the exact execution's quarantine and stop
+  ownership under the session guard, after waits and before applying state,
+  closing a turn or draining its queue. A failed stop never makes a queued
+  ready event authoritative. Keep ordered durable stream bookkeeping; process
+  exit does not prove that earlier tool effects did not occur or authorize replay.
+- Refuse quarantined execution in readiness, active-generation visibility,
+  direct prompt and steer, final `BeginPrompt`/dispatch and dispatch retry.
+  An entry check cannot fence attachments, MCP or journal prep in flight.
+  A rejected pre-wire prompt uses the existing unsent submission disposition.
+  Serialize final transport admission with the reservation without holding
+  `promptLifecycleMu` across callback-producing work. The marker never clears
+  on the abandoned execution object.
 
 ### Orchestrator stop
 
-Both shared lifecycle cancellation seams call one helper when
-`executor.IsCancelNotAcknowledgedError(cancelErr)` is true. They call it after
-reacquiring the session guard and before their existing error normalization.
-`cancelAgentWhileUnlocked` serves explicit, silent, Send now, peer, and context
-reset cancellation. `cancelAgentWhileUnlockedForPrompt` serves coordinator
-`CancelTurn` and the step-completion watchdog. When the helper confirms the
-stop, the seam proceeds to reconciliation whatever else the joined error
-contains (`ErrCancelEscalated`, `ctx.Err()`, or nothing). A confirmed stop never
-falls into the generic `cancel agent` error branch. When the helper fails, the
-seam returns its error.
+Both shared cancellation seams use the same typed outcome and exact stop
+helper. `cancelAgentWhileUnlocked` serves explicit, silent, Send now, peer,
+and context reset cancellation. `cancelAgentWhileUnlockedForPrompt` serves
+coordinator `CancelTurn` and the step-completion watchdog. A confirmed stop
+proceeds whether the escalation included `ErrCancelEscalated`, `ctx.Err()`,
+or neither. A failed or unconfirmed stop returns an error before any
+source-specific settlement or action.
+
+The cancel RPC retains its existing deadline. When it returns the typed
+outcome, use a fresh detached `cancellationOperationTTL` budget (30s) for the
+first relock and exact stop. On successful stop use a fresh bounded settlement
+budget for the second relock, captured-turn reconciliation and source-specific
+action admission. Thread that context through explicit, silent, Send now,
+coordinator, watchdog and reset owners; do not use the expired cancel-RPC
+context for DB writes or joined actions. Replacement dispatch retains its
+own existing deadline. Do not silently renew an expired phase.
 
 The helper performs these steps:
 
-1. Resolve the target from the operation's captured execution identity. Use
-   `GetExecutionIDForSession` only when the capture is empty. When the
-   session's live execution differs from the target, leave the successor
-   running. When no execution is live, nothing remains to stop.
+1. Bind cancellation and stop to the exact execution and prompt generation
+   captured under the guard. Pass that identity through the lifecycle cancel
+   seam; never re-resolve by session after the RPC. A mismatch fails closed
+   without stopping or reconciling a successor. Check any outstanding teardown
+   claim for the captured execution before treating missing registration as
+   proof of process exit.
 2. Under the guard, claim exact teardown with
    `claimExecutionTeardownWithTokenAndTurnPolicy(sessionID, executionID,
    executionTeardownIntentForce, true)` and keep the returned token. Do not use
@@ -311,17 +311,28 @@ The helper performs these steps:
    lifecycle flag stays set. A retry proceeds once that owner completes the
    claim, or claims the stop itself after the owner releases it. Settlement
    never relies on an unconfirmed stop.
-3. Release the physical guard, stop the execution's LSP leases, and call
-   `executor.StopExecution` with reason `unacknowledged turn cancellation` and
-   `force=true`. Use a detached context bounded by `cancellationOperationTTL`.
-   Lifecycle stop keeps the resumable `executors_running` row.
-4. Classify the result. Success, or `agentruntime.IsNotFound(err)`, means
-   stopped. Do not test `executor.ErrExecutionNotFound`, because
-   `Executor.StopExecution` wraps every stop failure with it; only
-   `runtimeapi.ErrNotFound` means absence.
-5. Reacquire the guard with a fresh `context.WithoutCancel` context bounded by
-   `cancellationOperationTTL`, as `stopCancelledResumeStartup` does. The
-   operation context may have expired during a slow forced stop.
+3. Use a lifecycle agent-process stop, not `Executor.StopExecution`.
+   Reuse agentctl's `StopAgentProcess` and owned process-group reap behind
+   `POST /api/v1/agent/stop-exact`, separate from the legacy unbound POST so an
+   older peer cannot silently ignore the fence. Bind it to the authenticated
+   instance, `ProcessManagerID`, and the process generation captured at
+   start/initialization or verified adoption. Validate both process identities
+   under the process manager lock that serializes start and stop. Return
+   success only for confirmed reap or a previously confirmed stop of that
+   identity. Unsupported peer, mismatch, unknown and timeout fail closed
+   without generic runtime teardown.
+   Observe the RPC phase deadline at lock admission and before mutation; bound
+   any peer-side reap tail by the existing process-reap grace. A client timeout
+   is an unknown outcome, not license to start or stop another process.
+4. On confirmation, retire old event/stream ownership and persist the captured
+   `executors_running` row as terminal with PID cleared and its resume token
+   and attachment intact. Use existing conditional stopped-row repair
+   semantics and propagate failure before unregistering the captured execution.
+   Retry may finish bookkeeping after confirmed reap. Accept absence only when
+   the exact peer, completed claim or exact terminal record proves exit;
+   observer-side absence and generic not-found errors do not.
+5. Reacquire the guard with the settlement context. Revalidate the captured
+   turn and execution before state writes:
    - Stopped: complete the claim with its token, mark the execution terminal,
      settle its background work without waiting for the lifecycle lock, and
      retire its activity. These steps match the owned-teardown branch of
@@ -333,30 +344,27 @@ The helper performs these steps:
      stop error. `releaseExecutionTeardownClaim` is not used because it deletes
      whatever claim is stored. The cancellation fails without reconciliation,
      and the lifecycle flag stays set.
-   - Relock failure: still complete the claim with its token if the process
-     stopped, so a late `agent.stopped` stays owned. Otherwise delete only this
-     claim with its token. Return the relock error. The cancellation fails
-     without reconciliation. If the process had stopped, a retry finds no
-     execution and takes the existing no-execution reconciliation.
+   - Relock failure: still CAS-complete the claim if stop and runtime
+     retirement were confirmed, so a late `agent.stopped` stays owned;
+     otherwise token-delete only the caller's claim. Return the relock error.
+     Retry consults exact proof, not mere absence, and never reconciles a successor.
 
 Existing reconciliation then writes `WAITING_FOR_INPUT`, closes the captured
 turn, records the status message, parks queued messages, and evaluates the
 cancellation workflow policy. One WARN log records the session ID, execution ID,
 and stop result.
 
-Workflow context reset uses `quiesceActiveResetTurn`, which fails closed when
-the provider outcome contains `ErrCancelEscalated`. An outcome that also
-contains `ErrCancelNotAcknowledged` is quiescent, because the operation reaches
-reconciliation only after the helper confirmed the stop. The reset then follows
-the existing no-live-execution path in `resetAgentContextWithError`. A plain
-`ErrCancelEscalated` stays fail-closed.
+Workflow context reset uses the operation's confirmed stop disposition, not
+just the provider sentinel, to allow the normal no-live-execution reset path
+to clear the saved resume identity. Plain `ErrCancelEscalated`, unconfirmed
+stop and superseded ownership remain fail-closed.
 
 | Step | Session guard | Rule |
 | --- | --- | --- |
 | Lifecycle cancel | Released | Unchanged; the agentctl client lease ends when it returns |
 | Teardown claim | Held | Atomic with the live-execution check |
-| Process stop | Released | `handleAgentStopped` may acquire the guard on the publishing goroutine |
-| Relock | Acquired with a detached bounded context | Claim completion or token deletion also happens on relock failure |
+| Process stop | Released | Exact agentctl process stop; no container, pod or sandbox teardown |
+| Relock | First after RPC and second after stop use their phase budgets | Claim completion/deletion also happens on relock failure |
 | Claim completion and bookkeeping | Held | Uses the exact claim token |
 | Session reconciliation | Held | Unchanged |
 
@@ -365,13 +373,21 @@ phone composers show the existing cancelling state.
 
 ### Next prompt
 
-`PromptTask` reaches `ensureSessionRunning`, finds no live execution, and
-resumes with the stored resume token. A native-restore agent loads the same ACP
-session. Send now uses the same path for its replacement prompt.
+`ensureSessionRunning` cold-resumes from the stopped row and its stored token.
+Reuse its runtime attachment as a workspace, not a live process. Allocate a
+fresh backend execution identity and initialize a fresh agent (even when it
+uses the same agentctl instance); a native-restore agent loads the same ACP
+conversation. Reject stale stream callbacks by old execution and process
+identity. Send now uses the same path for its replacement prompt.
+Standalone, local/remote Docker, shared/dedicated Kubernetes, SSH, Sprites
+and plugin runtimes use the same authenticated route when they provide that
+managed process boundary. Unsupported peers fail closed without stopping
+workspace tools, siblings or environment resources.
 
 ## Compatibility and persistence
 
-No database, public API, ACP message, runtime flag, or UI layout changes are required.
+No schema, public API, ACP message, runtime flag, or UI layout changes are
+required. The exact stop route is internal to agentctl.
 The design preserves cancellation-driven workflow policy, clarification barriers,
 queued-message parking, sibling precedence, and the accepted execution's continuity.
 An acknowledged cancellation keeps its execution. An unacknowledged
@@ -393,15 +409,14 @@ Existing [cancellation responsiveness](../../../plans/turn-cancellation-responsi
 [resumed-turn cancellation](../../../plans/resumed-turn-cancellation/plan.md), and
 [ceiling replay](../../../plans/ceiling-replay-cancellation-deadlock/plan.md) results remain historical evidence.
 
-For unacknowledged cancellation, lifecycle tests use the agentctl test server
-to return `ErrTurnCancelNotAcknowledged` for ordinary, dispatch-only, and
-no-prompt cancellation. They assert the joined errors, flag lifetime, refusal
-of the revival and of prompt readiness, and unchanged acknowledged and
-disconnected paths. Orchestrator tests use both shared seams to assert one
-forced stop of the captured execution, successor protection, the owned
-`agent.stopped` outcome, `WAITING_FOR_INPUT` with a retained resume identity,
-and failure and retry behavior. Desktop and phone E2E use a mock agent that
-ignores `session/cancel` and keeps emitting turn output.
+Use real agentctl and repository integration to prove exact agent-process
+termination with workspace tools and siblings intact, a terminal inventory
+row that cannot be reattached as live, and native resume into a new process.
+Test a delayed stop for a prior process generation. Lifecycle tests use
+barriers around final prompt/steer admission and matching terminal claims;
+orchestration tests keep the turn open and queue parked on stop failure,
+including queued ready, stale ownership and deadline failures. Desktop and
+phone verify exact process exit before sending a follow-up.
 The [unacknowledged cancel package](../../../plans/unacknowledged-cancel-stops-agent/plan.md)
 defines the exact tests and commands.
 

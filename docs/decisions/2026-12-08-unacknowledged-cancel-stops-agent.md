@@ -31,18 +31,18 @@ prompts against the abandoned turn.
 
 ## Decision
 
-When a turn cancellation is not acknowledged within the grace, Kandev stops the
-agent execution's process as part of that cancellation, for every cancellation
-source. The session keeps its conversation and resume identity and settles as
-`WAITING_FOR_INPUT`, not `CANCELLED` or `FAILED`; the next prompt uses the
-existing resume path. The abandoned execution is never reused: from the moment
-the cancel goes unacknowledged, its output and completion events cannot return
-the session to running or settle it, and no prompt or steer can enter it. Only
-the cancellation, after a confirmed stop, settles the session.
+When an in-flight prompt RPC does not acknowledge cancellation within the
+grace, Kandev stops the exact agent process before settling, regardless of
+cancellation source. It does not tear down the workspace or stop siblings.
+The session settles as `WAITING_FOR_INPUT` with its conversation and resume
+identity intact. The next prompt uses the existing resume path. Once the cancel
+goes unacknowledged, the abandoned execution cannot be reused, and its output
+and completion events cannot return the session to running or settle it.
+Only the cancellation, after a confirmed stop, settles the session.
 
 A cancel the agent acknowledges keeps the process, including when its
-completion frame is later lost. Passthrough sessions, disconnected agent
-streams, session Stop, and task Stop keep their existing contracts.
+completion frame is later lost. Native async work without a prompt RPC,
+passthrough, disconnected streams, session Stop and task Stop are unchanged.
 
 ## Consequences
 
@@ -52,18 +52,21 @@ streams, session Stop, and task Stop keep their existing contracts.
 - A cancel that times out costs a process restart on the next prompt. Agents
   with native session restore resume their conversation; other agents use
   Kandev's existing resume behavior for that agent type.
-- Background shells and other in-process work started by the abandoned turn
-  end with the process.
+- Agent-owned process groups are reaped. Independent workspace tools and
+  detached work are not implicitly stopped.
 - Cancellation progress remains pending until the stop finishes, so a slow
   process stop extends the visible cancelling state.
 - A failed stop fails the cancellation. The lifecycle state stays marked so a
-  retry stops the process and so prompt readiness refuses the execution until
-  prompt-readiness recovery replaces it.
+  retry stops the exact process. Prompts cannot fall back to generic runtime
+  teardown while the cancellation still owns that execution.
 - `lifecycle.Manager.CancelAgent` no longer guarantees that the process
   survives cancellation; it guarantees that only for acknowledged cancels.
 
 ## Alternatives Considered
 
+- **Force-stop the runtime.** Rejected because container/pod/sandbox teardown
+  is wider than agent cancellation. Reuse agentctl process reaping with exact
+  instance and process-generation checks; unsupported peers fail closed.
 - **Stop the process only when the agent shows turn activity after the
   cancel.** Rejected because an agent can keep working silently, such as in a
   long quiet command, and later receive a new prompt while the old turn still
