@@ -5,6 +5,7 @@ requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
 system_design:
   - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
 legacy_specs: []
 ---
 
@@ -33,9 +34,9 @@ The intended behavior was missing from requirements. Criterion 001.1 says that
 a cancelled turn stops, but the failure modes allowed escalation to reconcile
 locally without stopping a working agent. This package adds
 REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.7) and
-amends the escalation failure mode to reference it. The system design gains the
-[unacknowledged cancellation stop](../../specs/tasks/system-design/workflow-cancelled-turn-completion.md#unacknowledged-cancellation-stop)
-section.
+amends the escalation failure mode to reference it. The
+[exact stop design](../../specs/tasks/system-design/unacknowledged-cancellation-stop.md)
+extends the shared cancellation coordinator.
 
 ## Evidence and root cause
 
@@ -90,8 +91,8 @@ returns the joined not-acknowledged error.
   process and delivery evidence without workspace teardown.
 - A mock-agent scenario that ignores `session/cancel`, plus desktop and phone
   E2E coverage.
-- Re-running the existing E2E flows that cancel `/e2e:cancel-hold` past the
-  default grace, which now stop the process.
+- Re-running both real timeout cases and same-process acknowledgement guards,
+  classified by their actual join and hold settings.
 - One public documentation sentence describing the new outcome.
 
 ### Out of scope
@@ -184,6 +185,14 @@ restart, specified peer/SQL delivery settlement, and bounded admission/reap
 and the outer reset waiter. E2E RED now targets the process still running
 before follow-up.
 
+Round 3 (reviewed `b92f7438f4`, zero consecutive clean reviews): defined the
+ACP wire boundary and immutable RPC revision; made receipt exchange recover
+across first-send and retirement gaps; distinguished causal abandonment,
+unwritten and unrelated unknown delivery; fenced actual startup housekeeping
+and delivery outbox; checkpointed source-specific turn, message and workflow
+effects; bounded backend transport admission; and corrected the E2E matrix
+and exact-process RED.
+
 ## Dependency order
 
 Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -203,8 +212,8 @@ end-to-end assertions need both.
 - The cancelling state lasts until the process stops. Forced stops took
   3 to 21 seconds in the retained logs. The UI request timeout is 15 seconds,
   but backend progress keeps the control state accurate.
-- Existing E2E flows that cancel `/e2e:cancel-hold` without a longer join
-  timeout now exercise the stop and resume path. WO-03 names and re-runs them.
+- Timeout cases exercise stop-and-resume. MCP and join-override specs instead
+  verify same-process acknowledgement and pending progress. WO-03 lists both.
 - If exact stop fails, the session remains retryable and blocked from prompt
   admission. Readiness recovery must not substitute a broader runtime stop.
 

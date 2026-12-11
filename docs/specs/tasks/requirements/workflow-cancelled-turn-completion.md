@@ -87,7 +87,7 @@ An exact stop leaves the workspace and sibling executions intact.
 
 Passthrough terminal sessions, cancellations that find the agent stream
 already disconnected, session Stop, and task Stop keep their existing
-contracts. The [coordination design](../system-design/workflow-cancelled-turn-completion.md#unacknowledged-cancellation-stop)
+contracts. The [exact stop design](../system-design/unacknowledged-cancellation-stop.md)
 defines the stop and its fences.
 
 ## Migrated source detail

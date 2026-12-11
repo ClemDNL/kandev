@@ -12,7 +12,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
 system_design:
-  - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
 ---
 
 # Task 01: Authoritative cancel outcome and quarantine
@@ -27,20 +27,28 @@ unacknowledged work fenced against new dispatch and stale projection.
 
 - Bind startup, initialize and verified adoption in journal and non-journal
   paths to the same authenticated instance, manager ID and process generation.
-  Add an exact cancel WS action and outcome lookup; never send a legacy nil
-  payload as a fallback. Use one bounded outstanding operation per peer
-  process, stable ID on retries, retired only after backend settlement ack.
-- Register the peer's accepted prompt reservation before the async admission
-  acknowledgement. Under peer admission, stale identity refuses before
-  adapter selection, accepted-before-RPC cancellation prevents launch, and an
-  in-flight RPC pins the adapter and turn. Serialize with peer dispatch and
-  steer/handoff, not just the backend mutex. Preserve genuine native async
-  no-RPC cancellation, separate from accepted-but-not-yet-started prompts.
+  Expose the exact cancel WS action and outcome lookup; never send a legacy
+  nil payload as fallback. Bind the operation to an immutable peer RPC/foreground
+  revision (including same-generation steer handoff and synthetic wakeups).
+- Reserve before agentctl's async prompt acceptance and fence the actual ACP
+  SDK frame writer, not adapter turn registration. Cancel before the writer
+  claims the frame revokes the reservation and suppresses the write. Cancel
+  during write waits only within its budget, and no notification precedes
+  a successful full prompt write. Barrier tests must identify the actual
+  provider RPC notified. Zero-generation wakeups with a real RPC are not
+  native no-RPC work.
 - Consolidate `waitForPromptRPCAfterCancel` and `settleUserCancelledPrompt`
   around one committed per-operation result. Only a genuine provider
   terminal response wins acknowledgement; commit timeout before ending the
   SDK context. Retain the result on the peer after the waiter exits; a lost
   response uses exact query/retry, not a second provider notification.
+- Persist the exact cancel sequence on issue and terminal outcome before
+  receipt retirement. Recovery retries the same operation across intent-before-
+  write, pre-admission reply loss and receipt retirement; peer lookup absence
+  is never unsent. Use the retained peer high-water mark to reject delayed
+  duplicates after retirement. Clear SQL only after matching retirement proof
+  or definite first-attempt pre-wire rejection. Task 02 wires full startup
+  continuation and post-stop settlement.
 - Reserve the captured backend execution against final prompt/steer
   admission under `promptLifecycleMu`. Use exact CAS to persist pending
   intent in runtime metadata before sending anything. Keep the reservation
@@ -48,6 +56,10 @@ unacknowledged work fenced against new dispatch and stale projection.
   quarantine. Conflict neither marks nor stops a successor. Distinguish
   proven unsent/acknowledged, unacknowledged, and unresolved sent outcomes.
   An unresolved sent outcome stays blocked without claiming timeout.
+- Make the client lease and websocket writer admission on this path
+  deadline-aware in their existing lock order; check ownership and context at
+  actual send. A held writer or lease must not cause a late wire write. Reuse
+  the bounded transport for Task 02's proof/replay operations.
 - Suppress synthetic ready/terminal projection and MCP reconfiguration on
   unacknowledged escalation. Fence activity and numbered, unnumbered and
   submission-only terminal claims. For a pending outcome retain the deferred
@@ -82,6 +94,10 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelLostReplyRetainsOutcome` | `server/api` WS integration | Drop the timeout reply, reconnect after local prompt release; query/retry finds the same outcome and provider receives one cancel |
 | `TestExactCancelRejectsReplacementBeforeAdapterSelection` | `server/api` WS integration (non-journal ACP) | Delayed request cannot notify a replacement even if it reuses the same instance and prompt number |
 | `TestExactCancelAcceptedBeforeRPCRegistration` | `server/api` WS integration | Hold peer async launch after acceptance; cancellation proves unsent and releases the hold without provider dispatch |
+| `TestExactCancelRegisteredBeforeWire` | real ACP/WS boundary | Hold after turn registration; parent RPC suppressed before write, and a claimed write orders cancel behind the full frame |
+| `TestExactCancelBindsSameGenerationSteerAndWakeup` | real ACP/WS boundary | Opposite sides of handoff notify different captured RPC owners with the same backend number; a written generation-zero wakeup gets its own owner |
+| `TestExactCancelRecoversReceiptExchange` | real SQLite and non-journal ACP/WS | Crash after intent before send, lose reply before peer admission with delayed original, and crash/lose reply at both retirement boundaries; never misreport unsent or issue a second cancel |
+| `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
 | `TestManager_CancelAgent_RepeatAfterNotAcknowledgedReturnsSentinel` | `manager_interaction_cancel_test.go` | Sends another cancel and succeeds |
 | `TestManager_CancelAgent_AcknowledgedTimeoutKeepsExecutionUsable` | `manager_interaction_cancel_test.go` | Guard: must pass before and after, and still publish `agent.ready` |
@@ -143,6 +159,7 @@ From the repository root:
 - `apps/backend/internal/agentctl/server/api/agent.go`
 - `apps/backend/internal/agentctl/server/adapter/transport/acp/adapter_prompt.go`
 - `apps/backend/internal/agentctl/server/adapter/transport/acp/adapter_prompt_cancel.go`
+- `apps/backend/internal/agentctl/server/acp/connection.go`
 - Tests listed above
 
 ## Results

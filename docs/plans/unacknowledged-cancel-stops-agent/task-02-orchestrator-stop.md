@@ -13,7 +13,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
 system_design:
-  - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
 ---
 
 # Task 02: Stop the agent after an unacknowledged cancel
@@ -44,22 +44,33 @@ every cancellation source.
   bare stopped inventory are not exit receipts. Mirror the exact peer reap
   proof in the stopped row while retaining the workspace and resume token.
   On timeout or relock error preserve/retire only the token this attempt owns.
-- Resume pending cancellation from persisted intent before live startup
-  adoption/reconnect. Query the same authenticated peer; no new stop if
-  reap was previously confirmed. For durable delivery, reconcile only the
-  captured submission and ordered terminal/cursor via the existing peer
-  journal and SQL paths. After verified reap, idempotently settle a still-live
-  submission as cancelled; do not overwrite existing terminal or clear
-  irreducible uncertainty. Do not replay. A failed journal or SQL write
-  retains the exact proof and admission block for retry. Clear intent after
-  process, delivery and captured-turn settlement. Preserve source-specific
-  queue claims on recovery; never replay an ephemeral action.
+- Enumerate pending intent independently of live inventory, including stopped
+  mirrors and local sessions. Wire `PrepareStartupRecovery` and orchestrator
+  startup housekeeping, reconnect and launch. No idle projection or turn
+  abandonment while fenced. Manual retry can inspect the persisted owner
+  without a live execution. Recover exact proof on the same peer without re-kill.
+- Use exact delivery settlement: proven unwritten accepted submission,
+  operation-tagged `interrupted_unknown` from timeout-local abandonment plus
+  reap, and genuine prior terminal are distinct proofs. Preserve unrelated
+  unknown history. Retained replay may persist the cursor but cannot release
+  the peer terminal until exact SQL outcome and sequence read-back. Fence
+  reconnect reconciliation, delivery outbox claim/notice/state effects and
+  `runtime_recovery_events` under the same owner.
+- Use persisted source, workflow entry/eligibility and checkpoints. Recover
+  after turn closure, deterministic status message or workflow move without
+  duplication. Apply an exact-entry workflow outcome/effect atomically with
+  its mutation; no runtime-only ledger or synthetic stream identity. Silent
+  cancel never applies explicit effects. Preserve source-specific queue
+  claims; do not replay ephemeral replacement dispatch. Advance intent
+  to retirement-pending then clear it after peer retirement proof.
 - Give typed stop a detached bounded first relock plus stop budget, and a
   fresh bounded second relock/settlement context. Pass it through explicit,
   silent, Send now, `CancelTurn`, watchdog and the outer context-reset
   waiter/relock/write in `cancelAgentSilentWithGuardActionKindExclusiveConflict`
   and `resetAgentContextWithError`. Keep replacement-dispatch deadlines and
   preserve progress for the life of the owned operation.
+- Include held backend client-lease and socket writer admission in these
+  budgets for stop, outcome lookup and replay, not only peer HTTP waits.
 - At guarded projection, after each wait or relock, recheck queued lifecycle
   notifications, raw stream `complete`/`error` and retained turn failures.
   On unconfirmed stop these cannot mutate state/recovery, close the turn, or
@@ -93,8 +104,10 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopPreservesWorkspaceAndSibling` | Real isolated agentctl agent reaped; workspace process and sibling remain alive; no Docker/Kubernetes/provider environment stop invoked |
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
-| `TestExactAgentStopConvergesAfterBackendRestart` | With live peer and real repository, restart at timeout-before-stop and reap-before-SQL. Refuse live adoption, reuse exact receipt, keep token, resume into fresh process |
-| `TestExactAgentStopRecoversDurableDeliverySettlement` | Drop peer journal acknowledgement and separately fail SQL apply after reap; prove one terminal/cursor, no replay, one distinct replacement prompt, no kill on retry |
+| `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
+| `TestExactAgentStopRecoversDurableDeliverySettlement` | Real adapter→dispatcher→journal→SQL: SDK returns locally before stop; settle matching unknown, keep unrelated unknown and terminal, and cancel accepted-but-unwritten. Drop peer reply and fail terminal SQL after cursor commit; reconnect/outbox cannot release or mutate claims early |
+| `TestCancelAgent_UnacknowledgedResumesSettlementCheckpoints` | Restart after turn closure, status creation and workflow move. Explicit workflow case yields one status/effect; silent yields neither; never target a successor step or replay a replacement prompt |
+| `TestExactAgentStopBackendTransportDeadline` | Stall backend lease writer and WS writer separately through status/settlement. Expired contexts cannot reach the wire or mutate a successor; already-sent request retains exact recovery |
 | `TestExactAgentStopFailsClosedWithoutExitProof` | Unreachable/old peer, timeout or wrong identity does not publish stopped; no broader teardown fallback |
 
 Run the existing seam tests unchanged: `TestCancelTurn_*`,
@@ -147,6 +160,14 @@ From the repository root:
 - `apps/backend/internal/agent/runtime/lifecycle/remote_recovery.go`
 - `apps/backend/internal/agent/runtime/lifecycle/delivery_reconciliation.go`
 - `apps/backend/internal/agent/runtime/lifecycle/native_resume_delivery.go`
+- `apps/backend/internal/agent/runtime/lifecycle/startup_preparation.go`
+- `apps/backend/internal/agent/runtime/lifecycle/retained_delivery_recovery.go`
+- `apps/backend/internal/agentctl/server/process/submission_delivery.go`
+- `apps/backend/internal/orchestrator/service.go`
+- `apps/backend/internal/orchestrator/agent_delivery_settlement.go`
+- `apps/backend/internal/orchestrator/runtime_recovery_events.go`
+- `apps/backend/internal/orchestrator/workflow_store.go`
+- `apps/backend/internal/task/repository/sqlite/agent_delivery_settlement.go`
 - `apps/backend/internal/orchestrator/executor/executor_interaction.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow_reset_quiescence_test.go`

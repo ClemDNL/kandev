@@ -16,7 +16,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7
 system_design:
-  - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
 ---
 
 # Task 03: Ignore-cancel mock, E2E, and public docs
@@ -49,20 +49,20 @@ that now take the stop path, and document the outcome.
   `apps/web/e2e/tests/session/mobile-unacknowledged-cancel-stop.spec.ts`.
   Share a helper if the bodies match. Keep the default e2e join timeout (3s);
   do not override `KANDEV_E2E_PROMPT_CANCEL_JOIN_TIMEOUT`.
-  1. Seed an idle session and record `agent_execution_id` A from
-     `apiClient.listTaskSessions`.
-  2. Send `/e2e:ignore-cancel <marker>` and wait for the marker and at least one
-     tick.
-  3. Activate `cancel-agent-button` (click on desktop, tap on phone). Expect the
-     existing disabled "Cancelling..." state, then the idle composer.
-  4. Expect the session to be `WAITING_FOR_INPUT` and the task not to be
-     `IN_PROGRESS`.
-  5. At observed Stop settlement and before any follow-up, assert the original
-     mock process has exited. Use the isolated host fixture to capture its PID
-     and process birth identity before Stop and check that exact process, not
-     runtime inventory, agentctl-server exit or a new execution ID. Compare
-     abandoned message contents and revisions (or tick watermark) across
-     settled reload and follow-up to catch in-place updates.
+  1. Seed an idle session. Send `/e2e:ignore-cancel <unique marker>` and wait
+     for its acceptance marker and at least one tick.
+  2. Only after the marker, capture nonempty `agent_execution_id` A and the
+     isolated host mock's PID plus process birth identity; confirm it is live
+     and owns this turn.
+  3. Activate `cancel-agent-button` (desktop click, phone tap) and expect its
+     existing disabled "Cancelling..." state.
+  4. Await the cancel response or authoritative settled pending projection.
+     Immediately assert the captured process has exited, before waiting for
+     any idle control or sending follow-up. This is the pre-fix RED, not
+     runtime inventory, agentctl-server exit or a new execution ID.
+  5. Confirm `WAITING_FOR_INPUT`, idle composer, and task not `IN_PROGRESS`.
+     Compare the old message contents and revisions (or tick watermark)
+     across settled reload and follow-up to catch in-place updates.
   6. Send `/e2e:simple-message` and expect its mock response.
   7. Expect nonempty `agent_execution_id` B to differ from A.
   8. Phone only: the cancel control keeps a touch target of at least 44px, and
@@ -84,28 +84,27 @@ that now take the stop path, and document the outcome.
 
 ## Existing flows to re-run
 
-Each cancels `/e2e:cancel-hold` with the default 3s join timeout and 8s hold,
-so it now takes the stop and resume path:
+Timeout/stop-path guards use the default 3s join and a longer hold:
 
-- `tests/chat/mcp-pending-changes.spec.ts`, `tests/chat/mobile-mcp-pending-changes.spec.ts`
-- `tests/chat/mcp-session-exclusions.spec.ts`, `tests/chat/mobile-mcp-session-exclusions.spec.ts`
-- `tests/session/resilient-output-delivery.spec.ts`, `tests/session/mobile-resilient-output-delivery.spec.ts`
-- `tests/chat/queue-admission-reliability.spec.ts` (the lost accepted Quick Chat
-  response case cancels a held prompt through `agent.cancel`; its mobile
-  variant does not cancel)
+- `tests/session/resilient-output-delivery.spec.ts`,
+  `tests/session/mobile-resilient-output-delivery.spec.ts`.
+- `tests/chat/queue-admission-reliability.spec.ts` (lost accepted Quick Chat
+  response case; its mobile variant does not cancel).
 
-Acknowledged-path guards, which override the join timeout to 12s:
-`tests/chat/cancel-progress-task-switch.spec.ts`,
-`tests/chat/mobile-cancel-progress-reload.spec.ts`,
-`tests/chat/queued-prompt-cancel.spec.ts`,
-`tests/chat/mobile-queued-prompt-cancel.spec.ts`, and
-`tests/chat/quick-chat-cancel-palette.spec.ts` (its `beforeAll` sets 12s).
+Acknowledged/same-process guards:
+
+- Desktop/mobile `mcp-pending-changes.spec.ts` and
+  `mcp-session-exclusions.spec.ts`: hold overridden to `0s`.
+- `tests/chat/cancel-progress-task-switch.spec.ts`: join overridden to `120s`.
+- `tests/chat/mobile-cancel-progress-reload.spec.ts`, desktop/mobile
+  `queued-prompt-cancel.spec.ts`, and `quick-chat-cancel-palette.spec.ts`:
+  join overridden to `12s`.
 
 ## Acceptance
 
-1. Before Tasks 01 and 02, the old exact process is still alive at step 5,
-   before any follow-up can trigger readiness recovery. After them it has
-   exited. Task 02 covers slow/inconclusive stop and recovery separately.
+1. The pre-fix desktop spec fails the exact PID/birth liveness assertion at
+   step 4, before follow-up/readiness recovery. The corrected desktop and phone
+   flows prove the old process has exited. Task 02 covers inconclusive recovery.
 2. Desktop and phone specs pass, and the re-run list passes or has documented
    contract-only assertion updates.
 3. Public docs validation passes.
