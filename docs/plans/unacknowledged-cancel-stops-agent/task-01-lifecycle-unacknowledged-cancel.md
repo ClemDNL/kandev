@@ -34,6 +34,10 @@ unacknowledged work fenced against new dispatch and stale projection.
   before intent. ACP v2 retains its existing cancellation; verified fallback
   to v1 rebinds capability. An old v1 peer sends no cancel, allocates no
   intent and retains ordinary prompt completion/admission.
+- Carry the immutable ordered peer foreground-binding record into the
+  backend turn when a synthetic RPC writes. Capture from the stored turn,
+  never from a current-peer snapshot. Apply to journal and live-only
+  streams; use explicit no-RPC evidence for the unchanged native path.
 - Reserve before agentctl's async prompt acceptance and fence the actual ACP
   SDK frame writer, not adapter turn registration. Cancel before the writer
   claims the frame revokes the reservation and suppresses the write. Cancel
@@ -66,6 +70,10 @@ unacknowledged work fenced against new dispatch and stale projection.
   atomically recording `superseded_not_admitted` under peer admission.
   Tombstone the exact sequence so delayed originals cannot select the
   new foreground; do not treat absent receipt as unsent.
+- Persist a draft before first contact, prepare the exact non-notifying
+  peer pin, then arm by SQL CAS before sending cancel. Only an unarmed draft
+  can be abandoned on definitive authenticated instance absence/refusal.
+  Recovery of a lost prepare reply keeps the same operation/pin.
 - Reserve the captured backend execution against final prompt/steer
   admission under `promptLifecycleMu`. Use exact CAS to persist pending
   intent in runtime metadata before sending anything. Keep the reservation
@@ -120,6 +128,8 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelCrossGenerationForegroundIdleHandoff` | real ACP barrier | Old logical RPC remains open, new one returns after cancel: no acknowledgement until old RPC also ends; no change to ordinary handoff admission or logical ownership |
 | `TestExactCancelTombstonesSupersededFirstSend` | real non-journal ACP/WS and restarted SQLite | Persist intent, withhold first send, finish original and synthetic successor; retry reports superseded, retires, and never notifies the successor including when the original arrives late |
 | `TestExactCancelNegotiatesEffectiveACPAdapter` | real v2 and fallback WS fixtures | V2 keeps acceptance/event-driven normal cancel; authenticated initialization fallback uses v1 capability and never inherits a stale prior binding |
+| `TestExactCancelSyntheticTurnBindsObservedRevision` | real ACP/WS (journal and live-only variants) | A is backend-visible, withhold later frames, finish A and put B on the wire before the first capture; Stop cannot notify or reap B and must not resolve identity from the current peer |
+| `TestExactCancelCannotArmUnpinnedDraft` | exact peer + SQLite | Peer lookup/reclaim wins after draft but before prepare; disarm the draft and prove a late continuation cannot arm it or send a provider cancel |
 | `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
 | `TestManager_CancelAgent_RepeatAfterNotAcknowledgedReturnsSentinel` | `manager_interaction_cancel_test.go` | Sends another cancel and succeeds |

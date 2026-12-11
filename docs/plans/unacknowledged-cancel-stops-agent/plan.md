@@ -103,7 +103,8 @@ returns the joined not-acknowledged error.
 - ACP v2/native no-RPC work, passthrough terminals and pre-send disconnected
   streams. Whole-session/task Stop behavior stays intact apart from durable
   arbitration when it supersedes an exact cancellation.
-- agentctl event tagging for abandoned turns.
+- Re-tagging arbitrary stale ACP output; exact ordered foreground-binding
+  records are in scope.
 - Stale output emitted by an agent right after native restore. This was seen
   once on 2026-12-07 at 15:55:04 with execution `765d3de0-...` and needs its
   own investigation if it recurs.
@@ -137,7 +138,24 @@ verify the original process has exited at Stop settlement before sending a
 follow-up. Check the old transcript watermark and confirm the follow-up is
 answered in a fresh execution. Re-run the affected specs and update public docs.
 
-### Compatibility matrix
+## ASCII UI preview
+
+**UI-01: Pending stop in the task chat composer.** Desktop and phone use
+the same inline status and outcome; keep the existing phone bottom composer,
+safe-area behavior, chat scroll owner and 44px minimum touch size. Desktop
+retains the 28px control. No overlay or new navigation is introduced.
+
+```text
+Current:  WAITING_FOR_INPUT + pending  [Message input] [Send]
+Revised:  WAITING_FOR_INPUT + pending  [Message input] [Cancelling (disabled)]
+Settled:  WAITING_FOR_INPUT + settled  [Message input] [Send]
+```
+
+AC-002.7; the label describes the existing spinner, not new visible copy.
+[Work order 03](task-03-ignore-cancel-e2e.md#ascii-ui-preview) covers the
+real server checkpoint, reload, and disabled-control checks in both projects.
+
+## Compatibility matrix
 
 | Path | Before | After | Evidence |
 | --- | --- | --- | --- |
@@ -212,6 +230,12 @@ capacity-safe prefix release, durable whole-Stop supersession, authenticated
 tombstones for never-admitted rotated targets, separate cross-generation
 delivery ownership, and ACP v1 capability negotiation with v2 compatibility.
 
+Round 6 (reviewed `47f790592b`, zero consecutive clean reviews): anchored
+synthetic cancel to the backend-observed ordered revision; protected the
+peer receipt with atomic idle-admission pins and an unarmed draft phase;
+gated terminal ACK release before any cancellation reaches the peer; and
+kept desktop/phone Cancelling visible until the authoritative settlement.
+
 ## Dependency order
 
 Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -228,9 +252,9 @@ end-to-end assertions need both.
 - Agents that settle cancellation in more than 3 seconds now restart on their
   next prompt. This is the selected trade-off. Watch the WARN log for
   frequency.
-- The cancelling state lasts until the process stops. Forced stops took
-  3 to 21 seconds in the retained logs. The UI request timeout is 15 seconds,
-  but backend progress keeps the control state accurate.
+- The Cancelling control lasts through process stop and guarded settlement.
+  Forced stops took 3 to 21 seconds in the retained logs. The 15s UI request
+  timeout does not override authoritative backend progress.
 - Timeout cases exercise stop-and-resume. MCP and join-override specs instead
   verify same-process acknowledgement and pending progress. WO-03 lists both.
 - If exact stop fails, the session remains retryable and blocked from prompt

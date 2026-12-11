@@ -69,6 +69,19 @@ that now take the stop path, and document the outcome.
      the document has no horizontal overflow (reuse
      `assertNoDocumentHorizontalOverflow`).
   Use no new fixed sleeps; `pnpm e2e:sleep-ratchet` must pass.
+- Make the existing disabled shared cancel control visible while the selected
+  session's authoritative `cancellation_pending` is true even after
+  `isWorking` becomes false. Keep `showCancelAgent={false}` authoritative.
+  Suppress only premature idle Send, not existing active queue behavior.
+  Reuse `ChatInputContainer` and the shared submit state; no extra control.
+- Desktop and phone: hold a deterministic bounded fixture barrier after
+  the real `WAITING_FOR_INPUT` write and before receipt retirement. Use the
+  isolated test harness only; no production debug flag or browser state
+  injection. Assert REST/subscription still report pending, the visible
+  disabled control persists across reload, and the same slot shows idle only
+  after releasing the barrier and observing authoritative settlement.
+  Cover the corresponding pending/not-working and excluded-surface cases in
+  the composer component tests.
 - Public docs: add one sentence to the cancellation paragraph in
   `docs/public/agents-and-profiles.md` (section "Handle a quiet agent turn").
   It says that if the agent does not stop within a few seconds, Kandev stops the
@@ -77,10 +90,26 @@ that now take the stop path, and document the outcome.
 
 ## Out of scope
 
-- New UI, copy in `t()` catalogs, or locale changes. None are needed.
+- New controls, copy, locale changes, or a new composer layout.
 - Rewriting existing `/e2e:cancel-hold` specs, unless a re-run fails because it
   pinned the old process-retaining behavior. In that case update only the
   pinned assertion to the new contract and record it under Results.
+
+## ASCII UI preview
+
+**UI-01: Pending stop in the task chat composer** ([plan context](plan.md#ascii-ui-preview)).
+Same inline slot on desktop and phone; only existing touch sizing differs.
+The transcript remains the scroll owner; this does not add a drawer or route.
+
+```text
+Current:  WAITING_FOR_INPUT + pending  [Message input] [Send]
+Revised:  WAITING_FOR_INPUT + pending  [Message input] [Cancelling (disabled)]
+Settled:  WAITING_FOR_INPUT + settled  [Message input] [Send]
+```
+
+The drawing expands the existing icon's accessible label; it does not add
+visible copy. Verify AC-002.7 in Chromium and mobile-chrome with the real
+settlement barrier. Preserve 28px desktop and at least 44px phone hit targets.
 
 ## Existing flows to re-run
 
@@ -105,8 +134,9 @@ Acknowledged/same-process guards:
 1. The pre-fix desktop spec fails the exact PID/birth liveness assertion at
    step 4, before follow-up/readiness recovery. The corrected desktop and phone
    flows prove the old process has exited. Task 02 covers inconclusive recovery.
-2. Desktop and phone specs pass, and the re-run list passes or has documented
-   contract-only assertion updates.
+2. Both projects keep the disabled control visible across idle projection
+   and reload while settlement is blocked. The slot returns to idle only
+   after completion, with existing touch geometry and no overflow.
 3. Public docs validation passes.
 
 ## Verification
@@ -116,6 +146,8 @@ From `apps/backend`:
     go test ./cmd/mock-agent -run 'TestIgnoreCancel' -count=1
 
 From the repository root:
+
+    pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx
 
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-unacknowledged-cancel-stop.spec.ts
@@ -132,6 +164,9 @@ From the repository root:
 - `apps/backend/cmd/mock-agent/ignore_cancel_test.go` (new)
 - `apps/web/e2e/tests/session/unacknowledged-cancel-stop.spec.ts` (new)
 - `apps/web/e2e/tests/session/mobile-unacknowledged-cancel-stop.spec.ts` (new)
+- `apps/web/components/task/chat/chat-input-container.tsx`
+- `apps/web/components/task/chat/chat-input-toolbar-primitives.tsx`
+- The corresponding `*.test.tsx` files listed in Verification.
 - `docs/public/agents-and-profiles.md`
 
 ## Results

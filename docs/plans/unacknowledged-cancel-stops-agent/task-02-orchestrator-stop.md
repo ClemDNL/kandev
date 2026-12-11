@@ -54,6 +54,13 @@ every cancellation source.
   startup housekeeping, reconnect and launch. No idle projection or turn
   abandonment while fenced. Manual retry can inspect the persisted owner
   without a live execution. Recover exact proof on the same peer without re-kill.
+- Make the autonomous standalone idle sweep use exact idle admission
+  (`ReclaimIdleInstance`/`CloseAdmissionIfIdle`) instead of unconditional
+  `StopInstance`. Its admission lock verifies the non-notifying prepare pin;
+  no close of HTTP, process ownership or journal while the receipt is pinned.
+  An unarmed draft before any successful pin is distinct from an armed
+  cancellation; definitive authenticated idle reclamation may abandon the
+  draft without a stop or success transition.
 - Bind durable logical submission ownership across steer handoff. A
   displaced predecessor's nil return is nonterminal; the latest revision's
   timeout and terminal reach the same submission even outside the ordinary
@@ -66,6 +73,8 @@ every cancellation source.
   its prior terminal or existing interrupted-delivery disposition; never
   settle it from the successor's cancel receipt.
 - Enforce one cumulative release boundary in both backend and journal writer.
+  Set the proof-required policy at exact-capable stream admission, including
+  the legacy ACK route, without waiting for a cancel to reach the peer.
   A SQL-proven contiguous ordinary prefix can release capacity while the
   exact terminal has not arrived. Never cross an unresolved terminal/seal;
   delayed and higher live/replay requests are clamped atomically by the
@@ -125,6 +134,8 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopSettlesSteerAndSyntheticJournalOwnership` | Real ACP→journal→SQL: predecessor returns nil on handoff before successor times out; same durable submission settles once after reap. Synthetic journal turn confirms its stream seal without writing a submission |
 | `TestExactAgentStopCapsLiveCumulativeAck` | With live stream, commit cursor but fail or no-op SQL terminal write. Same terminal duplicate and higher ordinary frame cannot release it; read-back lifts cap and flushes once |
 | `TestExactAgentStopReleasesProvenPrefixUnderPressure` | Tiny real journal has a blocked ordinary append ahead of the genuine terminal. Verified prefix progresses capacity and the terminal appends; delayed higher ACK cannot release it before SQL proof |
+| `TestExactAgentStopAckBeforePeerAdmission` | Real HTTP/WS: queue cumulative HTTP ACK, commit draft/intent, hold exact WS admission, then release ACK. A SQL no-op leaves only the ordinary prefix releasable |
+| `TestExactAgentStopPinsReceiptThroughPassiveReap` | Real standalone idle and unowned sweeps with backend disconnected: after timeout and after reap but before SQL, the receipt and journal stay reachable. In draft-before-contact, let reclaim win and prove conditional abandonment without a cancel |
 | `TestExactAgentStopPreservesCrossGenerationPredecessor` | Real foreground-idle handoff keeps old RPC open while new one replies, then reaps on timeout. No successor relabelling of predecessor submission or prior turn evidence |
 | `TestExactAgentStopForeignStopWinsAndRemovesPeer` | Race with real authorized session/task Stop in separate cases; destroy the standalone endpoint and restart. Preserve the winning Stop state, retire the loser as superseded, and never emit cancellation completion or replacement |
 | `TestCancelAgent_UnacknowledgedResumesSettlementCheckpoints` | Restart after turn closure, status creation and workflow move. Explicit workflow case yields one status/effect; silent yields neither; never target a successor step or replay a replacement prompt |
@@ -155,7 +166,7 @@ return plain `ErrCancelEscalated` keep passing.
 From `apps/backend`:
 
     go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown' -count=1
-    go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
+    go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
 
 From the repository root:
 
@@ -190,6 +201,8 @@ From the repository root:
 - `apps/backend/internal/agentctl/server/process/submission_delivery.go`
 - `apps/backend/internal/agentctl/journal/journal.go`
 - `apps/backend/internal/agentctl/server/process/delivery_batch.go`
+- `apps/backend/internal/agentctl/server/instance/idle_reaper.go`
+- `apps/backend/internal/agentctl/server/instance/manager.go`
 - `apps/backend/internal/orchestrator/service.go`
 - `apps/backend/internal/orchestrator/agent_delivery_settlement.go`
 - `apps/backend/internal/orchestrator/runtime_recovery_events.go`

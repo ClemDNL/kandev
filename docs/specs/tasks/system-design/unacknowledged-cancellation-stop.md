@@ -53,10 +53,15 @@ Use exact-only agentctl cancel and outcome actions, distinct from legacy
 `agent.cancel`. Bind a cancellation to the immutable peer foreground revision,
 not just backend prompt generation or submission. Assign a revision to every
 ACP prompt attempt, including same-generation steer handoff and synthetic
-wakeup RPCs. Retain the identity in the peer admission response and project
-untracked synthetic ownership through the exact process snapshot. Generation
-zero is not evidence that no RPC exists. A native async operation with no
-prompt RPC retains the existing no-RPC behavior.
+wakeup RPCs. Retain the identity in the peer admission response and publish
+an ordered foreground-binding record when a synthetic RPC crosses the
+writer. The backend attaches the immutable process/session/revision from
+that record to the backend turn it opened, in both journal and live-only
+streams. Generation-zero content without the binding cannot grant exact
+cancel authority. Capture the binding stored on the target turn under the
+session guard, never a current adapter/process snapshot, even at initial
+capture. Missing or stale binding refuses exact cancellation; native async
+with positive no-RPC evidence remains on its existing path.
 
 The peer reserves before its async dispatch response. The transaction at the
 ACP writer boundary distinguishes reserved/preparing, write claimed, written,
@@ -135,22 +140,49 @@ Use one unresolved receipt per process. Persist its terminal outcome before
 retiring it at the peer. Keep the durable intent in retirement-pending state
 after process, delivery and domain settlement. Retire that exact operation at
 the peer idempotently; if the reply is lost, the retirement high-water mark
-is authoritative for that process. Clear the SQL intent only after
-retirement confirmation, or proven first-attempt pre-wire rejection with no
-peer admission possible. A crash before first write and a reply lost before
-peer admission both recover by retrying the same exact claim, never by
-interpreting `not found` as unsent. If the manager disappears, keep unresolved
-intent unless its outcome and retirement are already proven. Pre-wire
-disconnect keeps its existing behavior, but a not-sent retry does not prove
-that a predecessor attempt was not sent.
+is authoritative for that process. Clear an armed SQL intent only after
+retirement confirmation, proven first-attempt pre-wire rejection with no
+peer admission possible, or authorized Stop supersession. An armed operation
+recovers first-send loss by retrying the same exact claim, never by
+interpreting `not found` as unsent. If the manager disappears, keep it
+unresolved without positive proof. A not-sent retry does not prove that a
+predecessor attempt was not sent.
+
+### Peer survival and first contact
+
+Persist the intent as a **draft** before first contact. The exact peer
+prepare operation registers a non-notifying pin for that operation,
+execution, adapter and process under the same peer admission lock as idle
+reclamation. It must not notify ACP or authorize the full Stop. Only after
+positive pin admission may an exact SQL CAS arm the draft; only the armed
+owner may send cancel. Retry a lost prepare reply idempotently and query the
+same pin; do not allocate another operation. The pin lasts through timeout,
+reap, SQL writes and retirement and is not tied to the WS/request lifetime.
+
+The passive standalone idle sweep (`reapSingleIdleInstance`) must use
+`ReclaimIdleInstance`/`CloseAdmissionIfIdle`, revalidating the instance and
+pin atomically before closing admission, HTTP, or journal. A pin refuses
+idle, orphan and passive instance reclamation even after backend disconnect
+or process reap. The controller's passive unowned-shutdown latch must
+participate in the same admission decision for hosted pins: either it closes
+new pin admission before latching, or existing pins defer shutdown. Do not
+revoke pins by an elapsed idle or ownership lease alone. Explicit destructive
+Stop still needs the durable supersession rule below. If reclamation won
+before any pin, a draft
+cannot ever have notified ACP: a definitive authenticated exact-instance
+absence/refusal allows CAS-abandoning only that still-unarmed draft, without
+claiming process exit or cancellation success. Awakened continuations must
+fail the arm CAS and send nothing. A draft with a live pin is retired (or
+armed) by exact retry, so a dropped prepare reply does not leak the pin.
+Ambiguous loss or an armed intent must not use draft abandonment.
 
 ### Recoverable quarantine
 
 Reserve cancellation on the lifecycle execution under `promptLifecycleMu`,
 mutually exclusive with final ordinary dispatch and bounded steer admission.
 Release the mutex around callback-producing work and the cancel RPC. Before
-the first exact request can be sent, persist one bounded pending intent as
-typed `executors_running` metadata: operation ID and sequence; captured
+the first peer contact, persist one bounded draft intent as typed
+`executors_running` metadata: operation ID and sequence; captured
 session/turn, execution, prompt and peer process identity; journal binding
 when present; initiating wire source and a separate explicit-effect
 obligation (with cancellation eligibility and workflow entry/policy identity);
@@ -292,15 +324,18 @@ recovery block. The ordinary resume gate continues to honor those blocks.
 | Journal-enabled synthetic RPC with no submission | Bind receipt to captured process, stream/incarnation/harness and RPC revision. After reap, confirm the peer's exact ordered stream terminal/seal watermark in SQL; no submission or submission effect is fabricated. |
 | Other or unproven unknown | Keep uncertainty and recovery blocks; don't relabel it using generic `CancelSubmission` or replay it. |
 
-Ordered frame and cursor commits can continue. Gate actual cumulative release
-for this stream and owner. While cancellation is pending, allow a **moving**
-contiguous prefix of SQL-proven nonterminal frames; do not cross the earliest
-unresolved terminal/seal, even if a duplicate or higher frame is already
-queued. At the peer, atomically validate and clamp the release against the
+Gate actual cumulative release for every exact-capable journal stream from
+authenticated stream admission, **independently of whether a cancel or pin
+is present**. Record this policy on the stream; reconnect and the legacy
+ACK endpoint cannot bypass it. Ordered frame and cursor commits can continue:
+allow a moving contiguous prefix of SQL-proven nonterminal frames, but not
+the first unresolved terminal/seal, even if a duplicate or higher frame
+is queued. At the peer, atomically validate and clamp the release against the
 journal's current first unresolved terminal/stream seal in the same writer
-transaction that advances the watermark. Requests delayed across admission
-are subject to that gate too. Release a terminal only with the exact SQL
-outcome/sequence read-back bound to the captured stream. Earlier terminals
+transaction that advances the watermark. An HTTP ACK can be queued before
+SQL intent and arrive before the first exact WS frame; enforce this rule then
+as well. Release a terminal only with exact SQL outcome/sequence read-back
+bound to the captured stream. Earlier terminals
 use their own evidence-only SQL settlement, never the active cancellation's
 receipt or domain effects. If the target terminal has not been appended,
 confirmed prefixes can still free capacity.
@@ -348,6 +383,22 @@ Use stored source and captured entry/policy for the following effects:
    identity only after process and delivery proof; plain escalation retains
    existing reset refusal. Retire the acknowledged peer receipt using the
    durable exchange above; only then clear the completed intent.
+
+### Composer progress
+
+The session projection may become `WAITING_FOR_INPUT` before turn closure,
+status, workflow, queue and peer retirement checkpoints finish. The shared
+desktop/phone composer selects the existing disabled cancel control from
+the authoritative `cancellation_pending` bit independently of `isWorking`
+on surfaces that allow cancellation (`showCancelAgent !== false`). Do not
+substitute the idle Send action while that pending state owns the slot.
+Keep existing active queue behavior, labels, size and layout. The existing
+optimistic bit bridges initiation; once observed, the revisioned authoritative
+pending transition owns completion even if the initiating reply is late;
+on reload the selected session's backend projection is sufficient.
+Only authoritative settlement or a retryable failure clears pending.
+Rehydrate owned recovery from persisted intent rather than synthesizing
+success on disconnect. An excluded composer never gains the control.
 
 ### Deadlines and resume
 
