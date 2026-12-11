@@ -145,6 +145,21 @@ replay an already admitted execution even when the run itself was pruned.
 Recheck existing GitHub installation/workspace authorization at dispatch
 without re-matching an acknowledged delivery to a different cohort.
 
+Scope intake and its receipt to the authenticated GitHub App registration
+and delivery ID. Commit an intake marker even for a definitively empty
+cohort. A concurrent `received` claim, without committed intake, is not
+successful duplicate evidence. An overlapping request must observe the
+committed marker or return a retryable failure; only the current owner token
+may commit intake or complete its ingress status. On owner death, allow
+authorized redelivery to recover, and expose failures for explicit GitHub
+redelivery; do not assume GitHub retries failed deliveries automatically.
+
+Freeze the exact matched trigger IDs and revisions. At the automation writer
+admission boundary revalidate those IDs, enabled state, workspace and captured
+revisions. Disabled, removed or changed members settle obsolete without
+rematching to replacement triggers. Preserve any other still-valid original
+match and its existing execution and dedup semantics.
+
 Reset phases are `admitted`, `executing`, and `finalized`. While executing,
 persist the outcome for each exact cancellation and task cleanup, or reconcile
 it against its durable operation and resource-cleanup record before trying
@@ -175,3 +190,35 @@ on uncertain delivery, read fresh history and obtain explicit confirmation
 before a new destructive request. The receipt-only reset remains distinct.
 When ownership is ambiguous, block competing mutation until reconciliation
 rather than reporting false success.
+
+The versioned action returns a typed `{operation_id, state}` envelope, with
+`pending` distinct from terminal `succeeded` or `aborted` (safe error details).
+An authenticated status-only read for that same ID cannot start another reset.
+The editor holds the per-automation mutation slot while it polls status with
+bounded backoff and an interaction timeout. On timeout/disconnect retain the
+pending operation ID and show unresolved status; resume the same read on
+reconnect or remount, not another confirmation or new ID. Do not treat
+`pending` as success or refresh against uncommitted state. After a terminal
+result, reconcile the authoritative history once and release the mutation slot.
+Do not depend on later run events to show completion.
+
+## Parent deletion
+
+Ordinary automation deletion, managed-schedule deletion and workspace
+deletion must take the same durable lifecycle gate before any stop, cleanup
+or cascade. Acquire under the automation writer fence; workspace deletion
+first fences creation/admission for the workspace and enrolls existing
+automations in stable ID order before teardown. Fence new trigger and task
+bindings except exact settlement belonging to already enrolled claims.
+
+An admitted reset cannot lose its cohort to parent deletion: defer deletion
+until reset settles, or first finish the authorized reset under its original
+operation. For ordinary or managed claims, settle or durably transfer each
+remaining task/cleanup obligation before removing its run or automation.
+Unknown provider/host acceptance blocks deletion until authoritative
+settlement; for managed input use the original occurrence and closure
+boundary above, not the current conversation. Preserve the existing
+durable task cleanup and authorization scope through actual teardown.
+Apply the final token check to every parent-delete store path, including
+direct managed-schedule removal and workspace bulk deletion; a DB cascade
+must never be used as settlement. Do not hold SQL locks across I/O.

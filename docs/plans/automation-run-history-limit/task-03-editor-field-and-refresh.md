@@ -48,10 +48,16 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   a notification. Test filters, failed reads, and concurrent replacement.
   Keep the All control reachable after the final row is removed while another
   filter remains selected. Cover switching to All without remounting.
+  Bind receipt-only reset to the confirmed opaque revision and logical ID;
+  stale revisions require a fresh confirmation. An uncertain reply may only
+  reuse the old scope and logical ID.
 - Send confirmed unscoped history deletion via the versioned action with
   a logical operation ID retained through an uncertain WS outcome. A repeat
   reuses that ID; never retry as a fresh delete or fall back to the legacy
   action. Bind it to the current workspace, automation and caller.
+  On `pending`, read the same operation until terminal with bounded backoff;
+  retain unresolved state across reconnect/remount and reconcile history
+  only at terminal. Test completion without firing or prune notifications.
 - Copy in every supported locale.
 
 ## Out of scope

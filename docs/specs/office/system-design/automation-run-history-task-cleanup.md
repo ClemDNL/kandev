@@ -38,6 +38,14 @@ It uses the task system's existing cleanup queue without adding a second queue.
   transaction. No incoming blockers of surviving tasks are removed. Defer
   normal task change notifications until commit. Use existing workspace
   preflight without discard consent.
+  The automatic retention job disables configured repository/workspace/session
+  cleanup scripts for **all** providers, local and remote, including effects
+  triggered by stopping the runtime. Local worktree removal goes through the
+  existing pinned identity/no-discard audit and rechecks dirt and identity
+  at destructive I/O; never execute a script with the worktree pathname as
+  its working directory. Replaced paths, late changes and unverified handles
+  cannot authorize removal or success. This is a retention-only disposition:
+  ordinary manual task deletion keeps its hooks.
   Before deleting an SSH-backed task, verify each SSH task directory in the
   prepared inventory with a read-only ownership and cleanliness probe,
   including SSH-only tasks without a local worktree row. A present directory

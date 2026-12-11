@@ -53,6 +53,9 @@ document the setting in the public automation guide.
   empty result; assert no reset while filtered, then switch to All in place.
   Cancel preserves dedup; confirm then replay the key and assert exactly one
   admission. Check the phone confirmation drawer and hit target.
+- Reconnect while an accepted unscoped reset is pending. Finish its
+  recovery without publishing a run event and assert the open editor
+  refreshes at the terminal outcome without a second confirmation.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and

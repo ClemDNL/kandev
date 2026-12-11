@@ -165,6 +165,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Use the real SSH materialization, tracked/persisted stop and removal paths:
   pause after preflight, replace or dirty the directory, and verify neither
   scripts nor deletion touch it. Include a clean successful removal.
+  Pause real local worktree cleanup after audit, substitute the path, and
+  prove no script or removal touches the replacement. Exercise a clean
+  original and late-dirty original through the same automatic job. Assert
+  manual cleanup still invokes its ordinary hook.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -175,6 +179,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   and leave plugin webhook TTL isolation intact. Seed a protected receipt with
   no protected run remaining; check both WS reset actions and the projection
   as the non-creator and the creator.
+  Lose the receipt-only reset response, generate a different cohort and
+  empty history again. Replay the original revision and logical ID through
+  WS with a fresh correlation ID; the later keys remain held until a fresh
+  confirmation.
   For unscoped delete-all, pause after writer-side authorization/cohort
   admission and exercise late protected and unprotected firings from a peer.
   No post-snapshot task is swallowed. Mix a foreign receipt with an active
@@ -185,6 +193,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   two matching automations, one reset-blocked. After restart and reset release
   assert exactly one execution per intended automation, including redelivery
   of the same GitHub delivery ID and durable acknowledgement before reply.
+  Pause signed ingress before committed intake, send overlapping same-ID
+  delivery, and stop the first owner. No success before commit; explicit
+  redelivery commits one cohort. Test an empty accepted cohort and reject a
+  stale claim completion. Disable or replace a matched trigger before queue
+  drain; the obsolete event cannot fire its replacement after restart.
   Restart before the first reset effect, after one deletion, and after the
   final transaction before reply. Resume only the original cohort, reject stale
   owner effects and replay of the completed reset, and reopen admission.
@@ -194,6 +207,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Exercise the real prior dispatcher when a new client sends the dedicated
   reset action against nonempty history; assert no run, task or pointer is
   touched, and keep the legacy run-array and delete-all contracts unchanged.
+  Race ordinary automation, managed schedule and workspace deletion with
+  an exact pre-bind dispatch, a reset after its first effect, and an accepted
+  managed input with a lost reply. Recover the original operations without
+  orphaning tasks, losing evidence, or repeating teardown.
 
 ## Verification
 

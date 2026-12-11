@@ -306,8 +306,10 @@ Use the same decision result for ordinary and retry admission.
 The existing unscoped delete-all resets history-backed dedup on a nonempty
 history. Keep the legacy `automation.runs.list` array unchanged. Extend its
 existing opt-in `page` and per-automation retry-history envelopes with the
-authorized boolean `can_reset_pruned_dedup` when history is globally empty
-and receipt-only reset is available. Never expose receipt keys or counts.
+authorized boolean `can_reset_pruned_dedup` and opaque `pruned_dedup_revision`
+only when history is globally empty and reset is authorized. Change the
+revision on any receipt or creator-scope change, with no reuse across
+different cohorts. Never expose receipt keys or counts.
 The editor offers **Reset trigger deduplication** only in the empty **All**
 view with a fresh true value. Confirm through the ordinary
 destructive settings dialog/drawer, explaining that previously processed
@@ -315,10 +317,14 @@ deliveries may run again. This is separate from opting into retention.
 Send dedicated WS action `automation.runs.reset_pruned_dedup`. Never encode
 this as an option on delete-all and never fall back to delete-all: old
 backends must reject the unknown action, including after a client reconnects
-with a reset dialog open. The dedicated handler reauthorizes and rechecks
-total history emptiness under the automation row fence. If a replacement run
-has appeared, return a conflict and refresh; never delete it. Clear only
-history-backed receipts, refresh the projection, and leave tasks,
+with a reset dialog open. Send the revision shown at confirmation and a
+logical operation ID scoped to workspace, automation and caller. Reauthorize,
+return the immutable result of a known logical ID with the same revision,
+or under the automation row fence verify both global emptiness and the exact
+current revision before a new reset. A replacement run or receipt cohort
+returns a conflict and refresh; require new confirmation, never clear later
+receipts. Commit the receipt-only reset and terminal acknowledgement
+together. Clear only history-backed receipts; leave tasks,
 continuations, queue state, or independent webhook receipts unchanged.
 Both the dedicated reset and unscoped delete-all must check protected creators
 from receipts under the same writer fence used for clearing them, enforcing the

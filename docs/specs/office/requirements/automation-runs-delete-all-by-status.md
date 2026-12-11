@@ -34,7 +34,7 @@ misread.
 
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.1:** The delete-all control moves into the **rightmost cell of the Recent Runs table header** — the same column as the per-row delete buttons.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.2:** Delete-all acts only on the **currently active status view**:
-- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.3:** Filter "All" → every run of the automation is deleted (the existing single `automation.runs.delete_all` call).
+- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.3:** Filter "All" deletes the confirmed history cohort through the versioned unscoped reset. Retrying the confirmed operation shall not delete newly recorded runs.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.4:** Any status filter → exactly the runs shown in that view are deleted; runs of every other status are untouched.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.5:** The confirmation dialog names the scope: the existing copy when the filter is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when a status filter is active.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.6:** Deleting runs also deletes their associated tasks — identical to the per-run delete and the existing delete-all today.
@@ -62,8 +62,9 @@ per-row delete buttons, so its scope is easy to misread.
 - The delete-all control moves into the **rightmost cell of the Recent Runs
   table header** — the same column as the per-row delete buttons.
 - Delete-all acts only on the **currently active status view**:
-  - Filter "All" → every run of the automation is deleted (the existing
-    single `automation.runs.delete_all` call).
+  - Filter "All" → the confirmed run history is cleared through
+    `automation.runs.reset_history`. The editor tracks pending status with
+    the same logical operation until terminal.
   - Any status filter → exactly the runs shown in that view are deleted;
     runs of every other status are untouched.
 - The confirmation dialog names the scope: the existing copy when the filter
@@ -100,11 +101,9 @@ per-row delete buttons, so its scope is easy to misread.
 
 ## Out of scope
 
-- No backend or API changes. The "All" view keeps the single
-  `automation.runs.delete_all` call; a filtered view deletes the visible runs
-  through the existing per-run `automation.run.delete` path. Filtered
-  delete-all therefore covers the runs currently loaded in the table (the
-  list is capped at 50 rows), not runs of the same status beyond the load
-  window.
+- The legacy `automation.runs.delete_all` remains available to old callers
+  as a one-shot action. Filtered deletion uses per-run
+  `automation.run.delete`, covering only currently loaded runs (capped
+  at 50), not runs of the same status beyond the load window.
 - No change to the per-run delete button, the status filter chips, or the
   workspace-wide runs feed (detail rail/drawer).
