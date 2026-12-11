@@ -66,10 +66,10 @@ It uses the task system's existing cleanup queue without adding a second queue.
   worker custody. Keep the ordinary legacy policy and ranking unchanged.
   Run history pruning and overlapping legacy removal in the cleanup
   custodian, so the existing lease covers both physical effects. On a
-  compatible peer, forward a wake with the finalized task identity to that
-  owner rather than running the removal locally; the owner re-reads current
-  selection, liveness and ownership. No in-memory observation from the peer
-  transfers custody.
+  compatible peer, forward a wake with the finalized task identity over the
+  shared transport to that owner rather than running removal locally.
+  The owner re-reads current selection, liveness and ownership. No in-memory
+  observation from the peer transfers custody.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -188,6 +188,23 @@ committed jobs. Cross-host physical takeover without storage-backed single
 custody is unsupported; fence and drain the original owner first.
 No database connection timeout or expired *pruning* lease can transfer
 committed physical cleanup custody.
+
+Database custody does not prove access to a peer's filesystem. Bind local
+workspace, session, terminal and executor inventory to the original
+storage placement/incarnation at materialization (runtime home/volume plus
+resource identity), including session-scoped paths such as `quick-chat`.
+Before any joint task/run deletion, verify under the reservation that all
+owned resources are physically addressable by the custodian using the
+recorded placement. Do not build a path under the current backend's home
+for an unknown or foreign resource. If the task spans private homes or
+placement is unknown, refuse full deletion and keep its last ownership
+record. Compatible peers can still run retries and keep ordinary local work.
+After a committed job, missing or changed placement blocks cleanup while
+preserving the original inventory; only absence under the verified original
+placement proves completion. Adopting relocated storage requires
+verified identity as part of the offline handoff, not rewriting a path by
+guessing. Test different homes on one PostgreSQL database with a real
+peer-local workspace, including a same-named or absent custodian path.
 
 Claim each job atomically with its attempt identity and use that returned
 identity through execution, persistence and completion; never reload another

@@ -46,6 +46,8 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   delete-all fallback, and refresh after success or a raced-history conflict.
   Final successful per-row delete re-reads authoritative availability without
   a notification. Test filters, failed reads, and concurrent replacement.
+  Keep the All control reachable after the final row is removed while another
+  filter remains selected. Cover switching to All without remounting.
 - Copy in every supported locale.
 
 ## Out of scope
@@ -97,6 +99,8 @@ No runs yet
 Confirmation uses the existing desktop dialog / phone drawer, and states
 that previously processed deliveries may run again. The phone control uses
 the current single-column settings flow and a 44 px hit target.
+An empty status-filtered view keeps the **All** control and hides reset until
+the user switches to it.
 
 ## Verification
 

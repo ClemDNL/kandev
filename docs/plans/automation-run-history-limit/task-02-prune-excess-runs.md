@@ -104,6 +104,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Pause ordinary identified dispatch after its initial lookup, prune its
   exact run, then resume; verify no task, continuation, provider, or audit
   row effects and a successful subsequent firing.
+  Test live ordinary claims across peer startup, owner exit before and after
+  acceptance, and ceiling-deferred handoff with stale-owner settlement.
+  For managed delivery, lose the last enqueue response after the host commits;
+  protect the failed-looking run until authoritative terminal evidence, and
+  prune only the row without touching the original managed conversation.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
   Verify live and expired claim ownership on two stores. Restart after usage
   fence acquisition and after ready, assert resumed writes on intact tasks,
@@ -126,6 +131,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   connection while the owner is blocked after claim and during removal.
   Prove only the process-lifetime custodian can reset jobs; after its exit
   a successor drains the job without another firing. Check a mismatched home.
+  Verify real peer-local resource placement with separate homes on one DB;
+  absence under the custodian's different root must not settle cleanup.
+  Run two compatible NATS-connected backend gateways over PostgreSQL:
+  peer-originated legacy wake arrives at the custodian, and an idle
+  peer-connected editor receives a scope-limited prune notification.
+  Use a disposable broker fixture and reject an unconfigured process-local bus
+  for shared retention. Include this production-transport case in backendapp.
   Exercise SSH-only targets: clean with opt-in on/off or unknown, known
   absence, dirt/unreachable, clean replacement at the same path, late stash
   and unpublished commits, and crash after removal before persistence.
@@ -145,6 +157,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   and leave plugin webhook TTL isolation intact. Seed a protected receipt with
   no protected run remaining; check both WS reset actions and the projection
   as the non-creator and the creator.
+  For unscoped delete-all, pause after writer-side authorization/cohort
+  admission and exercise late protected and unprotected firings from a peer.
+  No post-snapshot task is swallowed. Mix a foreign receipt with an active
+  unprotected task; on denial assert zero stop/delete calls.
   Exercise the real prior dispatcher when a new client sends the dedicated
   reset action against nonempty history; assert no run, task or pointer is
   touched, and keep the legacy run-array and delete-all contracts unchanged.

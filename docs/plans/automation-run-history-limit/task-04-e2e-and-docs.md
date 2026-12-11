@@ -48,10 +48,11 @@ document the setting in the public automation guide.
   consecutively in the stale editor. Verify both requests omit both policy
   fields, the switch reconciles to Off after the first response, and all
   older rows survive a subsequent terminal firing.
-- Prune a keyed webhook run and manually remove the final retained row.
-  In the empty **All** view, confirm the receipt reset, replay the key, and
-  assert it admits exactly once. Cancel must preserve dedup; empty filtered
-  views must have no reset. On phones, check the reset drawer and hit target.
+- Prune a keyed webhook run and manually remove the final retained row from
+  its status filter on both desktop and phone. Wait for the authoritative
+  empty result; assert no reset while filtered, then switch to All in place.
+  Cancel preserves dedup; confirm then replay the key and assert exactly one
+  admission. Check the phone confirmation drawer and hit target.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
@@ -59,6 +60,8 @@ document the setting in the public automation guide.
   revision precondition and policy conflict payload.
   Cover current-version backup verification without an active worker and
   offline custody rebind after fencing the source backend.
+  Document the shared NATS prerequisite and that inaccessible peer-private
+  artifacts are retained, not treated as removed.
 
 ## Out of scope
 
