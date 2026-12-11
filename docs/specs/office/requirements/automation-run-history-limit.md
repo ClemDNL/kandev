@@ -172,8 +172,12 @@ still in progress.
   Worktree, Local, SSH and workspace-free tasks are eligible. Tasks with
   data-bearing Docker, Kubernetes, Sprites or plugin resources are kept with
   their run and logged; no provider destroy operation is invoked.
-  Kandev-managed writers are excluded until removal. Writes by processes
-  outside Kandev after the final check are not covered and may be lost.
+  Kandev-managed writers attributed to the workspace (the task's own
+  sessions, shells, processes and edits, and other tasks reaching it through
+  a declared source, repository registration or Kandev Git maintenance) are
+  excluded until removal. Writes by processes outside Kandev, or undeclared
+  writes into this workspace from another task's process, after the final
+  check are not covered and may be lost.
   A Worktree with a populated submodule is kept with its run.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
@@ -206,8 +210,9 @@ still in progress.
   reclaim, which keeps the newest ten checkouts and never deletes runs, is
   unchanged and runs whether the limit is on or off.
 - **Writes from outside Kandev.** Editors, terminals, or other host or SSH
-  processes that Kandev does not manage are not fenced. Write isolation and
-  isolated workspace provisioning are out of scope (maintainer decision on
-  issue #5804).
+  processes that Kandev does not manage are not fenced, nor are undeclared
+  writes into this workspace from another task's process. Write isolation
+  and isolated workspace provisioning are out of scope (maintainer decision
+  on issue #5804).
 - **Container and remote-provider workspaces.** Docker, Kubernetes, Sprites
   and plugin environments are kept rather than destroyed by pruning.
