@@ -16,6 +16,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.11
   - AC-UI-CANCEL-TURN-PROGRESS-001.9
   - AC-UI-CANCEL-TURN-PROGRESS-001.12
   - AC-UI-CANCEL-TURN-PROGRESS-001.14
@@ -137,7 +138,7 @@ that now take the stop path, and document the outcome.
 
 ## Out of scope
 
-- New controls, copy, locale changes, or a new composer layout.
+- New controls or a new composer layout (the updater refusal copy in all locales is the only new copy).
 - Rewriting existing `/e2e:cancel-hold` specs, unless a re-run fails because it
   pinned the old process-retaining behavior. In that case update only the
   pinned assertion to the new contract and record it under Results.
@@ -202,7 +203,7 @@ From `apps/backend`:
 
 From the repository root:
 
-    pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx lib/state/slices/session/session-slice.upsert.test.ts lib/state/slices/session/session-merge-cancellation.test.ts
+    pnpm --dir apps/web exec vitest run hooks/domains/system/use-self-update.test.ts hooks/message-request.test.ts components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx lib/state/slices/session/session-slice.upsert.test.ts lib/state/slices/session/session-merge-cancellation.test.ts
 
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-unacknowledged-cancel-stop.spec.ts

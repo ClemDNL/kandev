@@ -42,6 +42,10 @@ A duplicate `session.subscribe` answers with a marked notification carrying only
 
 Graceful shutdown with survival on first runs the bounded stop-exact (leaf kill plus receipt) for intents whose outcome already authorizes it (committed timeout or `write_broken`) before detaching; only draft and pending-unknown intents detach with their pins. `TestExactAgentStopGracefulRestartWithSurvivalOff` gains this case in a survival-on variant.
 
+## Flag metadata
+
+`features.exactAgentStop` is `RestartRequired` and not live-mutable from the admin UI, so the per-launch carrier only sees a value change after a restart; the SQLite override follows the same rule.
+
 ## Flag carrier
 
 The flag value travels with each instance or agent launch request (not only the controller startup config), because a surviving controller keeps its spawn-time config; a mismatch is capability-incompatible and the launch is unqualified. `TestExactCancelFlagOffNegotiatesLegacy` includes a survival-on flag flip.
@@ -62,9 +66,17 @@ While the prompt fence is closed (including the retryable `WAITING_FOR_INPUT` wi
 
 An intent draft-write failure happens before any peer contact, so the cancel falls back to legacy cancel exactly like an unavailable proof store; nothing has been sent.
 
+## Updater admission
+
+The updater refusal is a synchronous `applyPreflight` 409 carrying `error_code: downgrade_blocked_by_active_agents` (never a job failure, which would surface as the generic helper error). Protected admission is also refused from preflight until the helper hands off and the backend exits (the admission latch), and the helper re-checks the marker under the ownership lock just before swapping binaries and aborts if it is set. `TestUpdaterRefusesDowngradeWithMarker` covers an admission between preflight and handoff.
+
+## Plugin-managed stops
+
+Plugin disable, uninstall, approval revocation, `SetManagedPaused`, `DeleteManaged` and the managed-input stop reach `StopTaskForCoordinator` or `StopExecution` and are non-superseding: while a cancellation is unfinished they return the typed `cancellation_in_progress` conflict, which the plugin service surfaces without setting a plugin error status or leaving a half-applied uninstall (the operation is retryable). The managed-input interrupt is a cancellation source (silent, expected-turn validated), not a stop. The dispositions and conflict-mapping tests include them.
+
 ## Updater refusal copy
 
-The in-app updater refusal is a typed error code (`downgrade_blocked_by_active_agents`) mapped to localized copy in every supported locale through the existing error path in `use-self-update.ts`, never the raw backend message.
+The in-app updater refusal is a typed error code (`downgrade_blocked_by_active_agents`) carried as `error_code` by `system/updates/handler.go` (the 409 body gains it) and mapped to localized copy in every supported locale in `use-self-update.ts` through `ApiError.errorCode`, never the raw backend message. The copy is in the plan inventory.
 
 ## Projection inputs fallback
 
@@ -86,7 +98,7 @@ The mirrored reap proof lives in the keyed obligation entry (keyed by operation 
 
 On PostgreSQL every marker- or epoch-relevant transaction (marker set and clear, intent CAS, stream admission, state transitions) first takes an exclusive `pg_advisory_xact_lock(K_marker)` before it evaluates the predicate or reads the epoch, and the override's forfeit transaction takes it too, since READ COMMITTED alone would let a clear commit marker=0 over a concurrent uncommitted admission. WO-02 owns lock-health detection and a concurrent set/clear test on PostgreSQL.
 
-`K_presence`, the shared session-level advisory lock held on one pinned connection per backend (the override takes it with a fail-fast exclusive `pg_try_advisory_lock`), is a different key from `K_marker`, so a backend's marker transactions never block on its own presence lock (a test proves two marker transactions in one backend proceed). The backend detects its loss (connection error hook plus a periodic `pg_locks` self-check) and re-acquires before any further marker-relevant admission, or fails closed by refusing new intents and protected streams. The detection gap is fenced rather than trusted: the override advances the epoch in the same transaction that forfeits, and every intent CAS, protected-stream admission, obligation or stream state transition and marker write reads the epoch under the same transaction and fails closed if it differs from the value read at boot, so a backend whose lock was lost can neither admit nor settle nor re-set the marker on forfeited rows, and its rows are superseded at the next startup. The PostgreSQL override additionally requires an explicit `--no-running-backends` confirmation. A test races the override against an immediate connection loss.
+`K_presence`, the shared session-level advisory lock held on one dedicated non-pool connection per backend (never from the shared pool, so `database.maxConns=1` cannot starve marker transactions) (the override takes it with a fail-fast exclusive `pg_try_advisory_lock`), is a different key from `K_marker`, so a backend's marker transactions never block on its own presence lock (a test proves two marker transactions in one backend proceed). The backend detects its loss (connection error hook plus a periodic `pg_locks` self-check) and re-acquires before any further marker-relevant admission, or fails closed by refusing new intents and protected streams. The detection gap is fenced rather than trusted: the override advances the epoch in the same transaction that forfeits, and every intent CAS, protected-stream admission, obligation or stream state transition and marker write reads the epoch under the same transaction and fails closed if it differs from the value read at boot, so a backend whose lock was lost can neither admit nor settle nor re-set the marker on forfeited rows, and its rows are superseded at the next startup. The PostgreSQL override additionally requires an explicit `--no-running-backends` confirmation. A test races the override against an immediate connection loss.
 
 ## Restore, reset and in-app update
 

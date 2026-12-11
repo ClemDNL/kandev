@@ -27,8 +27,8 @@ The orchestrator exposes `cancellation_pending`, a per-session
 start. Boot, REST, subscription snapshot and `session.cancellation_changed`
 carry this tuple for cancellation. Order revisions only within an epoch.
 Initial boot may seed the projection before a socket connects; only the
-authenticated initial session snapshot on the current socket may replace
-that epoch afterward. Accept that snapshot even at a lower revision.
+authenticated initial session snapshot on the current socket, or the
+generation-tagged REST fallback, may replace that epoch afterward. Accept that snapshot even at a lower revision.
 Fence socket inputs by client connection and subscription generation.
 For the current subscription, buffer the latest live tuple until the
 authoritative snapshot establishes its epoch, then merge buffered
