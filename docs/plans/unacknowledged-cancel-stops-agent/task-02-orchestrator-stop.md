@@ -116,7 +116,7 @@ every cancellation source.
   delayed and higher live/replay requests are clamped atomically by the
   journal. Preserve terminal capacity and the higher desired watermark for
   later flush. Fence reconnect, outbox claim/notice/state effects and
-  `runtime_recovery_events` under the exact owner.
+  the `subscribeRuntimeRecoveryEvents` subscriber under the exact owner.
 - Persist wire source separately from the explicit-effect obligation.
   An eligible explicit join of a silent cancellation must CAS the obligation
   and captured entry/policy before acceptance, without a second cancel.
@@ -154,6 +154,7 @@ every cancellation source.
   delivery disposition allow workflow context reset to clear the token;
   plain escalation stays fail-closed.
 
+- Persist the leaf path and cgroup ID with the intent; adopt orphaned leaves and sweep them at startup per the scope design.
 - Qualify a launch only when `execution.RuntimeName` is standalone and its
   binding is contained (leaf verified by the scope design's probe, no
   `LaunchWrapper`); other launches and older peers keep legacy cancel with no
@@ -263,7 +264,7 @@ From `apps/backend`:
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
     go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot' -count=1
-    KANDEV_E2E_CGROUP_DELEGATION=1 go test -race ./internal/agentctl/server/process -run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -count=1
+    sudo systemd-run --scope -p Delegate=yes --uid=$USER env KANDEV_E2E_CGROUP_DELEGATION=1 go test -race ./internal/agentctl/server/process -run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -count=1
     go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1

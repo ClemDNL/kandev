@@ -24,8 +24,8 @@ A user stopped an `omp acp` turn, Kandev showed it as stopped, and five seconds
 later the session returned to running on its own. The agent had ignored
 `session/cancel`. Kandev released its own prompt bookkeeping but left the
 process running, then treated the agent's continuing output as a new
-agent-started turn. This package stops the agent process when a cancellation is
-not acknowledged. It keeps the session resumable and prevents the abandoned
+agent-started turn. On qualified launches (standalone with verified containment) this package
+stops the agent process when a cancellation is not acknowledged. It keeps the session resumable and prevents the abandoned
 turn's output from reviving the session.
 
 The user chose this policy over two alternatives: stop only on evidence of
@@ -100,7 +100,7 @@ returns the joined not-acknowledged error.
   E2E coverage.
 - Re-running both real timeout cases and same-process acknowledgement guards,
   classified by their actual join and hold settings.
-- One public documentation sentence describing the new outcome.
+- Public documentation statements: stop outcome, downgrade drain, out-of-cgroup processes and per-install outcome.
 
 ### Out of scope
 
@@ -127,6 +127,7 @@ returns the joined not-acknowledged error.
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
 | Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
+| systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream with unreleased frames exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
@@ -197,7 +198,8 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
 | Ordinary standalone delivery, no cancellation | Cumulative ACK | Proof-required: release stops at unproven terminals; submissionless terminals write evidence | WO-02 delivery tests |
-| Standalone runtime | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
+| Uncontained standalone launch (no delegation, wrapper, adopted, macOS, Windows) | Legacy cancel | Unchanged; no intent; the incident remains possible | WO-02 unqualified-containment test |
+| Qualified standalone launch | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
 | Docker, Kubernetes, SSH, Sprites, plugin runtimes | Existing escalation | Unchanged; no intent, pin or exact stop | WO-02 unqualified-runtime test |
 | Old ACP v1 agentctl peer or unqualified runtime | Legacy cancel and local escalation | Unchanged: legacy cancel, no intent; the incident remains possible there but nothing regresses | WO-01 legacy WS guard, WO-02 unqualified-runtime test |
 | ACP v2 and v2-to-v1 fallback | V2 settles foreground by notifications | V2 unchanged; negotiate exact support on effective v1 adapter after verified fallback | WO-01 compatibility fixture |
@@ -308,6 +310,8 @@ Round 18 (reviewed `afcb21d26f`, zero consecutive clean reviews): replaced the r
 
 Round 19 (reviewed `2a6e60de4d`, zero consecutive clean reviews): made containment a per-binding admission attribute, defined the cgroup probe, `Delegate=yes`, deployment outcomes and a CI job, excluded wrapped launches, per-generation leaves, and aligned the requirement and ADR wording.
 
+Round 20 (reviewed `871c04c9b4`, zero consecutive clean reviews): test containment seam and CI job shape, a user-readable delegation probe, orphaned-leaf adoption, a qualified-launch scope for the criteria, and plan inventory alignment.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release (stable or nightly) before WO-01 and WO-02 merge (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -322,6 +326,7 @@ end-to-end assertions need both.
 
 ## Risks
 
+- Install kinds without cgroup delegation (npx, desktop, macOS, Windows, Docker, stale units, wrapped profiles) keep the legacy cancel, so the incident remains possible there.
 - Every standalone exact-capable stream becomes proof-required at admission, even without a cancellation. Release stops at unproven terminals and every submissionless terminal adds an SQL evidence write; watch journal capacity and ACK latency.
 - Agents that settle cancellation in more than 3 seconds now restart on their
   next prompt. This is the selected trade-off. Watch the WARN log for

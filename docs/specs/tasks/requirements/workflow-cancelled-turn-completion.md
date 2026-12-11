@@ -47,8 +47,8 @@ For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or its irrecoverably broken prompt write is fenced. Lost completion alone
 is not an unacknowledged cancellation.
 ACP v2 and native no-RPC work keep existing cancellation behavior.
-Exact stop applies to standalone launches with verified process containment;
-others and older peers keep the existing cancel.
+Criteria 002.1 to 002.8 apply to qualified launches: standalone with verified
+process containment.
 Exact stop preserves the workspace and sibling executions.
 
 #### Acceptance criteria
@@ -89,6 +89,9 @@ Exact stop preserves the workspace and sibling executions.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
   cancellation is unfinished, deleting, archiving or resetting its session,
   task or workspace shall be refused as cancellation in progress; Stop lifts it.
+
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
+  peers keep the existing cancel and escalation without regression.
 
 Passthrough and pre-send disconnect keep their existing behavior. Session
 and task Stop may supersede cancellation without claiming it succeeded.
@@ -197,9 +200,9 @@ Template defaults apply when a workflow's steps are instantiated; changing the e
 - **GIVEN** an enabled step with a queued user message, **WHEN** the user cancels, **THEN** the workflow transition may run but the queued message remains parked until an existing explicit drain or destination behavior consumes work.
 - **GIVEN** an internal clarification timeout, peer interrupt, parent stop, archive, runtime failure, or provider error, **WHEN** that path cancels or stops an agent turn, **THEN** it does not run cancellation-driven completion actions.
 - **GIVEN** a runtime cancel that is escalated or finds no live execution, **WHEN** Kandev safely reconciles the user's cancel request, **THEN** an enabled step evaluates completion once and the session does not remain stuck running.
-- **GIVEN** an agent that acknowledges cancellation and immediately emits its terminal stream frames, **WHEN** the user cancels the active turn, **THEN** the cancel request settles without reaching the lifecycle escalation timeout and the shared desktop/mobile control leaves its cancelling state within two seconds in the deterministic local regression environment.
-- **GIVEN** terminal usage, session-status, interruption-message, and completion frames emitted for the cancelled turn, **WHEN** cancellation is settling, **THEN** the frames drain in order before reconciliation and no frame can close or mutate a later successor turn.
-- **GIVEN** multiple cancel requests for the same active turn, **WHEN** the first request is still waiting for terminal frames, **THEN** all requests observe the same operation result while the lifecycle cancel, visible cancellation message, turn closure, and completion policy run exactly once.
+- **GIVEN** an agent that acknowledges cancellation and immediately emits its terminal stream frames, **WHEN** the user cancels the active turn, **THEN** the cancel request settles without the escalation timeout and the shared control leaves its cancelling state within two seconds in the deterministic local regression environment.
+- **GIVEN** terminal frames emitted for the cancelled turn, **WHEN** cancellation is settling, **THEN** the frames drain in order before reconciliation and no frame can close or mutate a later successor turn.
+- **GIVEN** multiple cancel requests for the same active turn, **WHEN** the first request is still waiting for terminal frames, **THEN** all requests observe the same result while cancel, status message, turn closure and completion policy run once.
 - **GIVEN** explicit and silent cancellation sources race for one active turn, **WHEN** both arrive before lifecycle cancellation settles, **THEN** exactly one lifecycle cancel runs and each source re-evaluates its own follow-up action after the shared result.
 - **GIVEN** the explicit cancel caller disconnects while a second caller remains connected, **WHEN** lifecycle cancellation is still in progress, **THEN** the service-owned operation continues and the connected caller receives its final result.
 - **GIVEN** the standard Kanban template, **WHEN** a new workflow is created from it, **THEN** `Backlog` and `In Progress` have `cancel_triggers_turn_complete=true` and cancellation moves work to `Review` through their existing actions.

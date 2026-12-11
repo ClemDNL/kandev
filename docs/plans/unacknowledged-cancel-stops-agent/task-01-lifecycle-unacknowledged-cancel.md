@@ -109,6 +109,7 @@ unacknowledged work fenced against new dispatch and stale projection.
   `CancelDeliverySubmission` and the reusable `cancelEscalatedPromptGeneration`
   marker; the submission stays live or `interrupted_unknown` until exact reap.
 - Define `lifecycle.ErrCancelNotAcknowledged` as in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md#unacknowledged-outcome-sentinel).
+- Provide the test-only fake containment leaf (see the scope design's test seam); only the cgroup probe and fork-race tests need a real delegated cgroup.
 - Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge) and only for a contained process generation.
 - agentctl refuses reclaim, shutdown and destructive calls for a pinned
   instance from a non-negotiated backend. The durable refusal marker is WO-00.
