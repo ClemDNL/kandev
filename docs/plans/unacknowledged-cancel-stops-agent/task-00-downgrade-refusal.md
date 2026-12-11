@@ -1,7 +1,7 @@
 ---
 id: "00-downgrade-refusal"
 title: "Downgrade refusal marker"
-status: pending
+status: done
 wave: 0
 depends_on: []
 plan: "plan.md"
@@ -82,4 +82,29 @@ From the repository root:
 
 ## Results
 
-Not started.
+The precursor supports enforcement level 0. `exact_cancel_required_level`
+guards both database drivers, offline database maintenance, and inventory
+repair apply/rollback. SQLite also checks before adopting a legacy database.
+The marker writer evaluates a store-wide predicate in the caller's
+transaction; this work order does not allocate protected state.
+
+PostgreSQL boot holds a shared presence lock on a dedicated connection.
+The offline override takes the exclusive transaction-scoped form on that
+same key, distinct from the marker transaction lock. Losing its connection
+aborts the forfeit transaction and releases the presence lock together.
+The override records a generic summary and epoch cause atomically with
+marker removal. No schema migration was needed.
+
+- RED: marked SQLite and PostgreSQL stores opened, maintenance and repair
+  did not refuse, and the override was not recognized. The writer regression
+  also failed when its predicate did not set the marker.
+- GREEN: the work-order race selectors passed against SQLite and isolated
+  PostgreSQL 16, including cross-process lock exclusion with `MaxConns=1`
+  and rollback on a conflicting epoch-cause record. SQLite store conformance
+  passed with a three-minute test deadline.
+- `go run -trimpath ./cmd/sqlguard ./internal`, scoped Go lint,
+  `make fmt-backend`, the public-doc validators, and the documentation
+  catalog validator passed. Root `make fmt` timed out during the unchanged
+  web tree's formatting pass; this work order changes no web code.
+- The release gate remains: publish this precursor before merging the
+  coupled WO-01/WO-02 delivery that writes a level-1 marker.

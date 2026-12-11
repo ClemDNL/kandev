@@ -19,6 +19,7 @@ const maintenanceHelp = `kandev maintenance database — offline SQLite retentio
 Usage:
   kandev maintenance database [--execute] [--compact] [--json]
       [--keep-plan-revisions <n>] [--candidate-limit <n>] [--home-dir <path>]
+  kandev maintenance accept-downgrade [--home-dir <path>] [--no-running-backends]
 
 Without --execute, this is a read-only dry run: it reports legacy retention
 categories and a bounded sample of eligible delivery payloads, receipts,
@@ -62,8 +63,11 @@ func runMaintenance(argv []string, _ BuildInfo) int {
 		fmt.Print(maintenanceHelp)
 		return 0
 	}
+	if argv[0] == maintenanceDowngradeTarget {
+		return runMaintenanceDowngrade(argv[1:])
+	}
 	if argv[0] != "database" {
-		fmt.Fprintf(os.Stderr, "[kandev] unknown maintenance target %q (only \"database\" is supported)\n", argv[0])
+		fmt.Fprintf(os.Stderr, "[kandev] unknown maintenance target %q (expected database or accept-downgrade)\n", argv[0])
 		return 2
 	}
 

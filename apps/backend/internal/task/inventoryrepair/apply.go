@@ -9,7 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/kandev/kandev/internal/backendapp/ownershiplock"
+	"github.com/kandev/kandev/internal/persistence"
 	storageworkspaces "github.com/kandev/kandev/internal/system/storage/workspaces"
 )
 
@@ -86,6 +89,9 @@ func runRepair(ctx context.Context, p Plan, mode string, audit func(context.Cont
 		return err
 	}
 	defer func() { _ = db.Close() }()
+	if err := persistence.CheckExactCancelCompatibility(ctx, sqlx.NewDb(db, "sqlite3")); err != nil {
+		return err
+	}
 	j, err := loadOrPrepare(ctx, p, db, mode)
 	if err != nil {
 		return err

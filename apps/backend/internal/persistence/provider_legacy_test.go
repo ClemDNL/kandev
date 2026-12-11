@@ -316,7 +316,7 @@ func TestAdoptLegacySQLiteRetainsSourceWhenInstallationFails(t *testing.T) {
 		t.Fatalf("create installation blocker: %v", err)
 	}
 
-	err := adoptLegacySQLite(legacyPath, currentPath, sqliteCandidate{
+	err := adoptLegacySQLite(t.Context(), legacyPath, currentPath, sqliteCandidate{
 		path:       legacyPath,
 		exists:     true,
 		tasksTable: true,

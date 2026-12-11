@@ -2,11 +2,13 @@ package persistence
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jmoiron/sqlx"
 	"go.uber.org/zap"
 
@@ -43,14 +45,14 @@ func ProvideContext(ctx context.Context, cfg *config.Config, log *logger.Logger,
 	case "sqlite":
 		return provideSQLite(ctx, cfg, log, version)
 	case "postgres":
-		return providePostgres(cfg, log)
+		return providePostgres(ctx, cfg, log)
 	default:
 		return nil, nil, fmt.Errorf("unsupported database driver: %s", driver)
 	}
 }
 
 func provideSQLite(ctx context.Context, cfg *config.Config, log *logger.Logger, version string) (*db.Pool, func() error, error) {
-	selection, err := selectSQLiteDatabase(cfg, log)
+	selection, err := selectSQLiteDatabase(ctx, cfg, log)
 	if err != nil {
 		return nil, nil, fmt.Errorf("select sqlite database: %w", err)
 	}
@@ -79,6 +81,10 @@ func provideSQLite(ctx context.Context, cfg *config.Config, log *logger.Logger, 
 	if err := ensureMetaTable(writer); err != nil {
 		_ = pool.Close()
 		return nil, nil, fmt.Errorf("ensure meta table: %w", err)
+	}
+	if err := CheckExactCancelCompatibility(ctx, writer); err != nil {
+		_ = pool.Close()
+		return nil, nil, err
 	}
 
 	// Meta reads must succeed: if we cannot determine whether this is an
@@ -233,27 +239,48 @@ func reportBackupProgress(ctx context.Context, stagedPath string, lastSize int64
 	return lastSize, degraded
 }
 
-func providePostgres(cfg *config.Config, log *logger.Logger) (*db.Pool, func() error, error) {
+func providePostgres(ctx context.Context, cfg *config.Config, log *logger.Logger) (*db.Pool, func() error, error) {
 	dsn := cfg.Database.DSN()
+	presence, err := acquirePostgresPresence(ctx, dsn)
+	if err != nil {
+		return nil, nil, err
+	}
+	closePresence := func() error { return presence.Close(context.Background()) }
 	dbConn, err := db.OpenPostgres(dsn, cfg.Database.MaxConns, cfg.Database.MinConns)
 	if err != nil {
+		_ = closePresence()
 		return nil, nil, fmt.Errorf("failed to open postgres database: %w", err)
 	}
 
 	pgDB := sqlx.NewDb(dbConn, "pgx")
 	// For Postgres, writer and reader share the same pool.
 	pool := db.NewPool(pgDB, pgDB)
+	cleanup := func() error { return errors.Join(pool.Close(), closePresence()) }
 	if err := ensureMetaTable(pgDB); err != nil {
-		_ = pool.Close()
+		_ = cleanup()
 		return nil, nil, fmt.Errorf("ensure meta table: %w", err)
+	}
+	if err := CheckExactCancelCompatibility(ctx, pgDB); err != nil {
+		_ = cleanup()
+		return nil, nil, err
 	}
 
 	if log != nil {
 		log.Info("pre-migration backup skipped: postgres driver (use pg_dump)")
 		log.Info("Database initialized", zap.String("db_driver", "postgres"))
 	}
-	cleanup := func() error {
-		return pool.Close()
-	}
 	return pool, cleanup, nil
+}
+
+// Keep the presence owner out of the application pool, even when MaxConns is one.
+func acquirePostgresPresence(ctx context.Context, dsn string) (*pgx.Conn, error) {
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open PostgreSQL presence connection: %w", err)
+	}
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock_shared($1)`, exactCancelPresenceLock); err != nil {
+		_ = conn.Close(context.Background())
+		return nil, fmt.Errorf("acquire PostgreSQL backend presence: %w", err)
+	}
+	return conn, nil
 }

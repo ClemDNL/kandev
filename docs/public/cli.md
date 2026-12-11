@@ -466,6 +466,18 @@ the optional compaction step is aborted.
 
 See [delivery retention operations](operations.md#backend-delivery-retention) for the supported rollback boundary and backup requirements.
 
+### Override a blocked downgrade
+
+If Kandev refuses to open a database that requires a newer release, use a
+compatible release to stop agents and let delivery finish before downgrading.
+If you cannot do that, stop all Kandev backends and back up the database.
+`kandev maintenance accept-downgrade` forfeits unfinished cancellations and
+protected agent delivery. It does not stop agents or recover that work.
+
+The override supports both SQLite and PostgreSQL. With PostgreSQL, pass
+`--no-running-backends` to confirm that every backend using that database is
+stopped. If you use a custom SQLite path, select it with `KANDEV_DATABASE_PATH`.
+
 ### PR-watch and bounded-storage diagnostics
 
 Kandev publishes aggregate operational counters through Go's `/debug/vars`

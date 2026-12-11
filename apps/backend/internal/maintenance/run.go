@@ -78,6 +78,10 @@ func Run(ctx context.Context, homeDir, databaseDriver, databasePath string, opts
 		if err != nil {
 			return Outcome{}, err
 		}
+		if err := persistence.CheckExactCancelCompatibility(ctx, reader); err != nil {
+			_ = closeConnections()
+			return Outcome{}, err
+		}
 		backupDir := filepath.Join(filepath.Dir(databasePath), "backups")
 		backupPath, err = createVerifiedBackup(writer, backupDir)
 		if err != nil {
@@ -90,7 +94,7 @@ func Run(ctx context.Context, homeDir, databaseDriver, databasePath string, opts
 			return Outcome{}, err
 		}
 	} else {
-		repo, closeConnections, err = openMaintenanceReadOnlyConnection(databasePath, log)
+		repo, closeConnections, err = openMaintenanceReadOnlyConnection(ctx, databasePath, log)
 	}
 	if err != nil {
 		return Outcome{}, err
@@ -124,12 +128,16 @@ func Run(ctx context.Context, homeDir, databaseDriver, databasePath string, opts
 // read-only mode and deliberately skips repository schema initialization. A
 // missing database or schema that predates the retention queries therefore
 // fails closed without creating, migrating, or healing anything.
-func openMaintenanceReadOnlyConnection(databasePath string, log *logger.Logger) (*sqlite.Repository, func() error, error) {
+func openMaintenanceReadOnlyConnection(ctx context.Context, databasePath string, log *logger.Logger) (*sqlite.Repository, func() error, error) {
 	readerConn, err := db.OpenSQLiteReader(databasePath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open database for reading: %w", err)
 	}
 	reader := sqlx.NewDb(readerConn, "sqlite3")
+	if err := persistence.CheckExactCancelCompatibility(ctx, reader); err != nil {
+		_ = reader.Close()
+		return nil, nil, err
+	}
 	return sqlite.NewReadOnlyWithDB(reader, log), reader.Close, nil
 }
 

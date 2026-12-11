@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-status: planned
+status: in_progress
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
   - REQ-UI-CANCEL-TURN-PROGRESS-001
@@ -387,7 +387,7 @@ end-to-end assertions need both.
 
 ## Work orders
 
-- [ ] [Task 00: Downgrade refusal marker](task-00-downgrade-refusal.md)
+- [x] [Task 00: Downgrade refusal marker](task-00-downgrade-refusal.md)
 - [ ] [Task 01: Authoritative cancel outcome and quarantine](task-01-lifecycle-unacknowledged-cancel.md)
 - [ ] [Task 02: Stop the agent after an unacknowledged cancel](task-02-orchestrator-stop.md)
 - [ ] [Task 03: Ignore-cancel mock, E2E, and public docs](task-03-ignore-cancel-e2e.md)

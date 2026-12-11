@@ -1,6 +1,7 @@
 package persistence
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -64,7 +65,7 @@ func (e *SQLiteDatabaseSelectionConflictError) Error() string {
 
 // selectSQLiteDatabase runs after backend runtime-state ownership is acquired.
 // The lock isolates selection and adoption from other Kandev instances.
-func selectSQLiteDatabase(cfg *config.Config, log *logger.Logger) (sqliteSelection, error) {
+func selectSQLiteDatabase(ctx context.Context, cfg *config.Config, log *logger.Logger) (sqliteSelection, error) {
 	if databasePathIsExplicit(cfg) {
 		path := strings.TrimSpace(cfg.Database.Path)
 		selection := sqliteSelection{
@@ -132,7 +133,7 @@ func selectSQLiteDatabase(cfg *config.Config, log *logger.Logger) (sqliteSelecti
 		return selection, nil
 	}
 
-	if err := adoptLegacySQLite(legacyPath, currentPath, legacy); err != nil {
+	if err := adoptLegacySQLite(ctx, legacyPath, currentPath, legacy); err != nil {
 		return sqliteSelection{}, fmt.Errorf("adopt legacy sqlite database %q into %q: %w", legacyPath, currentPath, err)
 	}
 	selection := sqliteSelection{
@@ -227,8 +228,16 @@ func openSQLiteReadOnly(path string) (*sqlx.DB, error) {
 	return reader, nil
 }
 
-func adoptLegacySQLite(legacyPath, currentPath string, legacy sqliteCandidate) error {
+func adoptLegacySQLite(ctx context.Context, legacyPath, currentPath string, legacy sqliteCandidate) error {
 	// The caller holds runtime-state ownership for the legacy and current paths.
+	source, err := openSQLiteReadOnly(legacyPath)
+	if err != nil {
+		return fmt.Errorf("open legacy sqlite database: %w", err)
+	}
+	defer func() { _ = source.Close() }()
+	if err := CheckExactCancelCompatibility(ctx, source); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(currentPath), 0o755); err != nil {
 		return fmt.Errorf("create data directory %q: %w", filepath.Dir(currentPath), err)
 	}
@@ -239,11 +248,6 @@ func adoptLegacySQLite(legacyPath, currentPath string, legacy sqliteCandidate) e
 	defer func() { _ = os.RemoveAll(stagingDir) }()
 	stagedPath := filepath.Join(stagingDir, "kandev.db")
 
-	source, err := openSQLiteReadOnly(legacyPath)
-	if err != nil {
-		return fmt.Errorf("open legacy sqlite database: %w", err)
-	}
-	defer func() { _ = source.Close() }()
 	if _, err := CopySQLiteSnapshot(source, stagedPath); err != nil {
 		return fmt.Errorf("snapshot legacy sqlite database: %w", err)
 	}
