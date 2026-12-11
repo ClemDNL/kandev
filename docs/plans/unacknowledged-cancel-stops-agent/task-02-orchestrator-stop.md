@@ -165,7 +165,7 @@ every cancellation source.
   including plugin `CancelAgentIfTarget` and the retry/provider-interruption
   continuation cancels; persist the source kind so recovery settles with the
   same eligibility.
-- `stop-exact` marks the process generation as an intentional stop before
+- Own the revision bump on every projection tuple change, including retryable, and the intentional-stop disposition: `stop-exact` marks the process generation as an intentional stop before
   signalling: no process-exit error, `AgentFailed` or remediation follows.
 - Refuse deletion, archive and reset with a typed `cancellation_in_progress`
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
@@ -221,10 +221,13 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedRecoversExplicitJoin` | Admit explicit join of silent owner, crash after join and after turn closure; exactly one status and eligible workflow effect, no second cancel or successor mutation. Silent without join still emits neither effect |
 | `TestExactAgentStopBackendTransportDeadline` | Stall backend lease writer and WS writer separately through status/settlement. Expired contexts cannot reach the wire or mutate a successor; already-sent request retains exact recovery |
 | `TestExactAgentStopFailsClosedWithoutExitProof` | Unreachable/old peer, timeout or wrong identity does not publish stopped; no broader teardown fallback |
-| `TestExactAgentStopMarksIntentionalExit` | real process fixture | No process-exit error, `AgentFailed` or remediation after a successful exact stop |
-| `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | orchestrator + runtime seam | Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
-| `TestCancelAgent_UnacknowledgedPluginAndContinuationSources` | orchestrator, real restart | Plugin `CancelTurn` and retry/provider-interruption cancels settle silently after restart with the persisted source kind; no status message, no resurrected continuation entry |
-| `TestExactAgentStopDeletionConflictAndStopEscape` | task and office services | Typed `cancellation_in_progress` for each deletion, archive and reset path; session Stop supersedes and the same call then succeeds |
+| `TestExactAgentStopMarksIntentionalExit` | No process-exit error, `AgentFailed` or remediation after a successful exact stop |
+| `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | Orchestrator + runtime seam: Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
+| `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
+| `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
+| `TestCancelAgent_UnacknowledgedProofStoreUnavailable` | Qualified runtime with an unwritable store fails admission before any intent and uses legacy cancel and escalation |
+| `TestCancellationProjectionRetryableBumpsRevision` | Orchestrator: each retryable transition bumps the revision; the intentional-stop disposition is set by `stop-exact` |
+| `TestExactAgentStopDeletionConflictAndStopEscape` | Task and office services: typed `cancellation_in_progress` for each deletion, archive and reset path; session Stop supersedes and the same call then succeeds, including in the pin-finalization-only state |
 
 Run the existing seam tests unchanged: `TestCancelTurn_*`,
 `TestReclaimStuckSignalSessionIfDue_*`, `TestResetAgentContext_*` (including

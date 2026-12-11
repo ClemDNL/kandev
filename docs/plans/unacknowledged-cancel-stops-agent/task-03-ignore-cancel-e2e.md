@@ -108,12 +108,14 @@ that now take the stop path, and document the outcome.
   injector, and a mock-agent PID file written next to the marker. Add them to
   the plan inventory.
 - Extend `session-merge.ts` and its ws handlers (`agent-session.ts`,
-  `session-activity.ts`) for the revision-per-tuple-change rule.
+  `session-activity.ts`) for the revision-per-tuple-change rule, with a new
+  `session-merge-cancellation.test.ts` (equal-revision stale REST case).
 - Public docs: add one sentence to the cancellation paragraph in
   `docs/public/agents-and-profiles.md` (section "Handle a quiet agent turn").
   It says that if the agent does not stop within a few seconds, Kandev stops the
   agent process and keeps the session. Agents that support session restore
-  resume the conversation on the next message.
+  resume the conversation on the next message. Add a note that
+  cancellations must settle before downgrading Kandev.
   Do not use em dashes.
 
 ## Out of scope
@@ -175,12 +177,13 @@ From `apps/backend`:
 
 From the repository root:
 
-    pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx lib/state/slices/session/session-slice.upsert.test.ts
+    pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx lib/state/slices/session/session-slice.upsert.test.ts lib/state/slices/session/session-merge-cancellation.test.ts
 
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/chat/mcp-pending-changes.spec.ts tests/chat/mcp-session-exclusions.spec.ts tests/session/resilient-output-delivery.spec.ts tests/chat/queue-admission-reliability.spec.ts tests/chat/cancel-progress-task-switch.spec.ts tests/chat/queued-prompt-cancel.spec.ts tests/chat/quick-chat-cancel-palette.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/chat/mobile-mcp-pending-changes.spec.ts tests/chat/mobile-mcp-session-exclusions.spec.ts tests/session/mobile-resilient-output-delivery.spec.ts tests/chat/mobile-cancel-progress-reload.spec.ts tests/chat/mobile-queued-prompt-cancel.spec.ts
+    go test -race ./internal/gateway/websocket ./internal/orchestrator -run 'TestSessionSubscribe|TestCancellationProjection' -count=1
     node scripts/validate-public-docs.mjs
     pnpm --dir apps/web e2e:sleep-ratchet
     bash scripts/lint-go-changed <changed .go files>

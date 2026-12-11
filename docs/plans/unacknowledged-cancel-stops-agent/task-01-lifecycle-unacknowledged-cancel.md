@@ -3,7 +3,8 @@ id: "01-lifecycle-unacknowledged-cancel"
 title: "Authoritative cancel outcome and quarantine"
 status: pending
 wave: 1
-depends_on: []
+depends_on:
+  - "00-downgrade-refusal"
 plan: "plan.md"
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
@@ -106,12 +107,10 @@ unacknowledged work fenced against new dispatch and stale projection.
 - On the unacknowledged and `write_broken` paths, skip
   `CancelDeliverySubmission` and the reusable `cancelEscalatedPromptGeneration`
   marker; the submission stays live or `interrupted_unknown` until exact reap.
-- Downgrade guard: raise the schema version the previous release refuses,
-  proven with a real old-release open; agentctl refuses reclaim, shutdown and
-  destructive calls for a pinned instance from a non-negotiated backend.
-- Every tuple change, including retryable, bumps the revision and sets the
-  intentional-stop disposition; sources and rules follow the
-  [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md).
+- agentctl refuses reclaim, shutdown and destructive calls for a pinned
+  instance from a non-negotiated backend. The durable refusal marker is WO-00.
+- Defer failure projection for a disconnect of the quarantined generation
+  (see the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md)).
 
 ## Out of scope
 
@@ -160,9 +159,9 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestUnacknowledgedCancelFencesInFlightPromptAndSteer` | `manager_interaction_dispatch_cancel_test.go` | With admission paused after prep and before wire dispatch, cancellation can quarantine the execution yet a prompt or steer still crosses the wire |
 | `TestManager_CancelAgent_ExactTargetSurvivesLookupAndRPCOrdering` | `manager_interaction_cancel_test.go` | A rotated execution or successor generation is selected or marked by the stale request |
 | `TestUnacknowledgedCancelPersistsIntentBeforeWire` | lifecycle + real SQLite | A failed intent write sends no cancel, and routine inventory updates cannot erase a sent intent |
-| `TestExactCancelDowngradeBlocked` | upgrade fixture + real peer | Old-release open of a store with an intent is refused; a non-negotiated backend cannot reclaim, shut down or delete a pinned instance |
+| `TestExactCancelPinnedInstanceRefusesNonNegotiatedBackend` | real peer | A non-negotiated backend cannot reclaim, shut down or delete a pinned instance |
+| `TestExactCancelStreamDisconnectDuringQuarantine` | `manager_events_routing_test.go` + journal | Disconnect the quarantined generation before and after reap: no Failed status, no `AgentFailed`, submission kept for exact settlement |
 | `TestUnacknowledgedCancelKeepsSubmissionUntilReap` | `manager_interaction_dispatch_cancel_test.go` + journal | RED: after escalation the submission is live or `interrupted_unknown`, not cancelled, and the reusable marker is unset until exact reap |
-| `TestCancellationProjectionRetryableBumpsRevision` | orchestrator + `session-merge.test.ts` | Each retryable transition bumps the revision; an equal-revision stale REST response cannot re-enable or hide Cancel |
 
 Assertions use `errors.Is` for both sentinels. The existing
 `TestManager_CancelAgent_DispatchCancelNotAcknowledgedEscalatesImmediately`,

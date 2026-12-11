@@ -121,13 +121,13 @@ returns the joined not-acknowledged error.
 
 | Contract or record | Owner | Migration / rollback |
 | --- | --- | --- |
-| `POST /api/v1/agent/stop-exact`, exact cancel and outcome WS actions | agentctl (WO-01/02) | Capability negotiated before intent; old peers refuse before intent and keep legacy cancel |
-| Typed cancellation intent and pin-finalization obligation (`executors_running` metadata, session-scoped SQL) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the schema-version guard while an intent or finalization exists |
+| `POST /api/v1/agent/stop-exact`, exact cancel and outcome WS actions | agentctl (WO-01/02) | Capability negotiated before intent; old peers and unqualified runtimes use legacy cancel with no intent |
+| Typed cancellation intent and pin-finalization obligation (`executors_running` metadata, session-scoped SQL) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the WO-00 marker while an intent or finalization exists |
 | Stop supersession record | task repository (WO-02) | Same migration and rollback as the intent |
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
-| Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; absent store means standalone exact cancel is unsupported |
-| `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-01/03) | Optional wire fields; old clients ignore them |
-| Schema version guard for the intent store | task repository (WO-01) | Previous release refuses the new version; agentctl refuses destructive calls from non-negotiated backends |
+| Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
+| `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
+| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Written only while an intent or obligation exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
@@ -295,13 +295,16 @@ Round 12 (reviewed `ae34a659c3`, zero consecutive clean reviews): inventory, pro
 
 Round 13 (reviewed `b600d810f5`, zero consecutive clean reviews): scoped exact stop to the standalone runtime, kept legacy cancel for older peers and unqualified runtimes, added a downgrade guard, revision-per-change, source coverage, deletion conflict outcome and verification coverage.
 
+Round 14 (reviewed `63eed9a50b`, zero consecutive clean reviews): replaced the nonexistent version refusal with a precursor marker work order, split plugin and continuation sources by eligibility, fenced stream disconnect, resolved the missing-store rule, and fixed work-order ownership, verification and table gaps.
+
 ## Dependency order
 
-Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's
+Run the work orders in order. WO-00 must ship in a release before WO-01 and WO-02 enable intent allocation (release gate). WO-02 consumes WO-01's sentinel, and WO-03's
 end-to-end assertions need both.
 
 ## Work orders
 
+- [ ] [Task 00: Downgrade refusal marker](task-00-downgrade-refusal.md)
 - [ ] [Task 01: Authoritative cancel outcome and quarantine](task-01-lifecycle-unacknowledged-cancel.md)
 - [ ] [Task 02: Stop the agent after an unacknowledged cancel](task-02-orchestrator-stop.md)
 - [ ] [Task 03: Ignore-cancel mock, E2E, and public docs](task-03-ignore-cancel-e2e.md)

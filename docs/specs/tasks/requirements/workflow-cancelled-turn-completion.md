@@ -56,14 +56,14 @@ Exact stop preserves the workspace and sibling executions.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1:** When a turn
   cancellation is unacknowledged or the peer fences a broken write, the
   system shall stop that agent execution's process before settlement. This applies to every source that
-  cancels an agent turn: the composer Stop control, Send now, clarification
-  pause, peer-message interrupt, workflow context reset, the step-completion
-  watchdog, and coordinator turn cancellation.
+  reaches the shared cancellation operation: the composer, Send now,
+  clarification, peer interrupt, workflow reset, watchdog, coordinator, plugin
+  and continuation cancels.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2:** When that stop
   succeeds, the system shall settle the session as `WAITING_FOR_INPUT`, close
   only the captured turn, record the existing cancellation status message at
   most once, keep queued messages parked, apply the existing cancellation
-  workflow policy, and retain the session's resume identity. It shall not mark
+  workflow policy, and retain the session's resume identity (reset clears it). It shall not mark
   the session `CANCELLED` or `FAILED`.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3:** After stop, the next
   prompt shall resume the same session through normal delivery admission.
