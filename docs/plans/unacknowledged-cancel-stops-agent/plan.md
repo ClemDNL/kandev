@@ -360,6 +360,8 @@ Round 40 (reviewed `64992c11ad`, zero consecutive clean reviews): duplicate fenc
 
 Round 41 (reviewed `bdf2ad2641`, zero consecutive clean reviews): WO-00 writes the epoch cause and a missing cause is a forfeit, unowned shutdown converts the pin receipt into the leaf-exit receipt, duplicate subscribe carries a tuple-only notification, PostgreSQL marker and epoch transactions share an advisory lock, the flag travels with each launch request, web direct sends, and wording.
 
+Round 42 (reviewed `487e8e8508`, zero consecutive clean reviews): two PostgreSQL advisory keys, restore causes for skipped epochs, web `cancellation_retryable` in WO-03, MCP stop docs and AC-002.8, graceful survival-on shutdown runs the authorized stop first.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's

@@ -35,7 +35,7 @@ before intent allocation is enabled.
   SQL-proven drained) come from WO-01 and WO-02; factory reset is WO-02.
 - No intent allocation, agentctl change or UI in this work order.
 
-- On PostgreSQL every backend acquires a shared advisory lock on a dedicated, pinned connection for the process lifetime, before the marker check (WO-00 must ship first so later binaries hold it).
+- On PostgreSQL every backend acquires the shared `K_presence` advisory lock on a dedicated, pinned connection (distinct from the exclusive `K_marker` transaction lock) for the process lifetime, before the marker check (WO-00 must ship first so later binaries hold it).
 - Define the `exact_cancel_store_epoch` key (`kandev_meta`) and its advance, and in the same transaction as the forfeit record advance it and write `exact_cancel_epoch_cause.<epoch>=accept_downgrade`. The PostgreSQL override requires an explicit `--no-running-backends` flag (tested).
 - `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock (on PostgreSQL, exclusive on the database-scoped advisory lock that every running backend holds, failing fast) record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
 
