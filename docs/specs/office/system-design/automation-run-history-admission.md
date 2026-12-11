@@ -159,6 +159,21 @@ admission boundary revalidate those IDs, enabled state, workspace and captured
 revisions. Disabled, removed or changed members settle obsolete without
 rematching to replacement triggers. Preserve any other still-valid original
 match and its existing execution and dedup semantics.
+The automation row lock is reciprocal: trigger creation, update, disable,
+replacement and deletion take that same writer fence before touching trigger
+rows. Pin one lock order (automation row, then trigger rows); the worker
+holds it through revision validation and atomic consumption/admission.
+Include direct store and provider-managed writers; a process-local service
+mutex or an unlocked store write is not sufficient.
+
+Linked PR merge is also an edge, not repeatable polling state. In the
+transaction that records the task-linked merged transition, persist the
+normalized per-task/PR occurrence and matching automation/trigger revision
+cohort before advancing the observation or retiring the watch. Reuse the
+existing merge dedup identity and authorization/loop guards. Route execution
+through the durable occurrence drain, not a second subscriber on the
+best-effort post-commit event. Restart and reset deferral retain the occurrence;
+an unchanged PR need not publish another transition to execute it.
 
 Reset phases are `admitted`, `executing`, and `finalized`. While executing,
 persist the outcome for each exact cancellation and task cleanup, or reconcile
@@ -174,14 +189,16 @@ unfencing an incomplete reset. Do not hold SQL locks across I/O.
 
 The final transaction removes only the admitted cohort and authorized
 receipts, settles the reset operation, and releases the gate together.
-The new client uses a dedicated versioned unscoped history-reset action
-`automation.runs.reset_history` with a client-generated logical operation ID.
-Bind it to automation, workspace and authorized caller; reject reuse against
-another scope or purpose. The UI allocates it once on explicit confirmation,
-preserves it across uncertain replies/reconnect, and reuses it with a new
-transport correlation ID. Reauthorize retrieval and return the existing
-operation's status or terminal result, never capture a new cohort under a
-replayed ID. Keep the terminal acknowledgement until deletion of its
+The new client uses the versioned unscoped `automation.runs.reset_history`
+action with a logical operation ID and the opaque history revision shown at
+confirmation. The authorized run page reports a revision for the whole
+automation, not its loaded page; run membership, receipt cohort and delete
+ownership/continuation changes advance it under the automation row fence.
+Check the revision there before first admission. Bind the logical ID to
+automation, workspace, caller, purpose, and confirmed revision. Preserve it
+through uncertain replies and reuse it with a new transport correlation ID.
+Reauthorize retrieval and return the existing outcome, never capture a new
+cohort under a replayed ID. Keep the terminal acknowledgement until deletion of its
 automation, so expiry does not turn a replay into a new delete. A new
 logical ID requires a fresh confirmation. Unknown action on an older backend
 fails closed; no automatic fallback to `automation.runs.delete_all`.
@@ -191,16 +208,18 @@ before a new destructive request. The receipt-only reset remains distinct.
 When ownership is ambiguous, block competing mutation until reconciliation
 rather than reporting false success.
 
-The versioned action returns a typed `{operation_id, state}` envelope, with
-`pending` distinct from terminal `succeeded` or `aborted` (safe error details).
-An authenticated status-only read for that same ID cannot start another reset.
-The editor holds the per-automation mutation slot while it polls status with
-bounded backoff and an interaction timeout. On timeout/disconnect retain the
-pending operation ID and show unresolved status; resume the same read on
-reconnect or remount, not another confirmation or new ID. Do not treat
-`pending` as success or refresh against uncommitted state. After a terminal
-result, reconcile the authoritative history once and release the mutation slot.
-Do not depend on later run events to show completion.
+The versioned action returns `{operation_id, state}` with `pending` distinct
+from terminal `succeeded` or `aborted` (safe error details). A status read
+cannot start another reset. If the ID is unknown after an uncertain send,
+resolve by recording a scoped `not_admitted` tombstone under the same writer
+fence, or returning the already-admitted operation if it won. The tombstone
+rejects a late original frame; no cleanup starts during this resolution.
+After `not_admitted` or a stale revision conflict, refresh and require a new
+explicit confirmation. The editor holds its mutation slot through bounded
+status polling. On timeout/disconnect retain the ID and unresolved state,
+then resume the same read on reconnect or remount. At terminal outcome
+refresh authoritative history once and release the slot. Do not rely on run
+events to show completion.
 
 ## Parent deletion
 

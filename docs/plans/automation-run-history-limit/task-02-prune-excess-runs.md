@@ -169,6 +169,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
   manual cleanup still invokes its ordinary hook.
+  At a barrier after the last cleanliness check, exercise a writer to the
+  original inode. Provider custody must prevent it or report loss and keep
+  changed bytes and the recoverable job without unlinking. Include a clean
+  isolated-workspace success and reject unmanaged writable checkouts.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -198,12 +202,21 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   redelivery commits one cohort. Test an empty accepted cohort and reject a
   stale claim completion. Disable or replace a matched trigger before queue
   drain; the obsolete event cannot fire its replacement after restart.
+  With two connections, race trigger mutation between locked validation and
+  insert in both orders; only the unchanged original sibling match can
+  execute after an obsolete sibling. Drive a real task-linked PR merge while
+  a reset is held, retire its watch and restart. The stored occurrence fires
+  once after release without another PR update.
   Restart before the first reset effect, after one deletion, and after the
   final transaction before reply. Resume only the original cohort, reject stale
   owner effects and replay of the completed reset, and reopen admission.
   Use the production WS dispatcher: lose the versioned reset reply, admit a
   new run, reconnect and replay the logical ID with a fresh correlation ID.
   The new run survives; a new confirmed logical ID can reset it.
+  Drop the first unscoped reset frame or crash before its admission commit,
+  add a new run, then resolve or replay the original logical ID and confirmed
+  revision. The later task survives; a resolved `not_admitted` ID rejects a
+  late first frame and the editor can obtain fresh confirmation.
   Exercise the real prior dispatcher when a new client sends the dedicated
   reset action against nonempty history; assert no run, task or pointer is
   touched, and keep the legacy run-array and delete-all contracts unchanged.

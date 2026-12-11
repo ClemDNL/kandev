@@ -56,6 +56,9 @@ document the setting in the public automation guide.
 - Reconnect while an accepted unscoped reset is pending. Finish its
   recovery without publishing a run event and assert the open editor
   refreshes at the terminal outcome without a second confirmation.
+- Lose the initial reset frame, admit a new run before the client resolves
+  the operation, and verify the editor cannot delete it without confirming
+  the refreshed history.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and

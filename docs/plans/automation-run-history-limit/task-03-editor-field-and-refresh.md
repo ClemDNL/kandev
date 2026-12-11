@@ -58,6 +58,9 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   On `pending`, read the same operation until terminal with bounded backoff;
   retain unresolved state across reconnect/remount and reconcile history
   only at terminal. Test completion without firing or prune notifications.
+  Send the exact confirmed history revision and handle `not_admitted` as a
+  terminal no-effect outcome requiring a fresh confirmation. Test a lost
+  first frame and rejection of its late arrival after resolution.
 - Copy in every supported locale.
 
 ## Out of scope

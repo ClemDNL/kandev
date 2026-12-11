@@ -35,6 +35,7 @@ misread.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.1:** The delete-all control moves into the **rightmost cell of the Recent Runs table header** — the same column as the per-row delete buttons.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.2:** Delete-all acts only on the **currently active status view**:
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.3:** Filter "All" deletes the confirmed history cohort through the versioned unscoped reset. Retrying the confirmed operation shall not delete newly recorded runs.
+  If the cohort changed before first admission, reject the stale confirmation.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.4:** Any status filter → exactly the runs shown in that view are deleted; runs of every other status are untouched.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.5:** The confirmation dialog names the scope: the existing copy when the filter is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when a status filter is active.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.6:** Deleting runs also deletes their associated tasks — identical to the per-run delete and the existing delete-all today.

@@ -46,6 +46,19 @@ It uses the task system's existing cleanup queue without adding a second queue.
   its working directory. Replaced paths, late changes and unverified handles
   cannot authorize removal or success. This is a retention-only disposition:
   ordinary manual task deletion keeps its hooks.
+  Directory identity does not exclude writes to the original inode. Before
+  admitting automatic deletion of a present local workspace, require a
+  provider with enforceable exclusive write custody. Reservation, process
+  shutdown, an application mutex, or a fresh Git status alone do not prove
+  it: unmanaged writers may hold open descriptors. The provider must fence
+  new writers and positively drain/revoke existing writable handles, using
+  its isolation boundary, before the final clean verdict. Hold that custody
+  from the final check through pinned removal. This is feasible for
+  lifecycle-isolated storage with controlled writer access, not an ordinary
+  same-user checkout accessible to arbitrary host processes. If custody
+  cannot be proved in preflight, keep the task and run. If it is lost after
+  commit, preserve original bytes and the recoverable cleanup job; do not
+  unlink until custody is restored and a clean check succeeds.
   Before deleting an SSH-backed task, verify each SSH task directory in the
   prepared inventory with a read-only ownership and cleanliness probe,
   including SSH-only tasks without a local worktree row. A present directory
