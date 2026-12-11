@@ -43,7 +43,7 @@ ignores the cancel.
 
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or its prompt write is fenced as broken. Lost completion alone is not one. ACP
-v2 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8
+v2 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8 and 002.10
 apply to qualified launches (standalone, verified process containment) and
 preserve the workspace and sibling executions.
 

@@ -128,9 +128,9 @@ returns the joined not-acknowledged error.
 | Installation-owned finalization and leaf-exit receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
-| Protected-stream record (retired state), set at admission and cleared at SQL final seal and retirement | task repository (WO-02) | Part of the keyed obligation migration; drives the marker predicate |
-| Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; default on |
-| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or admitted protected stream not yet finally sealed and retired in SQL exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
+| Protected-stream record (retired state), set at admission and cleared by the SQL drained record | task repository (WO-02) | Part of the keyed obligation migration; drives the marker predicate |
+| Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; off in prod and dev when merged, on in e2e (documented exception) |
+| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only fake-leaf switch, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
@@ -325,6 +325,8 @@ Round 24 (reviewed `350b5d36e9`, zero consecutive clean reviews): ACP SDK fork c
 Round 25 (reviewed `d52a6a47b6`, zero consecutive clean reviews): typed shutdown authority, the synthetic wakeup quarantine branch, a SQL-computable marker predicate, a background-work criterion and weighed ADR cost, E2E delivery coverage on both profiles, UI Restart, traceability and gating.
 
 Round 26 (reviewed `44319f0537`, zero consecutive clean reviews): a mechanical stop-caller inventory with dispositions, a vacuous cgroup gate fixed, a runtime toggle, marker wording, WO-03 commands and spec assignments, the shutdown wording and a database-scoped override lock.
+
+Round 27 (reviewed `47f2a76177`, zero consecutive clean reviews): a drained-stream marker predicate that clears without deletion, a flag that follows the repo invariant, the authority at the stop choke point with `agent.stop` refused, a pinned-connection advisory lock, a spawn-record fake leaf, a force-unqualified switch and AC-002.10 scoping.
 
 ## Dependency order
 

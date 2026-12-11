@@ -114,6 +114,7 @@ that now take the stop path, and document the outcome.
 - Exactly `tests/session/resilient-output-delivery.spec.ts` (desktop and mobile) and `tests/chat/queue-admission-reliability.spec.ts` gain a process-exited assertion (the exception to the rule against editing passing cancel-hold specs); the acknowledged guards gain a same-process-alive assertion. A fallback to legacy cancel fails. The fake leaf is global under the e2e environment.
 - Also re-run the journal and delivery specs (`tests/session/durable-stream-recovery`, `durable-record-recovery`, `delivery-retention`, `pruned-delivery-recovery`, `fresh-start-submission-recovery`, `history-continuation-recovery`, `session-stream-overload-isolation`, `delivery-storage-diagnostics`, their mobile variants and `tests/chat/send-now-not-delivered`) on the qualified profile, and once on an unqualified profile (fake leaf off) in one extra shard so the legacy ACK path keeps browser coverage.
 - Public docs also say exact stop ends the agent's earlier background workloads.
+- The fake leaf kills by agentctl's spawn record for every launch; the mock writes a per-session PID file for every launch; a `forceUnqualified` switch (not fake-leaf off) gives legacy coverage and each spec asserts its qualification state at start.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
   or prod): a fake-leaf switch (still kills and proves exit of the mock process tree; honored only under the e2e environment in backend and agentctl), a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to
@@ -202,7 +203,7 @@ From the repository root:
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/chat/mcp-pending-changes.spec.ts tests/chat/mcp-session-exclusions.spec.ts tests/session/resilient-output-delivery.spec.ts tests/chat/queue-admission-reliability.spec.ts tests/chat/cancel-progress-task-switch.spec.ts tests/chat/queued-prompt-cancel.spec.ts tests/chat/quick-chat-cancel-palette.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/chat/mobile-mcp-pending-changes.spec.ts tests/chat/mobile-mcp-session-exclusions.spec.ts tests/session/mobile-resilient-output-delivery.spec.ts tests/chat/mobile-cancel-progress-reload.spec.ts tests/chat/mobile-queued-prompt-cancel.spec.ts
     KANDEV_E2E_FAKE_LEAF=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
-    KANDEV_E2E_FAKE_LEAF=0 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
+    KANDEV_E2E_FORCE_UNQUALIFIED=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
     node scripts/validate-public-docs.mjs
     pnpm --dir apps/web e2e:sleep-ratchet
     bash scripts/lint-go-changed <changed .go files>

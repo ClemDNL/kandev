@@ -31,11 +31,12 @@ before intent allocation is enabled.
   `maintenance.Run` (after opening its raw or read-only connection, before
   `createVerifiedBackup` and `openMaintenanceRepository`; dry run also refuses) and `inventoryrepair`'s shared `runRepair` (`Apply` and `Rollback`), before staging sweeps,
   the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
-  real predicate (intents, obligations, admitted protected streams not yet
-  finally sealed and retired in SQL) come from WO-01 and WO-02; factory reset is WO-02.
+  real predicate (intents, obligations, protected streams that are live or not
+  SQL-proven drained) come from WO-01 and WO-02; factory reset is WO-02.
 - No intent allocation, agentctl change or UI in this work order.
 
-- `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock (plus a database-scoped advisory lock on PostgreSQL) record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
+- On PostgreSQL every backend acquires a shared advisory lock on a dedicated, pinned connection for the process lifetime, before the marker check (WO-00 must ship first so later binaries hold it).
+- `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock (on PostgreSQL, exclusive on the database-scoped advisory lock that every running backend holds, failing fast) record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
 
 ## Out of scope
 
@@ -46,6 +47,7 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
+| `TestAcceptDowngradeRefusesWhileBackendRuns` | Two-process PostgreSQL test: the override fails fast while a backend holds the shared lock |
 | `TestAcceptDowngradeOverride` | The override clears the marker on SQLite and PostgreSQL, records what was forfeited, and refuses without the ownership lock |
 | `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |
 
