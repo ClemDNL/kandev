@@ -134,7 +134,7 @@ returns the joined not-acknowledged error.
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | `exact_cancel_store_epoch` key and an epoch column on intent, obligation and stream rows; `--no-running-backends` CLI flag; drain authority | WO-00 (key, generic advance, flag), WO-02 (columns, checks, drain) | Older binaries ignore the key; the epoch is advanced by restore and `accept-downgrade` |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
-| E2E-only fake-leaf, `realLeaf` and `forceUnqualified` switches, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
+| E2E-only fake-leaf, `realLeaf` (`KANDEV_E2E_REAL_LEAF`) and `forceUnqualified` (`KANDEV_E2E_FORCE_UNQUALIFIED`) switches, settlement hold, failure injector and mock PID file (each an `e2eTuning` env identity, names fixed in WO-03) | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
 `go test -race ./internal/persistence/storeconformance -count=1`, PostgreSQL
@@ -352,7 +352,7 @@ Round 36 (reviewed `d1bd827717`, zero consecutive clean reviews): a forfeit-rele
 
 Round 37 (reviewed `e56ba91652`, zero consecutive clean reviews): the flag gates launch-time containment, stream qualification from admission-time inputs, a leaf-vanished proof, an epoch-to-cause log, and parked messages during the prompt fence.
 
-Round 38 (reviewed `dab4739177`, zero consecutive clean reviews): pinned instances stop through the leaf-receipt path instead of deferring, messages during the fence are rejected not parked, projection inputs without the tuple never change cancellation fields, the flag has a name, a self-escaping-process limit, and a legacy shard. Layering: the single WO-01+WO-02 merge is delivered as four reviewable commit layers (lifecycle quarantine and exact-identity stop; durable intent and restart recovery; containment, receipts and pins; marker, epochs, restore, reset and updater). They cannot ship separately because a quarantine without the stop leaves a session stuck, and each layer carries its own regressions.
+Round 38 (reviewed `dab4739177`, zero consecutive clean reviews): pinned instances stop through the leaf-receipt path instead of deferring, messages during the fence are rejected not parked, projection inputs without the tuple never change cancellation fields, the flag has a name, a self-escaping-process limit, and a legacy shard. Layering: the single WO-01+WO-02 merge is delivered as four reviewable commit layers (lifecycle quarantine and exact-identity stop; durable intent and restart recovery; containment, receipts and pins; marker, epochs, restore, reset and updater). They cannot ship separately. The flag is off in prod and dev, but a dark partial merge would leave the real path untested in every CI until the last layer, while turning the e2e flag on early would strand sessions in quarantine without the stop; one flag-gated merge keeps the path exercised and shippable, and each layer carries its own regressions.
 
 Round 39 (reviewed `98a1a2084b`, zero consecutive clean reviews): fence-time queue admission kept for MCP and external sends, stall specs split by qualification, one rule for token-less generic stop of a pinned generation, the epoch log in `kandev_meta` rows, a renamed test.
 
@@ -361,6 +361,8 @@ Round 40 (reviewed `64992c11ad`, zero consecutive clean reviews): duplicate fenc
 Round 41 (reviewed `bdf2ad2641`, zero consecutive clean reviews): WO-00 writes the epoch cause and a missing cause is a forfeit, unowned shutdown converts the pin receipt into the leaf-exit receipt, duplicate subscribe carries a tuple-only notification, PostgreSQL marker and epoch transactions share an advisory lock, the flag travels with each launch request, web direct sends, and wording.
 
 Round 42 (reviewed `487e8e8508`, zero consecutive clean reviews): two PostgreSQL advisory keys, restore causes for skipped epochs, web `cancellation_retryable` in WO-03, MCP stop docs and AC-002.8, graceful survival-on shutdown runs the authorized stop first.
+
+Round 43 (reviewed `c5c0c65590`, zero consecutive clean reviews): REQ-002 moved to its own requirement file with AC-002.11 and .12, a closed token-kind set, flag-off re-admission on live streams, fake-leaf terminals, the restore cause range and anchors, ADR wording and env identities.
 
 ## Dependency order
 

@@ -46,7 +46,7 @@ and completion events cannot return the session to running or settle it.
 Only the cancellation, after a confirmed stop, settles the session.
 
 A cancel the agent acknowledges keeps the process, including when its
-completion frame is later lost. ACP v2, native no-RPC work, passthrough and
+completion frame is later lost. ACP v2 cancellation, native no-RPC work, passthrough and
 pre-send disconnect are unchanged. Authorized session/task Stop can
 supersede an in-flight turn cancel and keeps its existing outcome.
 
