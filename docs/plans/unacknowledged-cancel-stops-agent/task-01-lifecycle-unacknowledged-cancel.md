@@ -113,6 +113,8 @@ unacknowledged work fenced against new dispatch and stale projection.
 - Define `lifecycle.ErrCancelNotAcknowledged` as in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md#unacknowledged-outcome-sentinel).
 - Bump the `kdlbs/acp-go-sdk` fork (`go.mod` replace): per-connection option suppressing SDK-originated `session/cancel` and `$/cancel_request`, pending-entry retention and a reader-level terminal observation hook. Pin RPC IDs in a wrapper writer at `peerInput`.
 - In `cancelAgentExecution`, the `finished==nil && !dispatchOnly` branch (wakeup-driven turns with no backend `promptFinished`) must consult the captured synthetic binding and route a committed timeout or `write_broken` to quarantine plus `ErrCancelNotAcknowledged`, not return nil.
+- Pass the effective flag value to agentctl in the launch config so flag-off launches create no leaf and spawn as today (test: flag-off launch asserts no leaf).
+- Qualify streams only from admission-time inputs and require a proof-required stream for exact-cancel admission (fences design; test: legacy-admitted stream then v2-to-v1 fallback).
 - Add the runtime flag (see the scope design; off in prod and dev when merged, on in e2e under the documented exception) consulted at capability negotiation and stream admission; off means legacy cancel and legacy streams for new bindings, and an existing stream re-admits as legacy after its harness ends. Test both states.
 - Provide the test-only fake containment leaf (see the scope design's test seam); only the cgroup probe and fork-race tests need a real delegated cgroup.
 - Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge) and only for a contained process generation.

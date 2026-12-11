@@ -130,7 +130,7 @@ returns the joined not-acknowledged error.
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
 | Protected-stream record (drained state), set at admission and cleared by the SQL drained record; a sibling of the keyed obligation table created by the same migration, with an epoch column | task repository (WO-02) | Same migration; drives the marker predicate |
-| Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; off in prod and dev when merged, on in e2e (documented exception) |
+| Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation, admission and launch-time containment; off in prod and dev when merged, on in e2e (documented exception) |
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | `exact_cancel_store_epoch` key and an epoch column on intent, obligation and stream rows; `--no-running-backends` CLI flag; drain authority | WO-00 (key, generic advance, flag), WO-02 (columns, checks, drain) | Older binaries ignore the key; the epoch is advanced by restore and `accept-downgrade` |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
@@ -208,7 +208,7 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Qualified standalone launch | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
 | Docker, Kubernetes, SSH, Sprites, plugin runtimes | Existing escalation | Unchanged; no intent, pin or exact stop | WO-02 unqualified-runtime test |
 | Old ACP v1 agentctl peer or unqualified runtime | Legacy cancel and local escalation | Unchanged: legacy cancel, no intent; the incident remains possible there but nothing regresses | WO-01 legacy WS guard, WO-02 unqualified-runtime test |
-| ACP v2 and v2-to-v1 fallback | V2 settles foreground by notifications | V2 unchanged; negotiate exact support on effective v1 adapter after verified fallback | WO-01 compatibility fixture |
+| ACP v2 and v2-to-v1 fallback | V2 settles foreground by notifications | V2 cancel unchanged; contained v2 streams are proof-required at admission (fences design); negotiate exact support on effective v1 adapter after verified fallback | WO-01 compatibility fixture |
 | Unavailable peer after exact admission | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
 | Sent response lost / backend restart | Local gate release may look like acknowledgement or permit adoption | Exact peer outcome plus durable backend intent; no success or dispatch without proof | WO-01 WS and WO-02 retained-peer tests |
 | Journal or SQL settlement fails after reap | Process cleanup cannot prove delivery | Keep intent and exact receipt, retry ordered settlement without replay | WO-02 real delivery test |
@@ -349,6 +349,8 @@ Round 34 (reviewed `fa5944cbef`, zero consecutive clean reviews): restore and re
 Round 35 (reviewed `03fef74244`, zero consecutive clean reviews): a distinct non-detaching drain authority as the last refusable step with a job-held admission guard, unconditional epoch supersession, the restore epoch written into the staged file, WO-00 and WO-02 ownership of the epoch work, the epoch compared at every transition and marker write.
 
 Round 36 (reviewed `d1bd827717`, zero consecutive clean reviews): a forfeit-release handshake and token kind, the drain limited to protected-stream executions, the restore epoch written before verification, WO-02 selectors and anchors, AC-002.8 restart wording.
+
+Round 37 (reviewed `e56ba91652`, zero consecutive clean reviews): the flag gates launch-time containment, stream qualification from admission-time inputs, a leaf-vanished proof, an epoch-to-cause log, and parked messages during the prompt fence.
 
 ## Dependency order
 

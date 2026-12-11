@@ -20,7 +20,7 @@ An ACP v1 peer that does not negotiate exact cancellation keeps the existing leg
 
 ## Runtime toggle
 
-A runtime feature flag, staged per `/runtime-feature-flags` (off in prod and dev when merged, on in e2e under the documented test-only exception, then promoted in a separate step), is consulted only at capability negotiation and stream admission. When off, new bindings and streams negotiate legacy (no intent, no proof-required policy). An existing protected stream keeps its policy until its harness ends, then re-admits as legacy; its intents and pins drain under their own rules. It is the first mitigation before any downgrade or override.
+A runtime feature flag, staged per `/runtime-feature-flags` (off in prod and dev when merged, on in e2e under the documented test-only exception, then promoted in a separate step), is consulted at capability negotiation, stream admission and launch-time containment (the backend passes the effective value in the agentctl launch config, so flag-off spawns exactly as today with no leaf, since agentctl cannot see a backend SQLite override). When off, new bindings and streams negotiate legacy (no intent, no proof-required policy). An existing protected stream keeps its policy until its harness ends, then re-admits as legacy; its intents and pins drain under their own rules. It is the first mitigation before any downgrade or override.
 
 ## Delivery coupling
 
