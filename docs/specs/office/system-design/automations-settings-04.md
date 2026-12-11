@@ -45,8 +45,10 @@ its dirty state covers every field it renders.
    managed conversations. The workflow precedes the per-PR step picker that
    lists its steps.
 4. `RepeatRunsSection` (**Repeat runs**): `ContinuationPolicySection` (not for
-   managed conversations), then Max concurrent runs. The shared-task lock and
-   the choice that causes it share one card.
+   managed conversations), then Max concurrent runs, then
+   `RunHistoryLimitField` from
+   [run history limit](automation-run-history-limit.md#frontend). The
+   shared-task lock and the choice that causes it share one card.
 5. `InstructionsSection` (**Instructions**): the task title (not for managed
    conversations), `PromptSection`, `FollowUpPromptField`, and
    `PlaceholderList`. Both inputs to the prompts, the trigger and the

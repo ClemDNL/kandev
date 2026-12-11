@@ -1,0 +1,116 @@
+---
+id: "03-editor-field-and-refresh"
+title: "Editor field and pruned refresh"
+status: pending
+wave: 2
+depends_on:
+  - "01-run-history-limit-setting"
+plan: "plan.md"
+requirements:
+  - REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001
+  - REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002
+acceptance_criteria:
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.1
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.3
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.4
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.5
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.6
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.7
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10
+system_design:
+  - ../../specs/office/system-design/automation-run-history-limit.md
+---
+
+# Task 03: Editor field and pruned refresh
+
+## Summary
+
+Add **Limit run history** and **Runs to keep** to the editor's **Repeat runs**
+card with validation and localized help text, map them to `run_history_limit`,
+and refresh open run pages when `automation.runs.pruned` arrives.
+
+## In scope
+
+- Type, form fields, defaults, payload mapping, and `canSave` validity.
+- `RunHistoryLimitField` and the section dirty keys.
+- `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
+  the narrowed channel listener type.
+- Copy in every supported locale.
+
+## Out of scope
+
+- Backend behavior and the Playwright specs (Task 04).
+
+## Acceptance
+
+- Off by default; turning on shows 50 (or the saved value) and the help text;
+  turning off hides both; the payload sends `0` when off.
+- Values outside 1 to 10,000 or non-integers show the inline message and keep
+  save disabled; changes mark **Repeat runs** as changed.
+- A pruned notification for the active workspace triggers the same debounced
+  refresh as a recorded run; other workspaces are ignored.
+
+## ASCII UI preview
+
+From [plan.md](plan.md#ascii-ui-preview), desktop limit on (AC-001.1, .3, .5):
+
+```text
+| Max concurrent runs                                        [  1  ] |
+|                                                                    |
+| Limit run history                                          [ (o) ] |
+| Runs to keep                                               [ 50  ] |
+| Older runs are permanently deleted with their tasks,               |
+| transcripts, and workspace files when new runs are recorded.       |
+```
+
+Phone (AC-001.7): same order, 44 px targets, wrapped help text. See the plan's
+phone view.
+
+## Verification
+
+```bash
+(cd apps && pnpm install --frozen-lockfile)
+(cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
+(cd apps/web && pnpm run typecheck)
+(cd apps/web && pnpm run i18n:check)
+(cd apps/web && pnpm run lint)
+```
+
+## Files likely touched
+
+- `apps/web/lib/types/automation.ts`
+- `apps/web/lib/automation-run-recorded.ts`
+- `apps/web/lib/ws/handlers/automation-runs.ts`
+- `apps/web/lib/ws/handlers/automation-runs.test.ts`
+- `apps/web/components/automations/automation-payload.ts`
+- `apps/web/components/automations/automation-payload.test.ts`
+- `apps/web/components/automations/automation-editor.tsx`
+- `apps/web/components/automations/automation-editor-groups.tsx`
+- `apps/web/components/automations/automation-editor-groups.test.tsx`
+- `apps/web/src/locales/*/automations.json`
+
+## Dependencies
+
+Task 01 (API field). The notification name comes from the system design, so
+this task does not wait for Task 02.
+
+## Risks
+
+- Test fixtures that build a full `AutomationFormState` or `Automation` need the
+  new fields; update them rather than loosening types.
+- `Number.parseInt` fallback in the concurrency field coerces invalid input to
+  1; the limit field must keep the raw value so invalid input stays visible.
+
+## Parallelism
+
+`parallel-safe` with Task 02: frontend-only files.
+
+## Inputs
+
+- System design: Frontend, Refresh.
+- Patterns: `MaxConcurrentRunsField`, `RepeatRunsSection`, the automation
+  editor's `canSave` reason, `registerAutomationRunHandlers`.
+
+## Results
+
+Pending.

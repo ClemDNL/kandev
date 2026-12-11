@@ -71,7 +71,8 @@ shows each choice first and its detail on demand.
   Choosing a managed conversation shall return **Task for each run** to **New
   task each run** and clear its per-PR options; a managed conversation shall
   never save a workflow or a hidden repeat-run choice. **Repeat runs** shall hold **Task for each run** with its per-PR options,
-  then **Max concurrent runs**. **Instructions** shall hold the task title, the
+  then **Max concurrent runs**, then the run history limit defined in
+  [automation run history limit](automation-run-history-limit.md). **Instructions** shall hold the task title, the
   instructions, the follow-up instructions, and one placeholder list.
   **Agent** shall hold the agent and executor profiles, repository access, and
   the tools. Picking the workflow that is already selected shall keep the

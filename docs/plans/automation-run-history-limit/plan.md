@@ -1,0 +1,202 @@
+---
+created: 2026-12-09
+status: draft
+requirements:
+  - REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001
+  - REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002
+system_design:
+  - ../../specs/office/system-design/automation-run-history-limit.md
+legacy_specs: []
+---
+
+# Implementation Plan: Automation Run History Limit
+
+## Overview
+
+Add an opt-in, per-automation limit on the number of runs kept. When a run is
+recorded, a background pass deletes the automation's older finished runs with
+their tasks, transcripts, and workspaces.
+
+Order: the persisted setting and API contract land first because pruning and the
+editor both read it. Pruning (backend) and the editor (frontend) follow in
+parallel on disjoint files. Browser E2E and public documentation close the
+package once both halves exist.
+
+## Scope
+
+### In scope
+
+- `automations.run_history_limit` column, model, create/update validation,
+  settings catalog entry, and YAML export key.
+- Pruning pass triggered by the run-recorded observer, its worker lifecycle,
+  task deletion for hidden and visible automation tasks, and the
+  `automation.runs.pruned` notification.
+- **Limit run history** switch and **Runs to keep** field in **Repeat runs**,
+  payload mapping, validation, localized copy, and refresh on the pruned
+  notification.
+- Desktop and mobile Playwright coverage and the public automation guide.
+
+### Out of scope
+
+- Time-based retention, scheduled or on-save pruning, confirmation dialogs,
+  workspace defaults, YAML import, and branch deletion.
+- Changes to `DefaultRunWorktreeRetention` and `PrunableRunTaskIDs`.
+- Changes to manual per-run delete or delete all.
+
+## Technical approach
+
+### Contract (Task 01)
+
+- `internal/automation/store.go`: `run_history_limit INTEGER NOT NULL DEFAULT 0`
+  in the fresh `CREATE TABLE`, a `migrateRunHistoryLimitSQL` entry in the
+  `ALTER TABLE` list, `automationColumns`, the create insert, and
+  `Store.UpdateAutomation`. `store_managed_schedules.go` column list.
+- `internal/automation/models.go`: `Automation.RunHistoryLimit`,
+  `CreateAutomationRequest.RunHistoryLimit int`,
+  `UpdateAutomationRequest.RunHistoryLimit *int`, `MaxRunHistoryLimit = 10000`.
+- Service create/update validation beside the existing
+  `reuse_thread requires max_concurrent_runs = 1` check in `service.go`.
+- `export.go`: `RunHistoryLimit int yaml:"run_history_limit,omitempty"` after
+  `MaxConcurrentRuns`; `export_ac22_test.go` disposition entry.
+- `internal/settingscatalog/defaults.go`: `domainWritable("automation",
+  "run_history_limit", ...)`, then `go run ./cmd/settings-catalog`.
+
+### Pruning (Task 02)
+
+- `internal/automation/run_history_limit.go` (new): `Store.ListPrunableRuns`,
+  `Service.PruneRunHistory`, `pruneRun`, `deleteRunTaskForPrune`,
+  `requestRunHistoryPrune`, and the `runHistoryPruner` worker.
+- `service.go` `NewService`: compose the run-recorded observer with
+  `publishRunRecorded` and `requestRunHistoryPrune`.
+- `provider.go`: start and join the worker in `Components.Start` and `Stop`.
+- Task origin: extend the `TaskOriginLookup` port with an origin-string method,
+  implemented by `automationTaskOriginLookupAdapter` in
+  `internal/backendapp/turn_adapters.go`.
+- `internal/events/types.go`: `AutomationRunsPruned`.
+  `pkg/websocket/actions.go`: `ActionAutomationRunsPruned`.
+  `internal/gateway/websocket/automation_notifications.go`: subscription
+  registered in `system_notifications.go`.
+
+This reuses the run-recorded observer, the concurrency cap's open-run predicate,
+the worktree reclaim's live-session check, the manual delete's reference checks,
+and the task service's delete. A count-only pass on one automation needs no
+schedule, settings table, or advisory lock.
+
+### Editor and refresh (Task 03)
+
+- `lib/types/automation.ts`: `run_history_limit`; narrow the run-recorded
+  channel listener type to `{ workspace_id, automation_id }`.
+- `components/automations/automation-payload.ts` and `automation-editor.tsx`:
+  `runHistoryLimitEnabled`, `runHistoryLimit`, defaults, payload mapping,
+  validity feeding `canSave`.
+- `components/automations/automation-editor-groups.tsx`: `RunHistoryLimitField`
+  after `MaxConcurrentRunsField`; dirty keys added to `RepeatRunsSection`.
+- `lib/ws/handlers/automation-runs.ts`: `automation.runs.pruned` handler.
+- `src/locales/*/automations.json`: switch label, field label, help text,
+  validation message in every supported locale.
+
+## ASCII UI preview
+
+Desktop, automation editor, **Repeat runs** card, limit on (AC-001.1, .3, .5):
+
+```text
+Repeat runs                                                  [changed]
+How runs share tasks and how many may run at once.
++--------------------------------------------------------------------+
+| Task for each run   ( New task each run )( One shared task )( ... )|
+| Each firing creates its own task.                                  |
+|                                                                    |
+| Max concurrent runs                                        [  1  ] |
+|                                                                    |
+| Limit run history                                          [ (o) ] |
+| Runs to keep                                               [ 50  ] |
+| Older runs are permanently deleted with their tasks,               |
+| transcripts, and workspace files when new runs are recorded.       |
++--------------------------------------------------------------------+
+```
+
+Desktop, limit off (AC-001.1, .2): the **Runs to keep** field and help text are
+absent.
+
+```text
+| Max concurrent runs                                        [  1  ] |
+| Limit run history                                          [ ( ) ] |
++--------------------------------------------------------------------+
+```
+
+Desktop, invalid value (AC-001.4): inline message under the field; **Save
+changes** is disabled with the editor's existing reason.
+
+```text
+| Runs to keep                                               [ 0   ] |
+| ! Enter a whole number from 1 to 10,000.                           |
+```
+
+Phone (AC-001.7): same order inside the single-column card; the switch row and
+input keep 44 px targets; help text wraps below the input.
+
+```text
++------------------------------+
+| Max concurrent runs  [  1  ] |
+|                              |
+| Limit run history    [ (o) ] |
+|                              |
+| Runs to keep         [ 50  ] |
+| Older runs are permanently   |
+| deleted with their tasks,    |
+| transcripts, and workspace   |
+| files when new runs are      |
+| recorded.                    |
++------------------------------+
+```
+
+## Tests
+
+| Acceptance criteria | Evidence |
+| --- | --- |
+| 001.2, 001.4, 001.6 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_DefaultsOffAndPersists`, `TestRunHistoryLimit_RejectsOutOfRange` |
+| 001.2 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_MigrationDefaultsExistingRowsOff` |
+| 001.8 | `export_document_test.go`: `TestExport_RunHistoryLimitKeyOrderAndOmission`; `export_ac22_test.go` disposition |
+| 002.1, 002.2, 002.9 | `run_history_limit_test.go`: `TestPruneRunHistory_KeepsNewestN`, `TestPruneRunHistory_SaveDoesNotPrune`, `TestPruneRunHistory_OffDeletesNothing` |
+| 002.3 | `TestListPrunableRuns_ExcludesOpenRetryPendingAndLiveRuns` (SQLite and PostgreSQL) |
+| 002.4, 002.5, 002.6 | `TestPruneRunHistory_DeletesHiddenAndVisibleTasks`, `TestPruneRunHistory_KeepsReferencedTasks`, `TestPruneRunHistory_NeverDeletesForeignOrigin`, `TestListPrunableRuns_ScopedToAutomation` |
+| 002.7 | `TestPruneRunHistory_TaskDeleteFailureKeepsRunAndContinues` |
+| 002.8 | `TestRunRecordedObserver_RequestsPruneWithoutDatabaseWork`, `TestRunHistoryPruner_CoalescesAndStops` |
+| 002.10 | `internal/gateway/websocket/automation_notifications_test.go`: `TestAutomationRunsPrunedNotification`; `lib/ws/handlers/automation-runs.test.ts` |
+| 002.11 | `TestPruneRunHistory_TaskGoneRowRemainingIsDeletedNextPass` |
+| 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
+
+## E2E tests
+
+| Flow | AC | File | Project |
+| --- | --- | --- | --- |
+| Turn the limit on, save, reload, see 50 and help text; invalid value blocks save | 001.1, 001.3, 001.4, 001.5, 001.6 | `e2e/tests/automations-run-history-limit.spec.ts` | `chromium` |
+| Limit 2, seed three runs, history page shows the two newest without reload | 002.1, 002.10 | `e2e/tests/automations-run-history-limit.spec.ts` | `chromium` |
+| Phone: controls in order, 44 px targets, no horizontal overflow | 001.7 | `e2e/tests/mobile-automations-run-history-limit.spec.ts` | `mobile-chrome` |
+
+## Work orders
+
+- [ ] [Task 01: Run history limit setting](task-01-run-history-limit-setting.md)
+- [ ] [Task 02: Prune excess runs](task-02-prune-excess-runs.md)
+- [ ] [Task 03: Editor field and pruned refresh](task-03-editor-field-and-refresh.md)
+- [ ] [Task 04: E2E and public docs](task-04-e2e-and-docs.md)
+
+Dependency order: 01, then 02 and 03 (parallel-safe), then 04.
+
+## Verification results
+
+Pending.
+
+## Risks
+
+- A run whose task deletion is refused (for example a workspace the task
+  service will not delete without discard consent) stays above the limit and is
+  retried on every recorded run, logging a warning each time.
+- Visible Kanban tasks the user still uses are deleted once their run ages out,
+  unless a session is starting or running. The help text is the only warning,
+  by user decision.
+- The first recorded run after enabling a low limit on a long history deletes
+  many tasks in one background pass; the pass is per run and cancellable, but
+  task deletion is the slow step.
+- The storeconformance upgrade fixtures may need the new column; run the
+  conformance suite in Task 01.

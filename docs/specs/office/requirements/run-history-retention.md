@@ -265,10 +265,9 @@ both supported engines, including where the schema differs between them.
 Each exclusion below is a decision, not an oversight.
 
 - **Automation run history (`automation_runs` and its tables).** Owned by the
-  automation system, and its published contract is that history is removed only
-  by an explicit per-run or delete-all action. It has the same unbounded-growth
-  gap and needs its own requirement; changing it here would silently break a
-  documented promise.
+  automation system. Its opt-in count limit is
+  [automation run history limit](automation-run-history-limit.md); this
+  document does not change it.
 - **`office_activity_log`, inbox dismissals, and approval rows.** The
   [inbox requirement](inbox.md) already states these accumulate indefinitely and
   excludes activity-log retention. Reopening it belongs to that contract.
