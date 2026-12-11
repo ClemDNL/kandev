@@ -258,18 +258,22 @@ by explicit delete-all or automation/workspace deletion. Individual manual
 run deletion does not create one.
 
 The existing unscoped delete-all resets history-backed dedup on a nonempty
-history. On a genuinely empty history, the workspace-authorized run-list
-response exposes only `can_reset_pruned_dedup` (a boolean), never keys or
-receipt counts. The editor offers **Reset trigger deduplication** only in the
-empty **All** view with that boolean true. Confirm through the ordinary
+history. Keep the legacy `automation.runs.list` array unchanged. Extend its
+existing opt-in `page` and per-automation retry-history envelopes with the
+authorized boolean `can_reset_pruned_dedup` when history is globally empty
+and receipt-only reset is available. Never expose receipt keys or counts.
+The editor offers **Reset trigger deduplication** only in the empty **All**
+view with a fresh true value. Confirm through the ordinary
 destructive settings dialog/drawer, explaining that previously processed
 deliveries may run again. This is separate from opting into retention.
-Send an explicit receipt-only mode on the unscoped delete-all action.
-Reauthorize and recheck total history emptiness under the automation row
-fence. If a replacement run has appeared, return a conflict and refresh;
-never delete it. Clear only history-backed receipts in this mode, notify
-the current workspace and refresh the projection. Do not remove tasks,
-continuations, queue state, or independent webhook receipts.
+Send dedicated WS action `automation.runs.reset_pruned_dedup`. Never encode
+this as an option on delete-all and never fall back to delete-all: old
+backends must reject the unknown action, including after a client reconnects
+with a reset dialog open. The dedicated handler reauthorizes and rechecks
+total history emptiness under the automation row fence. If a replacement run
+has appeared, return a conflict and refresh; never delete it. Clear only
+history-backed receipts, refresh the projection, and leave tasks,
+continuations, queue state, or independent webhook receipts unchanged.
 
 Plugin webhooks dedup separately by binding and body digest in their durable
 webhook ledger with a seven-day expiry. The run's generated plugin receipt ID
@@ -291,6 +295,14 @@ for no fallback. When a retained first attempt is deleted manually, do not
 populate this field; a missing attempt with no prune fallback still matches
 the old empty key. Do not backfill from live rows and do not repopulate on
 manual deletion. Leave unresolved admission/retry operations in place.
+
+Both `ListRetryHistory` and `ListWorkspaceRetryHistory` page only groups
+with retained attempts. Derive the scoped visible group IDs from retained
+retry-run rows, with indexes on the run scope/group association as needed.
+Use that same relation for page selection and high-water so empty terminal
+groups do not consume slots or issue per-group reads. Keep tombstones needed
+for replay even when not visible. Preserve the existing group ordering and
+cursor encoding for retained groups.
 
 ## Failure and recovery
 
@@ -319,6 +331,13 @@ or another guarded read owns the run store, retain one invalidation and
 refresh after it settles; never overwrite its optimistic reconciliation or
 restore. Carry a pending invalidation in the per-automation store until the
 matching read starts so unmount/remount during deletion does not lose it.
+After successful individual deletion (including status-filtered deletion),
+invalidate reset availability. When optimistic deletion empties the local
+view, fetch the authoritative page envelope even if no notification arrived.
+Run that read through the same scoped mutation/read guards. Keep reset
+hidden until a successful current read establishes both global emptiness
+and receipt availability; an error or replacement row cannot leave it
+enabled from the previous snapshot.
 
 ## Frontend
 

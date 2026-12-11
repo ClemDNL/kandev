@@ -71,8 +71,9 @@ document the setting in the public automation guide.
   between saving the setting and recording a new run.
 - Upgrade directions cover both engines, identify the old credential/restart
   fence, and distinguish disabling the policy from restoring deleted data.
-- Document singleton cleanup custody and the retained SSH bytes that may
-  require retry if a workspace becomes dirty or unavailable.
+- Document singleton cleanup custody, separate opt-in for SSH reclaim,
+  and that dirty or unverifiable SSH workspaces delay cleanup rather than
+  granting discard consent.
 
 ## ASCII UI preview
 

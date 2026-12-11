@@ -42,9 +42,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   consume it after reconciliation. Test successful and failed delete, stale
   response order, and remount while deletion owns the store.
 - Project the confirmed receipt-only reset in `RunsSection` from the
-  authorized empty-All response. Reuse the existing settings confirmation
-  surface, use the receipt-only action, and refresh after success or a
-  raced-history conflict. No reset in an empty filtered view.
+  authorized empty-All page envelope. Use the dedicated reset action with no
+  delete-all fallback, and refresh after success or a raced-history conflict.
+  Final successful per-row delete re-reads authoritative availability without
+  a notification. Test filters, failed reads, and concurrent replacement.
 - Copy in every supported locale.
 
 ## Out of scope

@@ -70,6 +70,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   the old empty-key fallback, explicit empty first attempts, and nonempty keys.
   Test plugin body replay inside its TTL after prune and delete-all, and
   unchanged post-expiry behavior using a controlled clock.
+  On both engines, assert retry history page/cursor/high-water with many
+  attempt-less terminal groups and a bounded retained run set; no group
+  hydration for empty groups and no deletion of replay tombstones.
 - Only an idle, authorized, exclusively owned automation task can be jointly
   deleted with its run. A late start or task binding cannot cross the
   reservation. Prove concurrent firing still works while teardown is stalled;
@@ -110,11 +113,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   connection while the owner is blocked after claim and during removal.
   Prove only the process-lifetime custodian can reset jobs; after its exit
   a successor drains the job without another firing. Check a mismatched home.
-  Exercise SSH-only clean/dirty/unavailable targets and a late probe refusal
-  that clears after restart; dirty files are never discarded.
+  Exercise SSH-only targets: clean with opt-in on/off or unknown, known
+  absence, dirt/unreachable, clean replacement at the same path, late stash
+  and unpublished commits, and crash after removal before persistence.
+  Preserve the replacement and recover a verified absent original on restart.
   Exercise the empty-history receipt reset endpoint: scoped boolean only,
   authorize the unscoped reset, reject a raced new run, preserve task pointers,
   and leave plugin webhook TTL isolation intact.
+  Exercise the real prior dispatcher when a new client sends the dedicated
+  reset action against nonempty history; assert no run, task or pointer is
+  touched, and keep the legacy run-array and delete-all contracts unchanged.
 
 ## Verification
 

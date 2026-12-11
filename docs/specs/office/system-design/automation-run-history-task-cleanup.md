@@ -40,10 +40,13 @@ It uses the task system's existing cleanup queue without adding a second queue.
   preflight without discard consent.
   Before deleting an SSH-backed task, verify each SSH task directory in the
   prepared inventory with a read-only ownership and cleanliness probe,
-  including SSH-only tasks without a local worktree row. Require positive
-  clean/owned evidence for a present directory, or authoritative absence.
-  Dirty, unreachable, unsafe path, or unverifiable results before commit
-  retain both task and run. Do not infer consent from opting into retention.
+  including SSH-only tasks without a local worktree row. A present directory
+  requires recorded launch-time SSH profile reclaim opt-in, proven task and
+  directory incarnation ownership, and a clean verdict. If the owned
+  location is verifiably absent, no directory needs reclaim permission.
+  Disabled/unknown consent for a present directory, dirt, safety refusal,
+  or unverifiable evidence keeps both records. Automation retention does
+  not grant SSH reclaim permission.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -170,16 +173,38 @@ that a teardown did not start. Test with two PostgreSQL connections and
 competing backend startup while the first owner is blocked after claim
 and inside teardown; only after the old owner exits may startup recover.
 
-After commit, repeat the no-discard SSH safety check at removal. A late
-dirty or failed probe can leave workspace bytes behind even though the
-records are gone. Map `dirty_worktree` and `probe_failed` to non-success,
-retryable cleanup outcomes for retention jobs; persist the original target
-identity and completed phases. Retry with bounded backoff on restart and
-during operation without another firing or force-discard. Keep unresolved
-targets pending and observable rather than marking them succeeded or losing
-their inventory to an attempt limit. Report success only when every owned
-target was removed or verified absent. Do not reinterpret ordinary/manual
-cleanup outcomes or clean up a target whose ownership is now unverifiable.
+For eligible SSH directories, the admitted inventory carries a provider-backed
+incarnation in addition to the route and path. Bind it to the verified host,
+remote parent identity, and a stable task-directory generation recorded when
+that directory was materialized. Verify the same instance at preparation and
+at destructive I/O through an identity-bound provider operation that cannot
+delete a replacement inserted between verification and removal. Do not treat
+a resolved path, a clean Git probe, or a marker read followed by a separate
+path-only removal as ownership. If the provider cannot supply those guarantees
+for an existing directory, retain the task and run. Apply the same proof to
+linked checkout removal and the matching registration; never remove a
+replacement's worktree registration.
+
+On retry, first reconcile any previously accepted provider operation; do not
+repeat while its result is unknown. A verified missing original name under
+the recorded, accessible parent and matching host can settle an absent
+target before Git probing. Distinguish an authoritative missing entry from
+permissions, transport failure, traversal/symlink refusal, or an inaccessible
+parent. A different incarnation at that name must be preserved, not treated
+as the original to remove.
+
+| SSH outcome after commit | Retention cleanup disposition |
+| --- | --- |
+| Original verified removed or absent | Mark that target complete. |
+| Dirty checkout, stash, unpublished commits | Keep target pending. Retry with bounded backoff after safe verdict; do not discard. |
+| Probe/transport/removal failure or unresolved provider result | Keep inventory and progress; retry safe reconciliation with bounded backoff. |
+| Disabled or unknown reclaim consent, shared/replaced directory, unsupported platform, invalid path, or unsupported checkout | Preserve it, surface as blocked with the reason, not removal success. No destructive retry without renewed proof of existing consent, identity, and eligibility. |
+| Unknown verdict | Fail closed; keep inventory and report blocked. |
+
+Never lose original target identity or completed phases at an attempt limit.
+A resumed job needs no new firing. Report success only when every owned
+target is removed or verified absent. Ordinary/manual cleanup keeps its
+existing outcome semantics.
 
 ## Preserve retained usage
 

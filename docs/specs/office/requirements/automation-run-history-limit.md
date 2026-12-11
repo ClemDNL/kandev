@@ -166,6 +166,9 @@ still in progress.
   Keep both records when an SSH workspace is dirty or cannot be verified
   before deletion. If cleanup is refused after commit, do not claim that
   files were removed; preserve retryable cleanup without discarding changes.
+  For a present SSH directory, require the executor's recorded reclaim
+  opt-in and verified original ownership. A replacement at the same path
+  is never eligible for removal.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
   automation matches retry groups or assigns new PR review-request generations.
