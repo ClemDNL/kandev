@@ -223,8 +223,9 @@ From the repository root:
 ## Likely files
 
 - `profiles.yaml` (`e2eTuning`), the CI workflow files, `apps/web/lib/state/slices/session/session-merge.ts`, the ws handlers and the gateway client, and the mock PID file
+- Map the updater `downgrade_blocked_by_active_agents` code to localized copy in all locales in `use-self-update.ts` (see the localization guide).
 - Plumb `cancellation_retryable` through the web session types, `session-merge.ts` and the ws handlers, and enable the idle composer Cancel while it is set (component tests in `chat-input-container` and `chat-input-toolbar`).
-- Web `message.add` callers (`hooks/message-request.ts`, `review/use-send-finding-to-agent.ts`, `kanban/use-plan-actions.ts`, `comments/use-run-comment.ts`, `session/use-request-changes-walkthrough.ts`) handle the `cancellation_in_progress` refusal through the existing error path, and the composer submit with typed content during the fence is refused the same way.
+- Web `message.add` callers (`app/office/tasks/[id]/advanced-panels/chat-panel.tsx`, `components/task/task-changes-panel.tsx`, `components/task/use-review-dialog.ts`, `hooks/message-request.ts`, `review/use-send-finding-to-agent.ts`, `kanban/use-plan-actions.ts`, `comments/use-run-comment.ts`, `session/use-request-changes-walkthrough.ts`) handle the `cancellation_in_progress` refusal through the existing error path, and the composer submit with typed content during the fence is refused the same way.
 - `apps/backend/internal/task/handlers/task_session_summary_projection.go`, `apps/backend/internal/backendapp/boot_state_task_detail.go`
 - `apps/backend/cmd/mock-agent/main.go`
 - `apps/backend/cmd/mock-agent/ignore_cancel.go` (new)

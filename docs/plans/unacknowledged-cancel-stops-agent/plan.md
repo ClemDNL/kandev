@@ -41,7 +41,7 @@ the [cancelled-turn design](../../specs/tasks/system-design/workflow-cancelled-t
 The intended behavior was missing from requirements. Criterion 001.1 says that
 a cancelled turn stops, but the failure modes allowed escalation to reconcile
 locally without stopping a working agent. This package adds
-REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.10) and
+REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.12) and
 amends the escalation failure mode to reference it. The
 [exact stop design](../../specs/tasks/system-design/unacknowledged-cancellation-stop.md)
 extends the shared cancellation coordinator.
@@ -364,6 +364,8 @@ Round 42 (reviewed `487e8e8508`, zero consecutive clean reviews): two PostgreSQL
 
 Round 43 (reviewed `c5c0c65590`, zero consecutive clean reviews): REQ-002 moved to its own requirement file with AC-002.11 and .12, a closed token-kind set, flag-off re-admission on live streams, fake-leaf terminals, the restore cause range and anchors, ADR wording and env identities.
 
+Round 44 (reviewed `c3939d40e8`, zero consecutive clean reviews): REQ-001 escalation text scoped to unqualified launches, flag-off re-admission only at stream boundaries, AC-002.12 as diagnostics, a typed localized updater error, enumerated refusals and the token-client Stop, draft-write fallback, summary-pair handling, AC classification.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -383,7 +385,7 @@ end-to-end assertions need both.
 - Agents that settle cancellation in more than 3 seconds now restart on their
   next prompt. This is the selected trade-off. Watch the WARN log for
   frequency.
-- Every cancel on a qualified launch, acknowledged or not, adds the intent draft, peer prepare-pin, arm CAS, outcome persistence and finalization round trips. An SQL intent-write failure makes that turn uncancellable (retryable cancel error, session Stop is the escape), while an unavailable proof store falls back to legacy cancel.
+- Every cancel on a qualified launch, acknowledged or not, adds the intent draft, peer prepare-pin, arm CAS, outcome persistence and finalization round trips. An SQL intent-draft write failure or an unavailable proof store falls back to legacy cancel, since nothing has been sent to the peer.
 - The Cancelling control lasts through process stop and guarded settlement.
   Forced stops took 3 to 21 seconds in the retained logs. The 15s UI request
   timeout does not override authoritative backend progress.

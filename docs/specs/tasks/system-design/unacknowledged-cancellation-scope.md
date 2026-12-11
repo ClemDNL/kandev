@@ -74,7 +74,7 @@ Intents and pin-finalization obligations live only in a keyed table (installatio
 
 ## Projection revisions
 
-Every change to the cancellation tuple, including the retryable bit and epoch rebasing, increments the revision. Retryable becomes true when settlement fails after early idle or recovery is pending; false when settlement, supersession or finalization completes. Within one backend epoch the client accepts only a higher revision; an equal revision must carry an identical tuple. The authoritative new-epoch snapshot may replace it at a lower revision. A stale REST or hydration response at the same revision cannot re-enable or hide Cancel.
+Every change to the cancellation tuple, including the retryable bit, increments the revision. Retryable becomes true when settlement fails after early idle or recovery is pending; false when settlement, supersession or finalization completes. Within one backend epoch the client accepts only a higher revision; an equal revision must carry an identical tuple. The authoritative new-epoch snapshot may replace it at a lower revision. A stale REST or hydration response at the same revision cannot re-enable or hide Cancel.
 
 ## Unacknowledged outcome sentinel
 
@@ -126,7 +126,7 @@ Two layers enforce it. First, agentctl is the real choke point: on a pinned inst
 
 ## Deletion, archive and reset outcome
 
-A refused session, task, workspace, archive or reset operation returns a typed `cancellation_in_progress` conflict: every WS and HTTP boundary maps it to the `CONFLICT` code with `cancellation_in_progress` as the detail code (never `INTERNAL_ERROR` with raw text), and the UI shows it through the existing localized error path with no new control or copy. The escape is the authorized session Stop, which supersedes the intent and releases the guard. If exit proof can never be obtained, Stop supersession still proceeds and states that process exit is unverified. In the pin-finalization-only state, Stop's teardown first finalizes the pin through the release handshake; if the authorized Stop removes the controller first, the supersession record retires the obligation.
+A refused session, task, workspace, archive or reset operation returns a typed `cancellation_in_progress` conflict: every WS and HTTP boundary maps it to the `CONFLICT` code with `cancellation_in_progress` as the detail code (never `INTERNAL_ERROR` with raw text), and the UI shows it through the existing localized error path with no new control or copy. The escape is the authorized session Stop, which supersedes the intent and releases the guard. If exit proof can never be obtained, Stop supersession still proceeds and logs that process exit is unverified (diagnostic only, no new copy). In the pin-finalization-only state, Stop's teardown first finalizes the pin through the release handshake; if the authorized Stop removes the controller first, the supersession record retires the obligation.
 
 ## Restore and in-app update
 

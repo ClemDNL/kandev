@@ -20,9 +20,9 @@ This requirement extends [cancelled turn completion](workflow-cancelled-turn-com
 
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or a prompt or cancel write is fenced as broken, not on lost completion alone. ACP v2
-and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8 and
-002.10 apply to qualified launches (standalone, contained, exact-stop flag on)
-and preserve the workspace and sibling executions.
+and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8, 002.10 and
+002.12 apply to qualified launches (standalone, contained, exact-stop flag on)
+and preserve the workspace and sibling executions; 002.11 is installation-wide.
 
 #### Acceptance criteria
 
@@ -55,10 +55,12 @@ and preserve the workspace and sibling executions.
   composers shall show the existing cancelling state until the stop and
   reconciliation finish, then the idle composer, with no new control or copy.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
-  cancellation is unfinished, deleting, archiving, resetting, rebinding, internally
-  restarting or restoring its session, task, workspace or installation shall be
-  refused as cancellation in progress; UI session or task Stop lifts it; agent.stop, MCP and
-  the external API stops do not.
+  cancellation is unfinished, deleting, archiving, resetting context or
+  environment, rebinding, restarting the agent process or switching its model,
+  restoring a backup or factory resetting shall be refused as cancellation in
+  progress; backend restart and strict upgrade are allowed and settle through
+  recovery. An authenticated user session or task Stop over the stop actions
+  (UI or token client) lifts it; agent.stop, MCP and external API stops do not.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
   peers keep the existing cancel and escalation without regression.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10:** Exact stop also ends contained
@@ -66,11 +68,11 @@ and preserve the workspace and sibling executions.
 
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.11:** While any protected
   stream is live or undrained, downgrade-type in-app updates shall be refused
-  with "stop agents and drain"; strict upgrades proceed, and an explicit
+  with a typed, localized "stop agents and drain" error; strict upgrades proceed, and an explicit
   operator override forfeits the unfinished state.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.12:** Session or task Stop
-  may supersede an unfinished cancellation and shall report that process exit
-  is unverified when it could not be proven.
+  may supersede an unfinished cancellation and shall record in the backend
+  log that process exit is unverified when it could not be proven.
 
 Passthrough and pre-send disconnect keep their behavior.
 See the [exact stop](../system-design/unacknowledged-cancellation-stop.md) and
