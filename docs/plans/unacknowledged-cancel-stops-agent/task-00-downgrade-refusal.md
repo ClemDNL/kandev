@@ -70,6 +70,7 @@ From the repository root:
 ## Likely files
 
 - `apps/backend/internal/persistence/provider.go`, `apps/backend/internal/maintenance/run.go`, `apps/backend/internal/task/inventoryrepair/apply.go`
+- `apps/backend/internal/launcher/maintenance_database.go` (add the `accept-downgrade` target)
 - `apps/backend/internal/task/repository/sqlite/`
 
 ## Results

@@ -16,6 +16,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7
+  - AC-UI-CANCEL-TURN-PROGRESS-001.12
   - AC-UI-CANCEL-TURN-PROGRESS-001.14
   - AC-UI-CANCEL-TURN-PROGRESS-001.15
 system_design:
@@ -111,6 +112,7 @@ that now take the stop path, and document the outcome.
   design, test seam) and are routed to every shard; a bare container has no
   delegation evidence and is not a CI option.
 - Every stop-path re-run (resilient-output-delivery desktop and mobile, queue-admission-reliability and the listed cancel-hold specs) asserts the captured process exited, so a fallback to legacy cancel fails. The fake leaf is global under the e2e environment.
+- Also re-run the journal and delivery specs (`tests/session/durable-stream-recovery`, `durable-record-recovery`, `delivery-retention`, `pruned-delivery-recovery`, `fresh-start-submission-recovery`, `history-continuation-recovery`, `session-stream-overload-isolation`, `delivery-storage-diagnostics`, their mobile variants and `tests/chat/send-now-not-delivered`) on the qualified profile, and once on an unqualified profile (fake leaf off) in one extra shard so the legacy ACK path keeps browser coverage.
 - Public docs also say exact stop ends the agent's earlier background workloads.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
   or prod): a fake-leaf switch (still kills and proves exit of the mock process tree; honored only under the e2e environment in backend and agentctl), a settlement-hold file barrier, a post-idle settlement failure
@@ -202,6 +204,7 @@ From the repository root:
 
 ## Likely files
 
+- `profiles.yaml` (`e2eTuning`), the CI workflow files, `apps/web/lib/state/slices/session/session-merge.ts`, the ws handlers and the gateway client, and the mock PID file
 - `apps/backend/cmd/mock-agent/main.go`
 - `apps/backend/cmd/mock-agent/ignore_cancel.go` (new)
 - `apps/backend/cmd/mock-agent/ignore_cancel_test.go` (new)

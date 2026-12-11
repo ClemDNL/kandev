@@ -85,7 +85,9 @@ supersede an in-flight turn cancel and keeps its existing outcome.
   the next prompt could still be delivered into the abandoned turn.
 - **Lengthen the cancellation grace before escalating.** Rejected because it
   delays every unresponsive cancel without proving that the agent stopped. An
-  agent that ignores `session/cancel` continues regardless of the grace.
+  agent that ignores `session/cancel` continues regardless of the grace. The
+  cost of the current grace is that a slow but compliant agent loses its
+  background work; that false positive is accepted.
 - **Fix the provider's cancel handling.** Kandev cannot rely on every ACP agent
   honoring `session/cancel` during every tool. Provider fixes remain welcome
   and reduce how often the stop path runs.

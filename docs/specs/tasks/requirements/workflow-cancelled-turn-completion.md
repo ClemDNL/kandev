@@ -35,12 +35,11 @@ Delivery is tracked in the [queued-prompt pause fix package](../../../plans/queu
 
 ### REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002: Unacknowledged cancellation halts the agent
 
-**Intent:** A cancellation the agent does not acknowledge must still end its
-work: a cancelled turn must not keep changing the workspace, return the session
-to running, or receive the next prompt.
+**Intent:** An unacknowledged cancellation must still end the agent's work: no
+more workspace changes, no return to running, no next prompt.
 
 **User story:** As a user who stops a turn, I want the agent to stop even if it
-ignores the cancel, so my next message goes to a fresh turn.
+ignores the cancel.
 
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or its prompt write is fenced as broken. Lost completion alone is not one. ACP
@@ -53,15 +52,15 @@ preserve the workspace and sibling executions.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1:** When a turn
   cancellation is unacknowledged or the peer fences a broken write, the
   system shall stop that agent execution's process before settlement, for
-  every source reaching the shared cancellation operation: the composer, Send
-  now, clarification, peer interrupt, workflow reset, watchdog, coordinator,
-  plugin and continuation cancels.
+  every source reaching the shared cancellation operation (composer, Send now,
+  clarification, peer interrupt, workflow reset, watchdog, coordinator, plugin,
+  continuation).
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2:** When that stop
   succeeds, the system shall settle the session as `WAITING_FOR_INPUT`, close
-  only the captured turn, record the existing cancellation status message at
-  most once, keep queued messages parked, apply the existing cancellation
-  workflow policy, and retain the session's resume identity (reset clears it).
-  It shall not mark the session `CANCELLED` or `FAILED`.
+  only the captured turn, record the cancellation status message at most once,
+  keep queued messages parked, apply the cancellation workflow policy, and
+  retain the resume identity (reset clears it), not marking the session
+  `CANCELLED` or `FAILED`.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3:** After stop, the next
   prompt shall resume the same session through normal delivery admission.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4:** After a turn
@@ -70,8 +69,8 @@ preserve the workspace and sibling executions.
   `IN_PROGRESS`, complete the turn or settle the session, and no prompt or
   steer shall be dispatched into it, before confirmed stop and after restart.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5:** When a turn
-  cancellation is acknowledged, the system shall keep the agent process running
-  and settle the cancellation as before.
+  cancellation is acknowledged, the agent process keeps running and the
+  cancellation settles as before.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6:** When stopping the agent
   process fails or cannot be confirmed, including while another teardown of
   the same execution is in progress, the cancellation shall fail, its pending
@@ -85,9 +84,11 @@ preserve the workspace and sibling executions.
   task or workspace shall be refused as cancellation in progress; Stop lifts it.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
   peers keep the existing cancel and escalation without regression.
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10:** Exact stop also ends the
+  agent's contained background work, reconciled as terminated or unknown.
 
-Passthrough and pre-send disconnect keep their existing behavior. Session
-and task Stop may supersede cancellation without claiming it succeeded.
+Passthrough and pre-send disconnect keep their behavior. Session and task
+Stop may supersede cancellation without claiming it succeeded.
 See the [exact stop](../system-design/unacknowledged-cancellation-stop.md) and
 [scope](../system-design/unacknowledged-cancellation-scope.md) designs.
 

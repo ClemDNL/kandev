@@ -128,6 +128,7 @@ returns the joined not-acknowledged error.
 | Installation-owned finalization and leaf-exit receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
+| Protected-stream record (retired state), set at admission and cleared at SQL final seal and retirement | task repository (WO-02) | Part of the keyed obligation migration; drives the marker predicate |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream with unreleased frames exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only fake-leaf switch, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
@@ -197,7 +198,7 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
-| Ordinary standalone delivery, no cancellation | Cumulative ACK | Proof-required: release stops at unproven terminals; submissionless terminals write evidence | WO-02 delivery tests |
+| Ordinary qualified (contained) standalone delivery, no cancellation | Cumulative ACK | Proof-required: release stops at unproven terminals; submissionless terminals write evidence | WO-02 delivery tests |
 | Uncontained standalone launch (no delegation, wrapper, adopted, macOS, Windows) | Legacy cancel | Unchanged; no intent; the incident remains possible | WO-02 unqualified-containment test |
 | Qualified standalone launch | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
 | Docker, Kubernetes, SSH, Sprites, plugin runtimes | Existing escalation | Unchanged; no intent, pin or exact stop | WO-02 unqualified-runtime test |
@@ -319,6 +320,8 @@ Round 22 (reviewed `2af4aebc5c`, zero consecutive clean reviews): durable leaf-e
 Round 23 (reviewed `d4feb39797`, zero consecutive clean reviews): one survival-off shutdown rule, boot-ID bound exit proof, a receipt-before-removal sweep, a driver-agnostic downgrade override, factory reset coverage, verification selectors and the armed-phase outcome.
 
 Round 24 (reviewed `350b5d36e9`, zero consecutive clean reviews): ACP SDK fork cancellation producers and the RPC-ID seam, background-work consequence, a global e2e fake leaf with exit assertions, and unpinned generic stop unchanged.
+
+Round 25 (reviewed `d52a6a47b6`, zero consecutive clean reviews): typed shutdown authority, the synthetic wakeup quarantine branch, a SQL-computable marker predicate, a background-work criterion and weighed ADR cost, E2E delivery coverage on both profiles, UI Restart, traceability and gating.
 
 ## Dependency order
 

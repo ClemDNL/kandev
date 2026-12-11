@@ -111,6 +111,7 @@ unacknowledged work fenced against new dispatch and stale projection.
   marker; the submission stays live or `interrupted_unknown` until exact reap.
 - Define `lifecycle.ErrCancelNotAcknowledged` as in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md#unacknowledged-outcome-sentinel).
 - Bump the `kdlbs/acp-go-sdk` fork (`go.mod` replace): per-connection option suppressing SDK-originated `session/cancel` and `$/cancel_request`, pending-entry retention and a reader-level terminal observation hook. Pin RPC IDs in a wrapper writer at `peerInput`.
+- In `cancelAgentExecution`, the `finished==nil && !dispatchOnly` branch (wakeup-driven turns with no backend `promptFinished`) must consult the captured synthetic binding and route a committed timeout or `write_broken` to quarantine plus `ErrCancelNotAcknowledged`, not return nil.
 - Provide the test-only fake containment leaf (see the scope design's test seam); only the cgroup probe and fork-race tests need a real delegated cgroup.
 - Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge) and only for a contained process generation.
 - agentctl refuses reclaim, shutdown and destructive calls for a pinned
@@ -136,6 +137,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestManager_CancelAgent_DispatchNotAcknowledgedMarksExecution` | `manager_interaction_dispatch_cancel_test.go` (fixture option `cancelNotAcknowledged`) | Same as the first row |
 | `TestManager_CancelAgent_DispatchNotAcknowledgedOwnershipLostIsUnmarked` | `manager_interaction_dispatch_cancel_test.go` | A successor that took ownership must get `ErrPromptActivityNotOwned`, no sentinel, and no flag |
 | `TestExactCancelCommittedTimeoutSurvivesSDKReturn` | `adapter_prompt_cancel_test.go`; real ACP connection | Provider never responds; local waiter exits first and cannot turn the committed timeout into acknowledgement |
+| `TestUnacknowledgedCancelSyntheticWakeupQuarantines` | `manager_interaction_cancel_test.go` + real ACP | RED at base: an ignored cancel of a synthetic wakeup turn returns nil today; it must quarantine and return the sentinel |
 | `TestExactCancelNoSDKOriginatedCancels` | real ACP connection | After a committed timeout and after the OpenCode diagnostic end, the wire carries zero SDK-originated `session/cancel` and `$/cancel_request` frames and the pending entry is retained until exact retirement |
 | `TestExactCancelLostReplyRetainsOutcome` | `server/api` WS integration | Drop the timeout reply, reconnect after local prompt release; query/retry finds the same outcome and provider receives one cancel |
 | `TestExactCancelRejectsReplacementBeforeAdapterSelection` | `server/api` WS integration (non-journal ACP) | Delayed request cannot notify a replacement even if it reuses the same instance and prompt number |

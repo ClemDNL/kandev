@@ -17,6 +17,9 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10
+  - AC-UI-CANCEL-TURN-PROGRESS-001.9
+  - AC-UI-CANCEL-TURN-PROGRESS-001.13
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-004.1
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-005.4
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-007.2
@@ -175,6 +178,7 @@ every cancellation source.
 - Factory reset (`runFactoryReset`) refuses with `cancellation_in_progress` while any intent or obligation exists; otherwise it clears the intent store, marker and control-state receipts together and leaves no pinned peer.
 - Leaf-exit receipts: pin-aware `instance.Manager.Shutdown`, stop-exact and generic stop `cgroup.kill`, prove and write the typed receipt before removing the leaf; owner identity, orphan rules and the phase settlement table follow the scope design.
 - Stop supersession is a state of the keyed obligation entry; generic and superseding teardown of a generation bound to a pin or intent (including a superseded one) also `cgroup.kill` the leaf; unpinned contained generations keep the existing generic stop.
+- Mint the typed shutdown authority only in `StopAllAgents` and the shutdown coordinator; reject or normalize reserved reason strings at WS/REST stop; the UI Restart Stop leg supersedes (handler test).
 - Reconcile the background-work projection after exact stop as terminated or unknown, never live (scope design).
 - Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
 - Pin the `ResetAgentContext` refusal to the user entry only; the workflow-reset continuation is exempt.
@@ -207,6 +211,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
 | `TestFactoryResetRefusesWithCancellation` | Refuses while an intent exists; otherwise clears intent store, marker and receipts |
+| `TestExactAgentStopShutdownAuthority` | A `session.stop` with reserved reason `backend shutdown` cannot take the shutdown-detach path or leave the leaf alive after supersession; web Restart's Stop leg supersedes |
 | `TestExactAgentStopReconcilesBackgroundWork` | A prior-turn background workload in the leaf is reported ended or unknown after exact stop, not live |
 | `TestExactAgentStopSurvivalOffCheckpoints` | Survival off explicit in every case, plus a simulated host reboot (changed boot ID is proof) and a sweep that must write the receipt before removing a bound leaf: graceful restart and backend crash at draft, armed, timeout-before-stop, reap-before-SQL and settled-before-retirement. The next launch finds the leaf-exit receipt or a matching empty leaf and settles per the phase table; no success for an unarmed draft |
 | `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen with survival off and a backend crash: the controller dies and the next launch settles with the leaf-exit receipt; unreadable or mismatched evidence cannot reclaim. With survival on the pinned peer survives while unrelated instances stop |
@@ -273,7 +278,7 @@ From `apps/backend`:
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|TestExactCancelUnqualifiedContainment|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
     go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket ./internal/system/database -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot|TestFactoryResetRefusesWithCancellation' -count=1
-    go test -c -race -o /tmp/process.test ./internal/agentctl/server/process
+    go test -c -race -o /tmp/process.test ./internal/agentctl/server/process   # real-cgroup tests skip unless KANDEV_REQUIRE_CGROUP_TESTS=1, where they fail without delegation
     sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) /tmp/process.test -test.run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -test.count=1
     go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1
     go run ./cmd/sqlguard ./internal
@@ -324,7 +329,7 @@ From the repository root:
 - `apps/backend/internal/orchestrator/event_handlers_workflow.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow_reset_quiescence_test.go`
 
-- `apps/backend/internal/agentctl/server/process/` (cgroup probe and leaf creation at launch), `apps/backend/internal/launcher/service.go` (`Delegate=yes`), `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
+- `apps/backend/internal/launcher/maintenance_database.go`, `apps/backend/internal/agentctl/server/process/` (cgroup probe and leaf creation at launch), `apps/backend/internal/launcher/service.go` (`Delegate=yes`), `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
 - `apps/backend/internal/backendapp/agentctl.go`, `apps/backend/internal/backendapp/helpers.go`
 - `apps/backend/internal/gateway/websocket/client.go`, `apps/backend/internal/task/dto/cancellation_pending.go`
 - `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`
