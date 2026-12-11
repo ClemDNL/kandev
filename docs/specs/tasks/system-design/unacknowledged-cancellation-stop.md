@@ -303,8 +303,10 @@ delivery-projection writes. Effects already committed before the Stop won are
 not repeated or rolled back. Preserve the authorized Stop's existing
 `CANCELLED`/task outcome and recovery semantics; retain its supersession record
 in the keyed obligation entry (a superseded state), outside any inventory row
-that generic teardown deletes. For a generation bound to a pin or intent (including a superseded one),
-generic and superseding teardown also `cgroup.kill` the leaf. It is enough to resolve the losing cancellation
+that generic teardown deletes. For a pinned generation (including a superseded one), only token-bearing
+supersession and forfeit, in-process `Manager.Shutdown` and the reclaim,
+deadline and duplicate stops `cgroup.kill` the leaf; a token-less generic stop
+is refused or deferred by agentctl. It is enough to resolve the losing cancellation
 after restart or peer removal without fabricating a reap receipt, delivery
 settlement, or permission to replay. If Stop's cleanup fails, the Stop
 owner retains its existing recovery obligation; do not restart the losing

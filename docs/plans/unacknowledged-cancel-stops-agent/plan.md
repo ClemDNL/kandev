@@ -354,6 +354,8 @@ Round 37 (reviewed `e56ba91652`, zero consecutive clean reviews): the flag gates
 
 Round 38 (reviewed `dab4739177`, zero consecutive clean reviews): pinned instances stop through the leaf-receipt path instead of deferring, messages during the fence are rejected not parked, projection inputs without the tuple never change cancellation fields, the flag has a name, a self-escaping-process limit, and a legacy shard. Layering: the single WO-01+WO-02 merge is delivered as four reviewable commit layers (lifecycle quarantine and exact-identity stop; durable intent and restart recovery; containment, receipts and pins; marker, epochs, restore, reset and updater). They cannot ship separately because a quarantine without the stop leaves a session stuck, and each layer carries its own regressions.
 
+Round 39 (reviewed `98a1a2084b`, zero consecutive clean reviews): fence-time queue admission kept for MCP and external sends, stall specs split by qualification, one rule for token-less generic stop of a pinned generation, the epoch log in `kandev_meta` rows, a renamed test.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's

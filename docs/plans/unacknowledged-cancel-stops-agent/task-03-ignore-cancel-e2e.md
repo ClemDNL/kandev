@@ -166,7 +166,7 @@ Timeout/stop-path guards use the default 3s join and a longer hold:
 - `tests/chat/queue-admission-reliability.spec.ts` (lost accepted Quick Chat
   response case; its mobile variant does not cancel).
 
-Stall specs (`tests/session/stall-notice-recovery.spec.ts` and mobile): the uncertain variant cancels through the stall notice and then kills the runtime child, which now settles through exact reconciliation (`WAITING_FOR_INPUT`, no failure, no uncertain `agent_delivery_recovery`). Rewrite that expectation and keep the uncertain-recovery coverage by killing the child without a prior cancel.
+Stall specs (`tests/session/stall-notice-recovery.spec.ts` and mobile): the uncertain variant cancels through the stall notice and then kills the runtime child, which now settles through exact reconciliation (`WAITING_FOR_INPUT`, no failure, no uncertain `agent_delivery_recovery`). Keep the original uncertain assertions on the `forceUnqualified` shard and add separate qualified-path tests (desktop and mobile) for the new `WAITING_FOR_INPUT` outcome (fences design).
 
 Acknowledged/same-process guards:
 
