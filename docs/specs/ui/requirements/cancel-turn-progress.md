@@ -38,6 +38,9 @@ Cancelling an agent turn can outlive the chat component or browser page that sta
   the authoritative cancellation snapshot shall replace the previous backend's
   progress even with a lower revision. Retired backend updates shall not
   override recovery progress or completion in the already-open composer.
+- **AC-UI-CANCEL-TURN-PROGRESS-001.15:** If exact cancellation is retryable
+  after the session becomes input-ready, the existing control shall offer
+  retry even though the session is not working.
 
 ## Design and implementation
 
@@ -95,7 +98,8 @@ Cancellation progress is a backend runtime projection keyed by task-session ID:
   `{ "session_id": string }`. Its success/error response continues to describe the completed
   cancellation attempt; request authorization and error codes do not change.
 - Boot, REST, session-subscription snapshots and `session.cancellation_changed`
-  carry `cancellation_pending`, `cancellation_revision` and `cancellation_epoch`.
+  carry `cancellation_pending`, `cancellation_retryable`,
+  `cancellation_revision` and `cancellation_epoch`.
   Revisions order updates only within one backend epoch. The current
   authenticated session subscription establishes epoch changes for connected
   clients; delayed snapshots or events from a retired epoch cannot overwrite it.

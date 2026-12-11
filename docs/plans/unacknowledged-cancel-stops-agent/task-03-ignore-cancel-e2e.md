@@ -17,6 +17,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7
   - AC-UI-CANCEL-TURN-PROGRESS-001.14
+  - AC-UI-CANCEL-TURN-PROGRESS-001.15
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/ui/system-design/cancel-turn-progress.md
@@ -93,6 +94,11 @@ that now take the stop path, and document the outcome.
   multiple earlier cancels: before restart use a high revision, then verify
   recovered pending and its lower-revision clear without reload. Hold/release
   an old transport input to prove it cannot overwrite either new projection.
+- On the real gateway hold the new epoch snapshot after sampling pending,
+  deliver its newer live clear first, then release the older snapshot.
+  Both composers must finish settled. Also inject a post-idle settlement
+  failure and prove the same enabled Cancel control retries the exact
+  intent and a follow-up is delivered once, without restarting.
 - Public docs: add one sentence to the cancellation paragraph in
   `docs/public/agents-and-profiles.md` (section "Handle a quiet agent turn").
   It says that if the agent does not stop within a few seconds, Kandev stops the

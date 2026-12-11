@@ -16,21 +16,9 @@ This section implements REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.
 The [unacknowledged cancellation decision](../../../decisions/2026-12-08-unacknowledged-cancel-stops-agent.md)
 records why Kandev stops the process instead of observing it.
 
-### Current failure
-
-agentctl's `Adapter.Cancel` sends `session/cancel`, then waits the prompt-cancel
-join timeout (3 seconds by default) for the in-flight `session/prompt`. On
-timeout it ends the turn locally, releases its prompt gate, and returns
-`ErrTurnCancelNotAcknowledged`. `cancelAgentExecution` then escalates through
-`escalateStuckCancel`, or `cancelDispatchOnlyPrompt` for a dispatch-only
-prompt. Escalation marks the execution `Ready` and returns `ErrCancelEscalated`,
-but nothing stops the agent process.
-
-The agent's later frames carry prompt generation 0 because agentctl no longer
-has a current turn. `recordActivity` treats them as an agent-started wakeup
-turn, sets the execution to `Running`, and publishes `agent.running`; the
-orchestrator then projects the session as `RUNNING` and the task as
-`IN_PROGRESS`.
+See the [incident trace](../../../plans/unacknowledged-cancel-stops-agent/plan.md#evidence-and-root-cause):
+local waiter release was mistaken for cancellation and abandoned output revived
+the still-running process.
 
 ### Exact cancellation and authoritative peer outcome
 
@@ -136,19 +124,19 @@ successor remains untouched. This recovery also covers backend crash after
 intent but before first send and multiple completed synthetic successors on
 the same process; unverified identity still fails closed.
 
-Use one unresolved receipt per process. Persist its terminal outcome before
-retiring it at the peer. Keep the durable intent in retirement-pending state
-after process, delivery and domain settlement. Retire that exact operation at
-the peer idempotently; if the reply is lost, the retirement high-water mark
-is authoritative for that process. Clear an armed SQL intent only after
-retirement confirmation or authorized Stop supersession. A first-attempt
-pre-wire rejection proves the notification was not sent, not that no prepare
-pin exists. Record a no-notification result and retirement-pending checkpoint.
-Retire/tombstone the exact pin under peer admission before clearing SQL, so
-even a delayed request cannot notify ACP. If the retirement reply is lost,
-retry the same sequence on reopen. Do not record user cancellation success.
-Other first-send loss retries the same exact claim; neither `not found` nor
-an unsent retry proves a predecessor attempt was not sent.
+Peer retirement first tombstones the sequence but **keeps the reclaim pin**.
+Persist the terminal outcome before that step. If its reply is lost, the
+pin preserves the authenticated receipt/high-water mark across idle and
+unowned sweeps. After observing proof, commit fence release and any destination
+eligibility together with a durable pin-finalization obligation, independent
+of the removed intent. Then release the exact pin idempotently; recovery
+retries outstanding finalizations without restoring a fence or requiring a
+destroyed peer to attest cancellation again. Remove finalization only after
+release or definitive authenticated absence; never release another pin.
+
+A definitive pre-wire failure records no-notification and uses this same
+handshake without user cancellation success. An ambiguous send is not
+pre-wire evidence. Authorized Stop supersession is separate.
 
 ### Peer survival and first contact
 
@@ -241,12 +229,16 @@ fences against generic runtime stop even when ordinary agent survival is off.
 Preserve the exact inventory and controller instance, even for a reaped
 process awaiting settlement. Lifecycle, registry, runtime-owner and
 `runCleanups` closing must not dispose of that controller, peer or journal;
-reuse authenticated standalone detach/adoption for this owner. Unrelated
-sessions retain their existing shutdown policy. Qualify capability only for
-executor profiles that support this exact retain path (or an authenticated
-durable proof handoff before teardown); otherwise refuse before preparing a
-pin or allocating intent. An exhausted shutdown budget never authorizes
-destruction of the only receipt source.
+reuse authenticated standalone detach/adoption for this owner. Persist the
+controller locator, identity and secret reference before qualifying standalone
+capability even with ordinary survival off. Launcher provisioning
+(`resolveSurvivingAgentctl`, before lifecycle startup) scans durable intents
+and pin-finalization obligations before reclaim, incompatible-controller
+shutdown, or replacing the record. With a matching record, authenticate and
+adopt the pinned controller; unreadable or mismatched records fail closed
+without reclaim or replacement. Unpinned work keeps ordinary survival policy.
+Profiles that cannot retain proof or hand it off durably are unsupported
+before pin/admission; an exhausted shutdown budget cannot destroy proof.
 
 Both escalation helpers release only the captured local waiter. They do
 not publish `AgentReady`, request background MCP reconfiguration, or project a
@@ -301,17 +293,16 @@ at context-aware peer start/stop admission before mutation. The client sends
 its remaining budget; the server clamps it to its own maximum and measures
 it on its monotonic clock. Honor disconnect before admission. After admission
 reserve the captured child against replacement independently of the HTTP
-request. Signal the exact owned process group before waiting for potentially
-blocking adapter/session cleanup. Reuse existing bounded TERM/KILL and
-process/wait verification, separating child/group exit from worker drainage;
-no unbounded `startMu`, `m.mu` or adapter `Close` wait on the reap path.
-Any post-response tail is single-owner, bounded by the existing reap grace
-and scoped to the captured child, not whatever is now current. Record an exit
-receipt only on verified process/group exit; lost reply or reap deadline
-requires exact lookup, not a new unbound stop. Retire/fence adapter callbacks
-before reusing the agentctl instance; a stuck cleanup must not allow starting
-in that manager. Unsupported peer or transport loss leaves work blocked,
-with no Docker, Kubernetes or other environment teardown fallback.
+request. Fence ACP `terminal/create` for the captured binding under the same
+admission boundary as stop, including creates in flight. Track actual
+agent-requested terminal groups and register starts before releasing admission;
+they may be agentctl children outside the provider's PGID. Signal those owned
+groups and the provider group before blocking adapter close. Reuse bounded
+TERM/KILL plus exit proof for leaders and descendants; `ReleaseAll` or a bare
+signal is not proof. Independent workspace/user terminals and siblings are
+untouched. No unbounded lock/worker wait precedes reap. The bounded tail owns
+only those captured groups; incomplete reap reports unknown, no receipt.
+Fence old callbacks before instance reuse; no environment-teardown fallback.
 
 Separate logical submission ownership from wire RPC revisions. Before
 committing a steer handoff, bind the latest admitted revision in the
@@ -384,6 +375,14 @@ Use stored source and captured entry/policy for the following effects:
    using `CreateMessageWithID` keyed by operation and turn, shared by live
    and recovered paths. A silent owner with no explicit join emits no status
    and does not evaluate explicit workflow completion.
+
+   For a stopped process, reuse the capture-only terminal checkpoint
+   (`captureTurnChangesBeforeStop` / `FinishTurnChanges`) on the surviving
+   workspace before closing the captured turn or unblocking successors.
+   Never enter `cancelTurnChangePromptBeforeStop` or send another ACP cancel.
+   Record a typed unavailable checkpoint if the exact endpoint cannot be
+   captured within budget; only summaries may run later. Retry must not
+   attribute edits made after successor admission to the stopped turn.
 2. Evaluate explicit workflow completion only when the captured entry and
    policy still own that operation. Use the existing guarded workflow
    transaction and durable effect pattern: bind a cancellation effect
@@ -391,9 +390,9 @@ Use stored source and captured entry/policy for the following effects:
    with the workflow mutation/outcome. Store that receipt in the existing
    metadata write boundary for non-journal ACP; don't forge a delivery
    stream identity or rely on the in-memory workflow ledger. Record the move
-   together with a durable destination `on_enter` obligation bound to the
-   transition ID and target entry, but do not call `launchProcessOnEnter` yet.
-   Record a superseded source entry as no-op. On recovery verify that receipt,
+   together with a durable deferred destination entry in the move transaction.
+   Suppress both `launchProcessOnEnter` and the repository's synchronous
+   post-commit `dispatchStepEntry`. Record superseded source entry as no-op;
    never re-evaluate against a newer workflow step.
 3. Checkpoint source-specific queue settlement; keep recoverable claims
    exact and idempotent. Do not replay a lost in-memory Send now, peer or
@@ -401,35 +400,24 @@ Use stored source and captured entry/policy for the following effects:
    identity only after process and delivery proof; plain escalation retains
    existing reset refusal. Retire the acknowledged peer receipt using the
    durable exchange above; persistence keeps the fence until step 4.
-4. After receipt retirement, clear the fence and make the recorded entry
-   obligation eligible in the same durable transaction. Wake the normal
-   exact-entry processor only after commit; its startup recovery also scans
-   ready obligations if a wakeup was lost. Revalidate the still-current
-   transition and use a stable entry operation key for dispatch. A superseded
-   destination is discarded. This deferred eligibility does not spend the
-   destination's normal prompt retry budget behind the cancel fence; neither
-   a lost retire reply nor restart replays the workflow move.
+4. On terminal retirement proof atomically clear the fence, record pin
+   finalization, and enable the deferred entry. Wake both canonical lanes:
+   the ledger-owned entry/marker dispatcher and session auto-start bound to
+   the same durable entry. Recover eligible work missed at startup; each lane
+   uses its existing identity and no retry budget before eligibility.
+   Revalidate current entry and Stop supersession at dispatch. Never replay
+   the move or release a superseded destination.
 
 ### Composer progress
 
-The session projection may become `WAITING_FOR_INPUT` before turn closure,
-status, workflow, queue and peer retirement checkpoints finish. The shared
-desktop/phone composer selects the existing disabled cancel control from
-the authoritative `cancellation_pending` bit independently of `isWorking`
-on surfaces that allow cancellation (`showCancelAgent !== false`). Do not
-substitute the idle Send action while that pending state owns the slot.
-Keep existing active queue behavior, labels, size and layout. The existing
-optimistic bit bridges initiation. On reconnect, the authenticated socket's
-initial session snapshot establishes the current backend epoch for this
-projection; compare revisions only within that epoch. Ignore retired socket
-events and REST/boot projections stamped with another epoch after the new
-snapshot; clear prior local optimism on epoch change. Keep request/route
-generation guards so a delayed old snapshot cannot establish a new epoch.
-Startup initializes recovery progress from the exact intent before the first
-authoritative snapshot, without resurrecting an unowned attempt. See the
-[shared projection contract](../../ui/system-design/cancel-turn-progress.md)
-for merge rules. Settlement or retryable failure clears pending. An excluded
-composer never gains the control.
+Follow the [shared projection contract](../../ui/system-design/cancel-turn-progress.md).
+An exact durable intent that fails after early `WAITING_FOR_INPUT` remains
+retryable. Check it before `CancelAgent`'s fully-idle shortcut; retry that
+operation/checkpoint, not another provider cancel or new turn. Project
+`cancellation_retryable` when owned proof/settlement is blocked and no attempt
+is pending, so the existing Cancel control stays enabled despite idle. The
+prompt fence stays closed. Pending/settled/failed projection updates use the
+same revision/epoch ownership. Excluded composers still hide the control.
 
 ### Deadlines and resume
 

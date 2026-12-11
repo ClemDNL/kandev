@@ -244,6 +244,12 @@ destination on-enter until the cancel fence clears; added authenticated
 projection epochs for same-tab reconnect; and required exact retirement of
 an armed but provably unsent prepare pin.
 
+Round 8 (reviewed `e168ae2ed5`, zero consecutive clean reviews): preflight
+launcher protection with survival off; split receipt tombstone from pin
+finalization; reap agent-created ACP terminals; gate both `on_enter` lanes;
+buffer same-socket progress before the snapshot; support idle retry; and
+capture the cancelled turn's workspace endpoint before allowing a successor.
+
 ## Dependency order
 
 Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's

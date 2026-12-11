@@ -29,9 +29,12 @@ carry this tuple for cancellation. Order revisions only within an epoch.
 Initial boot may seed the projection before a socket connects; only the
 authenticated initial session snapshot on the current socket may replace
 that epoch afterward. Accept that snapshot even at a lower revision.
-Fence all socket inputs by client connection generation and ignore old
-epoch updates, including REST/hydration requests issued before reconnect.
-Unestablished new-epoch data cannot switch the projection.
+Fence socket inputs by client connection and subscription generation.
+For the current subscription, buffer the latest live tuple until the
+marked authoritative snapshot establishes its epoch, then merge buffered
+same-epoch state by revision. A clear can arrive before the initial pending
+snapshot; do not drop it or let it establish the epoch. Discard old-epoch
+inputs and stale REST/hydration requests.
 
 The shared composer uses the optimistic bit only before the authoritative
 operation is observed, then follows the backend even if the request reply
@@ -63,6 +66,13 @@ Desktop task navigation remounts the same shared cancel control after returning 
 the compact composer hydrates the same session projection after a full reload. Both surfaces preserve
 their existing composition, controls, and touch behavior; no viewport-specific cancellation state or
 new user-facing copy exists.
+
+While authoritative pending, keep the same disabled control visible even
+after `WAITING_FOR_INPUT`, not idle Send. On retryable failure of an owned
+exact intent, the same control stays enabled via `cancellation_retryable`
+irrespective of `isWorking`; Send admission remains fenced. Explicitly
+excluded composers stay hidden. The new bit is part of the revisioned
+projection tuple on all cancellation surfaces.
 
 ## Failure and recovery
 
