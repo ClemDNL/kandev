@@ -1,7 +1,7 @@
 ---
 id: "01-lifecycle-unacknowledged-cancel"
 title: "Authoritative cancel outcome and quarantine"
-status: planned
+status: pending
 wave: 1
 depends_on: []
 plan: "plan.md"
@@ -13,6 +13,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
 ---
 
 # Task 01: Authoritative cancel outcome and quarantine
@@ -32,8 +33,8 @@ unacknowledged work fenced against new dispatch and stale projection.
   revision (including same-generation steer handoff and synthetic wakeups).
   Negotiate exact support on the effective authenticated ACP v1 adapter
   before intent. ACP v2 retains its existing cancellation; verified fallback
-  to v1 rebinds capability. An old v1 peer sends no cancel, allocates no
-  intent and retains ordinary prompt completion/admission.
+  to v1 rebinds capability. An old v1 peer and unqualified runtimes (all but standalone)
+  keep legacy cancel and escalation unchanged with no intent.
 - Carry the immutable ordered peer foreground-binding record into the
   backend turn when a synthetic RPC writes. Capture from the stored turn,
   never from a current-peer snapshot. Apply to journal and live-only
@@ -102,6 +103,16 @@ unacknowledged work fenced against new dispatch and stale projection.
   cancellation contract comment to distinguish protocol cancellation and
   the caller's confirmed process stop.
 
+- On the unacknowledged and `write_broken` paths, skip
+  `CancelDeliverySubmission` and the reusable `cancelEscalatedPromptGeneration`
+  marker; the submission stays live or `interrupted_unknown` until exact reap.
+- Downgrade guard: raise the schema version the previous release refuses,
+  proven with a real old-release open; agentctl refuses reclaim, shutdown and
+  destructive calls for a pinned instance from a non-negotiated backend.
+- Every tuple change, including retryable, bumps the revision and sets the
+  intentional-stop disposition; sources and rules follow the
+  [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md).
+
 ## Out of scope
 
 - Any orchestrator change or process stop (Task 02).
@@ -127,7 +138,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelBindsSameGenerationSteerAndWakeup` | real ACP/WS boundary | Opposite sides of handoff notify different captured RPC owners with the same backend number; a written generation-zero wakeup gets its own owner |
 | `TestExactCancelRequiresSteerCohortTerminalEvidence` | real ACP barrier | Cancel after reservation transfer but before steer write: written predecessor ignores cancel and wins timeout, not unsent. With both written, successor response alone still cannot acknowledge |
 | `TestExactCancelArbitratesBackgroundWriters` | real ACP/process fixture | Race native retry and pressure with exact cancel, and delay offline budget across handoff; one notify, no stale successor mutation or local-only acknowledgement |
-| `TestExactCancelLegacyPeerNegotiatesBeforeIntent` | real legacy WS router + repository | Unsupported response sends no legacy cancel and allocates no intent; the existing prompt later completes and admits a new one |
+| `TestExactCancelLegacyPeerNegotiatesBeforeIntent` | real legacy WS router + repository | A legacy peer or unqualified runtime keeps the existing legacy cancel and escalation and allocates no intent; the existing prompt later completes and admits a new one |
 | `TestExactCancelRecoversReceiptExchange` | real SQLite and non-journal ACP/WS | Crash after intent before send, lose reply before peer admission with delayed original, and crash/lose reply at both retirement boundaries; never misreport unsent or issue a second cancel |
 | `TestExactCancelCrossGenerationForegroundIdleHandoff` | real ACP barrier | Old logical RPC remains open, new one returns after cancel: no acknowledgement until old RPC also ends; no change to ordinary handoff admission or logical ownership |
 | `TestExactCancelTombstonesSupersededFirstSend` | real non-journal ACP/WS and restarted SQLite | Persist intent, withhold first send, finish original and synthetic successor; retry reports superseded, retires, and never notifies the successor including when the original arrives late |
@@ -149,6 +160,9 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestUnacknowledgedCancelFencesInFlightPromptAndSteer` | `manager_interaction_dispatch_cancel_test.go` | With admission paused after prep and before wire dispatch, cancellation can quarantine the execution yet a prompt or steer still crosses the wire |
 | `TestManager_CancelAgent_ExactTargetSurvivesLookupAndRPCOrdering` | `manager_interaction_cancel_test.go` | A rotated execution or successor generation is selected or marked by the stale request |
 | `TestUnacknowledgedCancelPersistsIntentBeforeWire` | lifecycle + real SQLite | A failed intent write sends no cancel, and routine inventory updates cannot erase a sent intent |
+| `TestExactCancelDowngradeBlocked` | upgrade fixture + real peer | Old-release open of a store with an intent is refused; a non-negotiated backend cannot reclaim, shut down or delete a pinned instance |
+| `TestUnacknowledgedCancelKeepsSubmissionUntilReap` | `manager_interaction_dispatch_cancel_test.go` + journal | RED: after escalation the submission is live or `interrupted_unknown`, not cancelled, and the reusable marker is unset until exact reap |
+| `TestCancellationProjectionRetryableBumpsRevision` | orchestrator + `session-merge.test.ts` | Each retryable transition bumps the revision; an equal-revision stale REST response cannot re-enable or hide Cancel |
 
 Assertions use `errors.Is` for both sentinels. The existing
 `TestManager_CancelAgent_DispatchCancelNotAcknowledgedEscalatesImmediately`,
@@ -179,6 +193,7 @@ From `apps/backend`:
     go test ./internal/agent/runtime -count=1
     go test -race ./internal/agentctl/server/adapter/transport/acp -run 'Test.*Cancel' -count=1
     go test -race ./internal/agentctl/server/api ./internal/agent/runtime/agentctl ./internal/agent/runtime/lifecycle ./internal/task/repository/sqlite -run 'TestExactCancel|TestUnacknowledgedCancelPersistsIntent' -count=1
+    go test -race ./internal/agentctl/server/acp ./internal/agentctl/server/process ./internal/agentctl/journal -run 'TestExactCancel|TestTerminal' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
     KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/task/repository/sqlite ./internal/persistence/storeconformance -count=1

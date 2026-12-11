@@ -33,9 +33,10 @@ or from the requested protocol. Invalidate it on adapter/process rotation.
 On a verified v2-to-v1 fallback, renegotiate from the effective v1 adapter.
 ACP v2 completes its foreground via later events, not its prompt-RPC return;
 keep v2 and other non-v1 cancellation unchanged. A verified old v1 peer
-rejects exact Stop before intent or notification; the prompt can complete
-normally. Stale identity or missing response cannot reject an already-sent
-intent. Never downgrade that intent to unbound cancel.
+and unqualified runtimes keep legacy cancel with no intent (see the
+[scope design](unacknowledged-cancellation-scope.md)). Stale identity or
+missing response cannot reject an already-sent intent. Never downgrade that
+intent to unbound cancel.
 
 Use exact-only agentctl cancel and outcome actions, distinct from legacy
 `agent.cancel`. Bind a cancellation to the immutable peer foreground revision,
@@ -145,8 +146,8 @@ if the peer stopped before updating memory or replying.
 
 Keep the finalization receipt outside the reclaimable instance and controller
 lifetime. Standalone uses an installation-owned private control-state
-directory, not the worktree or instance data directory; remote support
-requires equivalent storage. Use the same access boundary as control
+directory, not the worktree or instance data directory. Other runtimes
+are unqualified. Use the same access boundary as control
 credentials. Bind the release record and SQL obligation to installation,
 controller, instance, manager/process and operation/sequence, independent
 of credential rotation. Storage failure leaves the pin held. Backend reads
@@ -260,8 +261,8 @@ proof permits ordinary provision without contacting the exited controller.
 Unresolved owners still require the matching authenticated controller;
 unreadable or mismatched evidence fails closed. Unpinned work keeps ordinary
 survival policy.
-Profiles that cannot retain proof or hand it off durably are unsupported
-before pin/admission; an exhausted shutdown budget cannot destroy proof.
+Runtimes that cannot retain proof are unqualified before pin/admission; an
+exhausted shutdown budget cannot destroy proof.
 
 Both escalation helpers release only the captured local waiter. They do
 not publish `AgentReady`, request background MCP reconfiguration, or project a
@@ -470,11 +471,9 @@ recover its exact result under the persisted intent.
 `ensureSessionRunning` cold-resumes only after the terminal inventory and
 delivery proof. Reuse the workspace attachment, not the old process. A
 fresh execution and process load the same native conversation if supported;
-stale events cannot touch that execution. Standalone, Docker (local/remote),
-shared/dedicated Kubernetes, SSH, Sprites and plugin runtimes use the same
-qualified agentctl process boundary without altering workspace resources or
-siblings. ACP v2/native no-RPC paths retain their existing contract, and
-old v1 peers never allocate a cancellation intent without negotiation.
+stale events cannot touch that execution. The qualified standalone runtime
+stops without altering workspace resources or siblings. ACP v2, native
+no-RPC, older peers and other runtimes keep their existing contract.
 
 ## Verification
 

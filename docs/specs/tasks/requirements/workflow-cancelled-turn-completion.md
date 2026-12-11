@@ -47,6 +47,8 @@ For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or its irrecoverably broken prompt write is fenced. Lost completion alone
 is not an unacknowledged cancellation.
 ACP v2 and native no-RPC work keep existing cancellation behavior.
+Exact stop applies to the standalone runtime; other runtimes and older
+agentctl peers keep the existing cancel and escalation.
 Exact stop preserves the workspace and sibling executions.
 
 #### Acceptance criteria
@@ -84,10 +86,14 @@ Exact stop preserves the workspace and sibling executions.
   composers shall show the existing cancelling state until the stop and
   reconciliation finish, then show the idle composer. No new control, copy, or
   layout is added.
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
+  cancellation is unfinished, deleting, archiving or resetting its session,
+  task or workspace shall be refused as cancellation in progress; Stop lifts it.
 
 Passthrough and pre-send disconnect keep their existing behavior. Session
 and task Stop may supersede cancellation without claiming it succeeded.
-See the [exact stop design](../system-design/unacknowledged-cancellation-stop.md).
+See the [exact stop](../system-design/unacknowledged-cancellation-stop.md) and
+[scope](../system-design/unacknowledged-cancellation-scope.md) designs.
 
 ## Migrated source detail
 
@@ -162,9 +168,9 @@ No new permission is introduced. The caller must already be authorized to cancel
 ## Failure Modes
 
 - If the runtime cancel returns a non-recoverable error, the cancel request fails and Kandev does not reconcile the session or evaluate completion actions.
-- If the agent acknowledges cancellation and emits terminal frames, those frames must be allowed to drain through the normal ordered stream path; cancellation must not hold a serialization boundary that the terminal path itself needs in order to finish.
-- If the agent acknowledges the cancel but does not finish the turn, the existing bounded lifecycle timeout and escalation path still applies. Fast acknowledged cancellation does not shorten or remove that fallback.
-- If no live execution exists or the runtime cancellation must be escalated, Kandev performs its existing safe reconciliation. An escalation caused by an unacknowledged cancellation first stops the agent process under REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002. Because the user cancellation was accepted, an enabled step may still evaluate completion actions.
+- If the agent acknowledges cancellation and emits terminal frames, they drain through the normal ordered stream path; cancellation must not hold a boundary that path needs.
+- If the agent acknowledges the cancel but does not finish the turn, the existing bounded lifecycle timeout and escalation still apply.
+- If no live execution exists or the runtime cancellation must be escalated, Kandev performs its existing safe reconciliation. An unacknowledged cancellation first stops the agent process (REQ-002). Because the user cancellation was accepted, an enabled step may still evaluate completion actions.
 - If the task is archived, ephemeral, Office-owned, missing its workflow step, or the current step cannot be loaded, Kandev does not move it through this policy.
 - If the session cannot be authoritatively persisted as `WAITING_FOR_INPUT`, or any active turn cannot be closed and verified, Kandev returns the cancellation reconciliation error and does not evaluate `on_turn_complete`, move the workflow, or launch destination `on_enter` actions.
 - If workflow evaluation or persistence fails, Kandev leaves the session input-ready on the current workflow step and surfaces the failure through existing logs and workflow state.
@@ -174,9 +180,9 @@ No new permission is introduced. The caller must already be authorized to cancel
 
 ## Persistence Guarantees
 
-The setting survives restart with the workflow step. No cancellation-specific session metadata or new transition record is added. Successful moves continue to use the existing workflow transition history with trigger `on_turn_complete`; the visible cancellation status message provides the user-facing cancellation record.
+The setting survives restart with the workflow step. Only REQ-002 adds durable cancellation records. Successful moves continue to use the existing workflow transition history with trigger `on_turn_complete`; the visible cancellation status message provides the user-facing cancellation record.
 
-Template defaults apply when a workflow's steps are instantiated. Changing the embedded template does not rewrite existing persisted workflows, including workflows originally created from `simple`.
+Template defaults apply when a workflow's steps are instantiated; changing the embedded template does not rewrite existing workflows.
 
 ## Scenarios
 

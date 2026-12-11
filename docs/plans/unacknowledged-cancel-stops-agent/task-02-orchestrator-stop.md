@@ -1,7 +1,7 @@
 ---
 id: "02-orchestrator-stop"
 title: "Stop the agent after an unacknowledged cancel"
-status: planned
+status: pending
 wave: 2
 depends_on:
   - "01-lifecycle-unacknowledged-cancel"
@@ -15,11 +15,13 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-004.1
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-005.4
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-007.2
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
   - ../../specs/platform/system-design/proof-required-journal-release.md
 ---
 
@@ -156,6 +158,19 @@ every cancellation source.
   delivery disposition allow workflow context reset to clear the token;
   plain escalation stays fail-closed.
 
+- Qualify only the standalone runtime; Docker, Kubernetes, SSH, Sprites,
+  plugin runtimes and older peers keep legacy cancel with no intent. Admission
+  decides this from the executor runtime, never from a missing proof store.
+- Cover every source in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md),
+  including plugin `CancelAgentIfTarget` and the retry/provider-interruption
+  continuation cancels; persist the source kind so recovery settles with the
+  same eligibility.
+- `stop-exact` marks the process generation as an intentional stop before
+  signalling: no process-exit error, `AgentFailed` or remediation follows.
+- Refuse deletion, archive and reset with a typed `cancellation_in_progress`
+  conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
+  and `DeleteWorkspace`; session Stop supersedes and releases it.
+
 ## Out of scope
 
 - Lifecycle quarantine and admission fencing (Task 01).
@@ -206,6 +221,10 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedRecoversExplicitJoin` | Admit explicit join of silent owner, crash after join and after turn closure; exactly one status and eligible workflow effect, no second cancel or successor mutation. Silent without join still emits neither effect |
 | `TestExactAgentStopBackendTransportDeadline` | Stall backend lease writer and WS writer separately through status/settlement. Expired contexts cannot reach the wire or mutate a successor; already-sent request retains exact recovery |
 | `TestExactAgentStopFailsClosedWithoutExitProof` | Unreachable/old peer, timeout or wrong identity does not publish stopped; no broader teardown fallback |
+| `TestExactAgentStopMarksIntentionalExit` | real process fixture | No process-exit error, `AgentFailed` or remediation after a successful exact stop |
+| `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | orchestrator + runtime seam | Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
+| `TestCancelAgent_UnacknowledgedPluginAndContinuationSources` | orchestrator, real restart | Plugin `CancelTurn` and retry/provider-interruption cancels settle silently after restart with the persisted source kind; no status message, no resurrected continuation entry |
+| `TestExactAgentStopDeletionConflictAndStopEscape` | task and office services | Typed `cancellation_in_progress` for each deletion, archive and reset path; session Stop supersedes and the same call then succeeds |
 
 Run the existing seam tests unchanged: `TestCancelTurn_*`,
 `TestReclaimStuckSignalSessionIfDue_*`, `TestResetAgentContext_*` (including
@@ -231,6 +250,8 @@ From `apps/backend`:
 
     go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown' -count=1
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
+    go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
+    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribe' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
     KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/task/repository/sqlite ./internal/persistence/storeconformance -count=1
@@ -278,6 +299,11 @@ From the repository root:
 - `apps/backend/internal/orchestrator/executor/executor_interaction.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow_reset_quiescence_test.go`
+
+- `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
+- `apps/backend/internal/backendapp/agentctl.go`, `apps/backend/internal/backendapp/helpers.go`
+- `apps/backend/internal/gateway/websocket/client.go`, `apps/backend/internal/task/dto/cancellation_pending.go`
+- `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`
 
 ## Results
 

@@ -32,8 +32,10 @@ prompts against the abandoned turn.
 ## Decision
 
 When ACP v1 prompt RPCs do not acknowledge cancellation within the
-grace, Kandev stops the exact agent process before settling, regardless of
-cancellation source. It does not tear down the workspace or stop siblings.
+grace, or a fenced prompt or cancel write is irrecoverably broken, Kandev stops
+the exact agent process before settling, regardless of cancellation source.
+The first delivery qualifies the standalone runtime only; other runtimes and
+older peers keep the existing cancel and escalation. It does not tear down the workspace or stop siblings.
 The session settles as `WAITING_FOR_INPUT` with its conversation and resume
 identity intact. The next prompt uses the existing resume path. Once the cancel
 goes unacknowledged, the abandoned execution cannot be reused, and its output

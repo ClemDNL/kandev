@@ -2,6 +2,7 @@
 status: active
 system: ui
 created: 2026-08-03
+updated: 2026-12-11
 owners:
   - kandev
 ---
@@ -82,9 +83,9 @@ Cancellation progress is a backend runtime projection keyed by task-session ID:
 
 - `cancellation_pending: boolean` is `true` while the orchestrator has an accepted cancellation
   operation for the session and `false` otherwise.
-- `cancellation_revision: uint64` is a process-local per-session generation. It increments only on
-  the first accepted reference (`0 → 1`) and the final release (`1 → 0`); overlapping references do
-  not create extra generations. The backend reads the boolean and revision atomically.
+- `cancellation_revision: uint64` is a per-session generation scoped to a backend epoch. It increments on
+  the first accepted reference (`0 → 1`), the final release (`1 → 0`) and every change of the retryable
+  state; overlapping references do not create extra generations. The backend reads the boolean and revision atomically.
 - The field is orthogonal to `TaskSession.state`; cancellation does not introduce a `CANCELLING`
   lifecycle state and the session remains `RUNNING` until the existing lifecycle reconciliation
   changes it.
@@ -113,7 +114,7 @@ Cancellation progress is a backend runtime projection keyed by task-session ID:
 | Pending | The initiating page disconnects or reloads | No transition; the backend operation continues. |
 | Pending | A duplicate request arrives | The existing operation remains the sole lifecycle cancellation; progress stays pending. |
 | Pending | Cancellation succeeds or the backend reconciles a missing/unresponsive execution | Backend publishes idle after lifecycle, session, message, and turn reconciliation settle. |
-| Pending | Cancellation fails or times out | Backend publishes idle and the existing request error behavior remains visible to the initiating client. |
+| Pending | Cancellation fails or times out | Backend publishes idle, or retryable while an unacknowledged cancellation is unresolved, and the existing request error behavior remains visible to the initiating client. |
 
 ## Permissions
 
@@ -171,7 +172,7 @@ recovery determines whether Cancel can be retried.
 
 ## Out of scope
 
-- Ownership or replay of in-flight cancellation itself across backend restart.
-- Adding `CANCELLING` to the durable session lifecycle or changing prompt-admission semantics.
+- Replaying legacy in-flight cancellation across backend restart; unacknowledged cancellation recovers from its durable intent.
+- Adding `CANCELLING` to the durable session lifecycle. Prompt admission changes only while an unacknowledged cancellation is unresolved.
 - Changing the lifecycle cancellation timeout, escalation policy, or terminal task/session result.
 - Adding task-list badges, new cancel copy, notifications, navigation, layout, or touch gestures.

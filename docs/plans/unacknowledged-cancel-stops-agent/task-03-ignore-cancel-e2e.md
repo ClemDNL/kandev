@@ -1,7 +1,7 @@
 ---
 id: "03-ignore-cancel-e2e"
 title: "Ignore-cancel mock, E2E, and public docs"
-status: planned
+status: pending
 wave: 3
 depends_on:
   - "01-lifecycle-unacknowledged-cancel"
@@ -20,6 +20,7 @@ acceptance_criteria:
   - AC-UI-CANCEL-TURN-PROGRESS-001.15
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
   - ../../specs/ui/system-design/cancel-turn-progress.md
 ---
 
@@ -102,10 +103,17 @@ that now take the stop path, and document the outcome.
   duplicate `session.subscribe` and a failed or empty snapshot read: the
   marked snapshot or bounded REST fallback establishes the epoch, and the
   composer is never stuck in Cancelling.
+- Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
+  or prod): a settlement-hold file barrier, a post-idle settlement failure
+  injector, and a mock-agent PID file written next to the marker. Add them to
+  the plan inventory.
+- Extend `session-merge.ts` and its ws handlers (`agent-session.ts`,
+  `session-activity.ts`) for the revision-per-tuple-change rule.
 - Public docs: add one sentence to the cancellation paragraph in
   `docs/public/agents-and-profiles.md` (section "Handle a quiet agent turn").
   It says that if the agent does not stop within a few seconds, Kandev stops the
-  agent process, keeps the conversation, and resumes it on the next message.
+  agent process and keeps the session. Agents that support session restore
+  resume the conversation on the next message.
   Do not use em dashes.
 
 ## Out of scope

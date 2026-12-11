@@ -10,6 +10,7 @@ requirements:
 system_design:
   - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
   - ../../specs/ui/system-design/cancel-turn-progress.md
   - ../../specs/platform/system-design/proof-required-journal-release.md
 legacy_specs: []
@@ -121,24 +122,19 @@ returns the joined not-acknowledged error.
 | Contract or record | Owner | Migration / rollback |
 | --- | --- | --- |
 | `POST /api/v1/agent/stop-exact`, exact cancel and outcome WS actions | agentctl (WO-01/02) | Capability negotiated before intent; old peers refuse before intent and keep legacy cancel |
-| Typed cancellation intent and pin-finalization obligation (`executors_running` metadata, session-scoped SQL) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback ignores unknown fields and the fence fails closed |
+| Typed cancellation intent and pin-finalization obligation (`executors_running` metadata, session-scoped SQL) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the schema-version guard while an intent or finalization exists |
 | Stop supersession record | task repository (WO-02) | Same migration and rollback as the intent |
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
 | Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; absent store means standalone exact cancel is unsupported |
-| `cancellation_epoch`, `cancellation_retryable` projection fields | orchestrator and web (WO-01/03) | Optional wire fields; old clients ignore them |
+| `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-01/03) | Optional wire fields; old clients ignore them |
+| Schema version guard for the intent store | task repository (WO-01) | Previous release refuses the new version; agentctl refuses destructive calls from non-negotiated backends |
+| E2E-only settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
 `go test -race ./internal/persistence/storeconformance -count=1`, PostgreSQL
 coverage with `KANDEV_TEST_POSTGRES_DSN`, and updates to `requiredstores`,
 the `storeconformance` adapters and the explicit-tag upgrade fixture where
 schema history changes.
-
-## Design review round 12
-
-Reviewed `ae34a659c3`, zero consecutive clean reviews: replaced the "no
-schema or API change" claims with the persistence and contract inventory,
-specified process-group creation for ACP terminals, and defined the marked
-epoch snapshot with a duplicate-subscribe and failure fallback.
 
 ## Technical approach
 
@@ -200,8 +196,9 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
-| Managed local and remote runtimes | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
-| Old ACP v1 agentctl peer | Legacy cancel selects the current adapter | Authenticated incompatibility before intent; no legacy notice, normal prompt completion stays usable | WO-01 legacy WS guard |
+| Standalone runtime | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
+| Docker, Kubernetes, SSH, Sprites, plugin runtimes | Existing escalation | Unchanged; no intent, pin or exact stop | WO-02 unqualified-runtime test |
+| Old ACP v1 agentctl peer or unqualified runtime | Legacy cancel and local escalation | Unchanged: legacy cancel, no intent; the incident remains possible there but nothing regresses | WO-01 legacy WS guard, WO-02 unqualified-runtime test |
 | ACP v2 and v2-to-v1 fallback | V2 settles foreground by notifications | V2 unchanged; negotiate exact support on effective v1 adapter after verified fallback | WO-01 compatibility fixture |
 | Unavailable peer after exact admission | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
 | Sent response lost / backend restart | Local gate release may look like acknowledgement or permit adoption | Exact peer outcome plus durable backend intent; no success or dispatch without proof | WO-01 WS and WO-02 retained-peer tests |
@@ -293,6 +290,10 @@ Round 11 (reviewed `7b7ed5a79e`, zero consecutive clean reviews): fenced
 environment reset, archive and deferred cleanup; bounded even a stalled
 cancel writer after a fully written prompt; made finalization proof survive
 both instance reclaim and controller exit.
+
+Round 12 (reviewed `ae34a659c3`, zero consecutive clean reviews): inventory, process-group terminals and the marked epoch snapshot.
+
+Round 13 (reviewed `b600d810f5`, zero consecutive clean reviews): scoped exact stop to the standalone runtime, kept legacy cancel for older peers and unqualified runtimes, added a downgrade guard, revision-per-change, source coverage, deletion conflict outcome and verification coverage.
 
 ## Dependency order
 
