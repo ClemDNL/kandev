@@ -165,6 +165,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Use the real SSH materialization, tracked/persisted stop and removal paths:
   pause after preflight, replace or dirty the directory, and verify neither
   scripts nor deletion touch it. Include a clean successful removal.
+  Keep an existing SSH writer open against the original inode at the final
+  probe barrier. Require enforceable custody, or retain the bytes and job
+  if it cannot be held; exercise linked Git-registration safety.
   Pause real local worktree cleanup after audit, substitute the path, and
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
@@ -173,6 +176,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   original inode. Provider custody must prevent it or report loss and keep
   changed bytes and the recoverable job without unlinking. Include a clean
   isolated-workspace success and reject unmanaged writable checkouts.
+  For a real provider environment with data but without retention-specific
+  proof, assert the task/run stay and no provider destroy is called, with a
+  manual-delete control. Acceptance requires a named production provider
+  and real visible-task, transcript, and workspace deletion in Task 04.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -191,8 +198,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   admission and exercise late protected and unprotected firings from a peer.
   No post-snapshot task is swallowed. Mix a foreign receipt with an active
   unprotected task; on denial assert zero stop/delete calls.
-  Exercise authenticated HTTP webhook backpressure at reset and successful
-  same-key retry after it; manual Run reports busy and polling keeps eligibility.
+  Exercise authenticated filtered, duplicate, and new HTTP webhook requests
+  while reset is busy: identical 503, no skip or key consumed. Retry after
+  reset and verify uniform 200, durable filter skip, and no duplicate
+  dispatch. Manual Run reports busy and polling keeps eligibility.
   Exercise real signed GitHub App push and completed check-run ingress with
   two matching automations, one reset-blocked. After restart and reset release
   assert exactly one execution per intended automation, including redelivery

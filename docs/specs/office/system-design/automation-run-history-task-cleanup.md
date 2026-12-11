@@ -53,12 +53,14 @@ It uses the task system's existing cleanup queue without adding a second queue.
   it: unmanaged writers may hold open descriptors. The provider must fence
   new writers and positively drain/revoke existing writable handles, using
   its isolation boundary, before the final clean verdict. Hold that custody
-  from the final check through pinned removal. This is feasible for
-  lifecycle-isolated storage with controlled writer access, not an ordinary
-  same-user checkout accessible to arbitrary host processes. If custody
-  cannot be proved in preflight, keep the task and run. If it is lost after
-  commit, preserve original bytes and the recoverable cleanup job; do not
-  unlink until custody is restored and a clean check succeeds.
+  from the final check through pinned removal. This is feasible for storage
+  with controlled writer access, not an ordinary same-user checkout accessible
+  to arbitrary host processes. If custody cannot be proved in preflight, keep
+  the task and run. If it is lost after commit, preserve original bytes and the
+  recoverable cleanup job until custody and cleanliness are verified again.
+  The standard Worktree executor materializes an ordinary host checkout via
+  `gitAddWorktreeLocked`, not isolated storage. Eligibility must be established
+  through an actual shipped provider; a test double is not rollout evidence.
   Before deleting an SSH-backed task, verify each SSH task directory in the
   prepared inventory with a read-only ownership and cleanliness probe,
   including SSH-only tasks without a local worktree row. A present directory
@@ -68,6 +70,14 @@ It uses the task system's existing cleanup queue without adding a second queue.
   Disabled/unknown consent for a present directory, dirt, safety refusal,
   or unverifiable evidence keeps both records. Automation retention does
   not grant SSH reclaim permission.
+  For a present SSH directory, the provider must also exclude new writers
+  and drain or revoke existing writable handles on the original incarnation,
+  including writers to related shared Git registrations. Hold that proof
+  from the final clean verdict through removal. Host/path identity and an
+  SSH probe do not fence external shells or an already-open descriptor.
+  Refuse before commit if exclusion is unavailable. If it is lost after
+  commit, preserve original bytes and the recoverable job; no removal until
+  custody and cleanliness are verified again.
 - Preserve the ten-checkout worktree-only policy. For worktrees (including
   candidates already selected) that can overlap an enabled history policy,
   order reservation publication and legacy reclaim under the existing
@@ -197,6 +207,24 @@ It uses the task system's existing cleanup queue without adding a second queue.
   The task-deleted event follows normal lifecycle semantics; the prune event follows
   the run commit. Publish failure does not roll back deletion; reconnect or
   foreground reads still return current history.
+
+## Physical provider admission
+
+The retention-specific worker uses an explicit capability allowlist, not
+the normal `performTaskCleanup` provider fallback. An allowlisted provider
+must prove the original resource incarnation, exclusive write custody,
+no-discard eligibility and identity-bound removal before the joint commit;
+check them again before each destructive step. A running or addressable
+environment is not proof of workspace consent or eligibility.
+
+For a data-bearing Kubernetes volume, plugin environment, Sprites sandbox,
+Docker writable layer, or other executor resource, no ordinary teardown
+method is implicitly eligible. Without the provider-specific retention proof,
+keep the task and its last cleanup-owning run and invoke no provider destroy
+operation. The normal manual delete route keeps its existing behavior. The
+supported production-provider scope must be decided before implementation;
+do not ship an apparently active policy that silently cannot reduce history
+for supported default workspaces.
 
 ## Committed cleanup custody and SSH retries
 

@@ -113,14 +113,16 @@ Previously admitted operations can settle under their exact enrolled identities
 and record the resulting task reference for this cohort, never an unrelated
 run. Do not add runs to the frozen cohort after admission.
 
-A busy automation does not silently acknowledge a one-shot trigger. During
-reset, an authenticated HTTP webhook that was not durably accepted gets a
-retryable 503 with `Retry-After`, without consuming its key. Keep the existing
-acknowledgements for true duplicates and filtered deliveries. Manual Run
-returns a typed conflict rather than claiming success. Schedule/provider
-pollers defer without advancing the occurrence past the gate; already
-accepted plugin deliveries stay in their durable queue for retry. The reset
-receipt-only action keeps its separate empty-history precondition.
+An authenticated, valid HTTP webhook that reaches a busy reset gate receives
+the same retryable 503 with `Retry-After`, regardless of whether it would be
+filtered, duplicate, or new. Serialize that decision with audit recording
+and admission. Decide reset-busy before returning any filter or dedup
+disposition; no skipped row or key is consumed while closed. Outside reset,
+keep the existing uniform 200: a filtered skip must be durably recorded
+before acknowledging it. Manual Run reports a typed conflict. Schedule and
+provider pollers defer without advancing the occurrence past the gate;
+already accepted plugin deliveries remain in their durable queue for retry.
+Receipt-only reset keeps its separate empty-history precondition.
 
 GitHub App push and completed check-run deliveries are acknowledged by a
 different ingress and are not poller-backed. Before marking the verified
