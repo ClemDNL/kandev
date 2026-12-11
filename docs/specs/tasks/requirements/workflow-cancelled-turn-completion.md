@@ -43,10 +43,10 @@ return the session to running, or receive the next prompt.
 even when it ignores the cancel request, so that the task stays stopped and my
 next message goes to a fresh turn.
 
-An **unacknowledged cancellation** means an in-flight agent prompt RPC did
-not end within the cancel grace, not a lost completion after that RPC ended.
-Native async work without a prompt RPC keeps its existing cancel behavior.
-An exact stop leaves the workspace and sibling executions intact.
+For ACP v1, cancellation is unacknowledged if a captured prompt RPC stays
+open past the cancel grace, not if its completion event is lost.
+ACP v2 and native no-RPC work keep existing cancellation behavior.
+Exact stop preserves the workspace and sibling executions.
 
 #### Acceptance criteria
 
@@ -62,10 +62,9 @@ An exact stop leaves the workspace and sibling executions intact.
   most once, keep queued messages parked, apply the existing cancellation
   workflow policy, and retain the session's resume identity. It shall not mark
   the session `CANCELLED` or `FAILED`.
-- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3:** When a prompt is sent
-  to the session after that stop, the system shall resume the same session
-  through its existing resume path and deliver the prompt without another user
-  action.
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3:** After stop, the next
+  prompt shall resume the same session through normal delivery admission.
+  Existing unresolved delivery blocks still apply.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4:** After a turn
   cancellation is unacknowledged, output or completion events from the abandoned
   execution shall not return the session to `RUNNING` or the task to
@@ -85,10 +84,9 @@ An exact stop leaves the workspace and sibling executions intact.
   reconciliation finish, then show the idle composer. No new control, copy, or
   layout is added.
 
-Passthrough terminal sessions, cancellations that find the agent stream
-already disconnected, session Stop, and task Stop keep their existing
-contracts. The [exact stop design](../system-design/unacknowledged-cancellation-stop.md)
-defines the stop and its fences.
+Passthrough and pre-send disconnect keep their existing behavior. Session
+and task Stop may supersede cancellation without claiming it succeeded.
+See the [exact stop design](../system-design/unacknowledged-cancellation-stop.md).
 
 ## Migrated source detail
 

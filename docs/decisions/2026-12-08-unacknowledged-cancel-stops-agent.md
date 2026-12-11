@@ -31,7 +31,7 @@ prompts against the abandoned turn.
 
 ## Decision
 
-When an in-flight prompt RPC does not acknowledge cancellation within the
+When ACP v1 prompt RPCs do not acknowledge cancellation within the
 grace, Kandev stops the exact agent process before settling, regardless of
 cancellation source. It does not tear down the workspace or stop siblings.
 The session settles as `WAITING_FOR_INPUT` with its conversation and resume
@@ -41,8 +41,9 @@ and completion events cannot return the session to running or settle it.
 Only the cancellation, after a confirmed stop, settles the session.
 
 A cancel the agent acknowledges keeps the process, including when its
-completion frame is later lost. Native async work without a prompt RPC,
-passthrough, disconnected streams, session Stop and task Stop are unchanged.
+completion frame is later lost. ACP v2, native no-RPC work, passthrough and
+pre-send disconnect are unchanged. Authorized session/task Stop can
+supersede an in-flight turn cancel and keeps its existing outcome.
 
 ## Consequences
 
@@ -52,8 +53,9 @@ passthrough, disconnected streams, session Stop and task Stop are unchanged.
 - A cancel that times out costs a process restart on the next prompt. Agents
   with native session restore resume their conversation; other agents use
   Kandev's existing resume behavior for that agent type.
-- Agent-owned process groups are reaped. Independent workspace tools and
-  detached work are not implicitly stopped.
+- Agent-owned process groups are reaped, including earlier RPCs still open
+  after a foreground handoff. Earlier turns keep separate delivery evidence.
+  Independent workspace tools and detached work are not implicitly stopped.
 - Cancellation progress remains pending until the stop finishes, so a slow
   process stop extends the visible cancelling state.
 - A failed or unconfirmed stop fails the cancellation. Persisted exact intent

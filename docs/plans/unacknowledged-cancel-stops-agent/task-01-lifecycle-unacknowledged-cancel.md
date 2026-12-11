@@ -30,9 +30,10 @@ unacknowledged work fenced against new dispatch and stale projection.
   Expose the exact cancel WS action and outcome lookup; never send a legacy
   nil payload as fallback. Bind the operation to an immutable peer RPC/foreground
   revision (including same-generation steer handoff and synthetic wakeups).
-  Negotiate exact support on that binding before persisting intent.
-  Definitively unsupported peers send no cancel, allocate no intent, and
-  retain ordinary prompt completion/admission.
+  Negotiate exact support on the effective authenticated ACP v1 adapter
+  before intent. ACP v2 retains its existing cancellation; verified fallback
+  to v1 rebinds capability. An old v1 peer sends no cancel, allocates no
+  intent and retains ordinary prompt completion/admission.
 - Reserve before agentctl's async prompt acceptance and fence the actual ACP
   SDK frame writer, not adapter turn registration. Cancel before the writer
   claims the frame revokes the reservation and suppresses the write. Cancel
@@ -41,6 +42,9 @@ unacknowledged work fenced against new dispatch and stale projection.
   still-live written predecessor; revoke the reservation and cancel the whole
   frozen wire cohort. Zero-generation wakeups with real RPCs join the same
   identity model; they are not native no-RPC work.
+- Include still-open written RPCs from prior generations in the same native
+  ACP session after a provider-attested foreground-idle handoff. Preserve
+  normal handoff admission and separate backend turn/submission ownership.
 - Consolidate `waitForPromptRPCAfterCancel` and `settleUserCancelledPrompt`
   around one committed per-operation result. Only provider terminal proof for
   every written cohort member acknowledges; commit timeout before ending the
@@ -58,6 +62,10 @@ unacknowledged work fenced against new dispatch and stale projection.
   duplicates after retirement. Clear SQL only after matching retirement proof
   or definite first-attempt pre-wire rejection. Task 02 wires full startup
   continuation and post-stop settlement.
+- Resolve an unseen request for a definitively superseded revision by
+  atomically recording `superseded_not_admitted` under peer admission.
+  Tombstone the exact sequence so delayed originals cannot select the
+  new foreground; do not treat absent receipt as unsent.
 - Reserve the captured backend execution against final prompt/steer
   admission under `promptLifecycleMu`. Use exact CAS to persist pending
   intent in runtime metadata before sending anything. Keep the reservation
@@ -109,6 +117,9 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelArbitratesBackgroundWriters` | real ACP/process fixture | Race native retry and pressure with exact cancel, and delay offline budget across handoff; one notify, no stale successor mutation or local-only acknowledgement |
 | `TestExactCancelLegacyPeerNegotiatesBeforeIntent` | real legacy WS router + repository | Unsupported response sends no legacy cancel and allocates no intent; the existing prompt later completes and admits a new one |
 | `TestExactCancelRecoversReceiptExchange` | real SQLite and non-journal ACP/WS | Crash after intent before send, lose reply before peer admission with delayed original, and crash/lose reply at both retirement boundaries; never misreport unsent or issue a second cancel |
+| `TestExactCancelCrossGenerationForegroundIdleHandoff` | real ACP barrier | Old logical RPC remains open, new one returns after cancel: no acknowledgement until old RPC also ends; no change to ordinary handoff admission or logical ownership |
+| `TestExactCancelTombstonesSupersededFirstSend` | real non-journal ACP/WS and restarted SQLite | Persist intent, withhold first send, finish original and synthetic successor; retry reports superseded, retires, and never notifies the successor including when the original arrives late |
+| `TestExactCancelNegotiatesEffectiveACPAdapter` | real v2 and fallback WS fixtures | V2 keeps acceptance/event-driven normal cancel; authenticated initialization fallback uses v1 capability and never inherits a stale prior binding |
 | `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
 | `TestManager_CancelAgent_RepeatAfterNotAcknowledgedReturnsSentinel` | `manager_interaction_cancel_test.go` | Sends another cancel and succeeds |

@@ -100,8 +100,9 @@ returns the joined not-acknowledged error.
 - Agent-side cancel compliance in omp or other providers.
 - Changing the prompt-cancel join timeout, `cancelWaitTimeout`, or
   `cancelEscalationTimeout`.
-- Native async work without an in-flight agent prompt RPC, passthrough
-  terminals, disconnected-stream cancellation, session Stop and task Stop.
+- ACP v2/native no-RPC work, passthrough terminals and pre-send disconnected
+  streams. Whole-session/task Stop behavior stays intact apart from durable
+  arbitration when it supersedes an exact cancellation.
 - agentctl event tagging for abandoned turns.
 - Stale output emitted by an agent right after native restore. This was seen
   once on 2026-12-07 at 15:55:04 with execution `765d3de0-...` and needs its
@@ -152,11 +153,15 @@ answered in a fresh execution. Re-run the affected specs and update public docs.
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
 | Managed local and remote runtimes | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
-| Old agentctl peer | Legacy cancel selects the current adapter | Authenticated incompatibility before intent; no legacy notice, normal prompt completion stays usable | WO-01 legacy WS guard |
+| Old ACP v1 agentctl peer | Legacy cancel selects the current adapter | Authenticated incompatibility before intent; no legacy notice, normal prompt completion stays usable | WO-01 legacy WS guard |
+| ACP v2 and v2-to-v1 fallback | V2 settles foreground by notifications | V2 unchanged; negotiate exact support on effective v1 adapter after verified fallback | WO-01 compatibility fixture |
 | Unavailable peer after exact admission | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
 | Sent response lost / backend restart | Local gate release may look like acknowledgement or permit adoption | Exact peer outcome plus durable backend intent; no success or dispatch without proof | WO-01 WS and WO-02 retained-peer tests |
 | Journal or SQL settlement fails after reap | Process cleanup cannot prove delivery | Keep intent and exact receipt, retry ordered settlement without replay | WO-02 real delivery test |
 | Unwritten or overlapping written steer | Turn handoff can hide a live predecessor | Cancel the frozen wire cohort; one genuine RPC reply cannot settle the rest | WO-01 wire barrier, WO-02 durable steer tests |
+| Foreground-idle handoff across logical turns | Prior ACP RPC may remain open | Same-session wire cohort, separate logical submission effects | WO-01 ACP barrier and WO-02 real delivery test |
+| Healthy peer rotates before first send | Retry cannot distinguish unseen from unsent | Positive non-admission tombstone prevents delayed send and retires only losing cancel | WO-01 retained-peer test |
+| Authorized session/task Stop removes peer | Narrow cancellation loses the receipt source | Durable Stop supersedes it and retains ordinary Stop outcome | WO-02 real endpoint removal and restart |
 | User joins silent cancellation | Explicit effects live only in the joining callback | Durable obligation with exact source-entry effect and message receipts | WO-02 restart test |
 | Passthrough (Ctrl-C) | Unchanged | Unchanged | Existing passthrough cancel tests |
 
@@ -201,6 +206,11 @@ all-written-RPC acknowledgement through steer overlap; bound logical delivery
 through handoff and synthetic journal streams; capped live/replayed cumulative
 release; serialized every peer cancel writer; made explicit joins durable;
 and negotiated old-peer refusal before intent allocation.
+
+Round 5 (reviewed `4058705725`, zero consecutive clean reviews): defined
+capacity-safe prefix release, durable whole-Stop supersession, authenticated
+tombstones for never-admitted rotated targets, separate cross-generation
+delivery ownership, and ACP v1 capability negotiation with v2 compatibility.
 
 ## Dependency order
 

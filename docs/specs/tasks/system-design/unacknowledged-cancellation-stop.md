@@ -39,13 +39,15 @@ activity epoch where already required) through both lifecycle seams. Do not
 reselect by session after releasing the session guard. At startup/verified
 adoption capture the authenticated agentctl instance, `ProcessManagerID`, and
 process generation as one immutable binding, including non-journal ACP.
-Negotiate the exact-cancel version in that authenticated startup/attachment
-response, including non-journal ACP. A verified old peer rejects Stop as
-unsupported **before** intent allocation or cancel notification; its running
-prompt can complete normally. Missing or stale binding is not rejection
-evidence for an already-sent intent. Never downgrade to unbound cancel.
-The delivery descriptor alone is not binding evidence for non-journal ACP;
-a changed peer identity is not proof the old process exited.
+This extension is ACP v1 only. Negotiate exact-cancel support on the
+authenticated, successfully initialized **adapter** binding, not manager-wide
+or from the requested protocol. Invalidate it on adapter/process rotation.
+On a verified v2-to-v1 fallback, renegotiate from the effective v1 adapter.
+ACP v2 completes its foreground via later events, not its prompt-RPC return;
+keep v2 and other non-v1 cancellation unchanged. A verified old v1 peer
+rejects exact Stop before intent or notification; the prompt can complete
+normally. Stale identity or missing response cannot reject an already-sent
+intent. Never downgrade that intent to unbound cancel.
 
 Use exact-only agentctl cancel and outcome actions, distinct from legacy
 `agent.cancel`. Bind a cancellation to the immutable peer foreground revision,
@@ -70,14 +72,17 @@ write is not unsent evidence.
 A reserved steer never displaces a written predecessor for cancellation.
 Publish the foreground ownership transition only when the successor's frame
 write commits or there is proof the predecessor already ended. At exact
-admission, freeze the selected logical foreground turn for that ACP session,
-revoke its unwritten reservations and capture **every** written, still-live
-RPC in that foreground cohort, including handed-off predecessors. With no
-written/in-progress member and verified suppression, it is proven unwritten.
-Suppressing only a steer cannot settle a written predecessor. With a matching
-wire cohort, send one session-scoped `session/cancel` after the prompt writes
-in the same writer order; no later handoff, write or wakeup may join it. A
-stale target never selects a different ACP session or successor.
+admission, freeze the selected foreground and revoke its unwritten
+reservations. Snapshot all written, still-live RPCs on the same connection
+and native ACP session which the notification affects: same-generation
+steers and earlier logical turns still open after provider-attested
+foreground-idle handoff. This does not change ordinary foreground-idle
+admission. RPCs already terminal or in another ACP session do not belong.
+With no written or in-progress member and verified suppression, it is
+proven unwritten. Suppressing only a steer cannot settle a predecessor.
+Send one session-scoped `session/cancel` after those writes. No later
+handoff, write or wakeup may join the frozen set. A stale target never
+selects a different ACP session or successor.
 
 The peer operation owns the single grace period. Acknowledge only after
 terminal provider evidence for **all** RPC IDs in the frozen cohort. A
@@ -106,10 +111,25 @@ duplicate requests and admission under the same gate:
 
 | Peer state | Disposition |
 | --- | --- |
-| Unseen | Lookup alone says unknown. Exact retry may claim the still-matching owner or return positively retained terminal evidence for that revision; a mismatched or unverifiable owner refuses without notification. |
+| Unseen | Lookup alone says unknown. Exact retry may claim a still-matching owner, report exact terminal evidence, or atomically reject and tombstone a definitively superseded revision as specified below. |
 | In progress | Return pending or join the one operation; do not send another `session/cancel`. |
 | Terminal | Return the same captured outcome/exit receipt, including after local waiter release. |
 | Retired | Keep a per-manager/process retirement high-water mark to reject delayed duplicates; do not recreate or re-notify. |
+
+If the authenticated peer has already advanced past the captured foreground
+revision before any exact request was admitted, it can record
+`superseded_not_admitted` for the same operation/sequence under the admission
+gate. Verify a monotonic revision advance and that no live or retired receipt
+already owns the sequence; any delayed original now reads the tombstone
+instead of notifying the current turn. Keep this typed terminal receipt
+until backend retirement; do not infer it from missing lookup or a bare
+high-water mark. Persist the disposition and release only the cancellation
+fence through the normal retirement handshake, with no stop, status message,
+workflow completion or synthetic turn settlement. The old logical turn
+follows its independently proven terminal or existing recovery path. Any
+successor remains untouched. This recovery also covers backend crash after
+intent but before first send and multiple completed synthetic successors on
+the same process; unverified identity still fails closed.
 
 Use one unresolved receipt per process. Persist its terminal outcome before
 retiring it at the peer. Keep the durable intent in retirement-pending state
@@ -207,6 +227,24 @@ conditional durable mirror. A foreign claim without proof never settles
 cancellation; retry exact stop or fail closed. A successor identity neither
 authorizes a stop nor receives the old cancellation's reconciliation.
 
+An authorized whole-session or task Stop may supersede this narrower
+cancellation. Before any destructive teardown can close or remove agentctl,
+arbitrate under the shared exact-execution stop guard. Passive cleanup defers.
+The winning explicit Stop records its exact operation and captured process in
+the durable Stop/state admission write before scheduling teardown. The
+captured cancellation becomes superseded, not successful; no outstanding
+turn-cancel status/workflow effects or replacement actions may run. Readers
+and in-flight workers recheck that owner before state, receipt-retirement or
+delivery-projection writes. Effects already committed before the Stop won are
+not repeated or rolled back. Preserve the authorized Stop's existing
+`CANCELLED`/task outcome and recovery semantics; retain its supersession record
+outside any inventory row that generic teardown deletes (existing durable
+session/Stop metadata). It is enough to resolve the losing cancellation
+after restart or peer removal without fabricating a reap receipt, delivery
+settlement, or permission to replay. If Stop's cleanup fails, the Stop
+owner retains its existing recovery obligation; do not restart the losing
+cancellation or reset the session to input-ready.
+
 Send `POST /api/v1/agent/stop-exact` to the authenticated instance with the
 operation ID, manager and process generation. This route cannot degrade to
 legacy agent stop or runtime force. Check the identity, operation and deadline
@@ -236,6 +274,16 @@ timeout-local abandonment through submission settlement even for a steer that
 does not call `DispatchDeliverySubmission`. Validate exact revision plus
 frozen wire cohort against journal and SQL:
 
+Wire membership is not journal membership. For a cross-generation handoff,
+keep the predecessor's separate logical turn and submission immutable.
+An earlier open RPC can delay wire acknowledgement, but never changes
+which captured turn receives the cancel status or which submission the
+cancellation owner settles. If process-only reap interrupts older work,
+keep already-proven terminal records and route any earlier unresolved
+submission through normal interrupted-delivery recovery by its own identity.
+Do not stamp it cancelled by the successor or suppress its unrelated
+recovery block. The ordinary resume gate continues to honor those blocks.
+
 | Peer evidence | Delivery disposition |
 | --- | --- |
 | Whole foreground cohort proven unwritten | Invalidate the reservation and terminally cancel the captured accepted submission with a proven-unsent outcome. Suppressing an unwritten steer alone does not qualify. |
@@ -245,19 +293,27 @@ frozen wire cohort against journal and SQL:
 | Other or unproven unknown | Keep uncertainty and recovery blocks; don't relabel it using generic `CancelSubmission` or replay it. |
 
 Ordered frame and cursor commits can continue. Gate actual cumulative release
-for this stream and owner, not just recovery scheduling. Install a release
-ceiling with the pending intent; until the terminal is identified, hold at
-the already proven safe release watermark. The cancellation receipt binds the
-terminal/seal sequence; do not acknowledge at or beyond it until exact SQL
-read-back proves that outcome/sequence. Reject or clamp in the peer release
-path while its exact operation is pending, including delayed requests.
-All backend sends use the same release gate under stream ownership:
-`deliveryAckSender` (including already-queued, duplicate, expiry or higher
-frames), retained replay and native-resume release. Do not lose a queued
-higher watermark when clamped; flush it once confirmation lifts the cap.
-A committed cursor or nil/no-op `SettleAgentDeliveryTerminal` does not prove
-application. Do not retroactively trust a released terminal without matching
-SQL proof. Fence generic reconnect reconciliation and
+for this stream and owner. While cancellation is pending, allow a **moving**
+contiguous prefix of SQL-proven nonterminal frames; do not cross the earliest
+unresolved terminal/seal, even if a duplicate or higher frame is already
+queued. At the peer, atomically validate and clamp the release against the
+journal's current first unresolved terminal/stream seal in the same writer
+transaction that advances the watermark. Requests delayed across admission
+are subject to that gate too. Release a terminal only with the exact SQL
+outcome/sequence read-back bound to the captured stream. Earlier terminals
+use their own evidence-only SQL settlement, never the active cancellation's
+receipt or domain effects. If the target terminal has not been appended,
+confirmed prefixes can still free capacity.
+Keep the existing terminal reserve available for the exact terminal/seal;
+neither discard output nor bypass earlier ordered appends. Treat actual
+storage failure as unresolved, not as release authority.
+
+Use the same gate for `deliveryAckSender` (including already-queued,
+duplicate, expiry or higher frames), retained replay and native-resume
+release. Preserve the higher requested watermark across a clamp for
+resend after proof. A committed cursor alone or nil/no-op
+`SettleAgentDeliveryTerminal` is not terminal proof. Fence generic reconnect
+reconciliation and
 `reconcileAgentDeliverySettlements` including its outbox worker under the
 same durable owner (not just terminal callbacks): no premature queue/Send now
 claim acknowledgement, recovery-notice clearing or state/turn convergence.
@@ -325,8 +381,8 @@ fresh execution and process load the same native conversation if supported;
 stale events cannot touch that execution. Standalone, Docker (local/remote),
 shared/dedicated Kubernetes, SSH, Sprites and plugin runtimes use the same
 qualified agentctl process boundary without altering workspace resources or
-siblings. A mixed-version peer that lacks the negotiated exact capability
-leaves the existing running prompt alone without persisting an intent.
+siblings. ACP v2/native no-RPC paths retain their existing contract, and
+old v1 peers never allocate a cancellation intent without negotiation.
 
 ## Verification
 
