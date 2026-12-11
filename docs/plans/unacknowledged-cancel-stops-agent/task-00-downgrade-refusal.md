@@ -36,6 +36,7 @@ before intent allocation is enabled.
 - No intent allocation, agentctl change or UI in this work order.
 
 - On PostgreSQL every backend acquires a shared advisory lock on a dedicated, pinned connection for the process lifetime, before the marker check (WO-00 must ship first so later binaries hold it).
+- Advance the exact-cancel epoch (`kandev_meta`) in the same transaction as the forfeit record.
 - `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock (on PostgreSQL, exclusive on the database-scoped advisory lock that every running backend holds, failing fast) record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
 
 ## Out of scope
@@ -47,7 +48,7 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
-| `TestAcceptDowngradeRefusesAfterPinnedConnectionLoss` | Killing the pinned PostgreSQL connection: the backend re-acquires or fails closed and the override still refuses |
+| `TestAcceptDowngradeRacesPinnedConnectionLoss` | The override races an immediate pinned-connection loss: the epoch advance in the forfeit transaction makes the backend's next intent CAS or stream admission fail closed; the override requires `--no-running-backends` on PostgreSQL |
 | `TestAcceptDowngradeRefusesWhileBackendRuns` | Two-process PostgreSQL test: the override fails fast while a backend holds the shared lock |
 | `TestAcceptDowngradeOverride` | The override clears the marker on SQLite and PostgreSQL, records what was forfeited, and refuses without the ownership lock |
 | `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |

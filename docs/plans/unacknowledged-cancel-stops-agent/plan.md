@@ -11,6 +11,7 @@ system_design:
   - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-fences.md
   - ../../specs/ui/system-design/cancel-turn-progress.md
   - ../../specs/platform/system-design/proof-required-journal-release.md
 legacy_specs: []
@@ -128,7 +129,7 @@ returns the joined not-acknowledged error.
 | Installation-owned finalization and leaf-exit receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
-| Protected-stream record (retired state), set at admission and cleared by the SQL drained record | task repository (WO-02) | Part of the keyed obligation migration; drives the marker predicate |
+| Protected-stream record (drained state), set at admission and cleared by the SQL drained record; a sibling of the keyed obligation table created by the same migration, with an epoch column | task repository (WO-02) | Same migration; drives the marker predicate |
 | Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; off in prod and dev when merged, on in e2e (documented exception) |
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
@@ -340,6 +341,8 @@ Round 31 (reviewed `86b20dc59a`, zero consecutive clean reviews): the route-walk
 Round 32 (reviewed `83425b7fd1`, zero consecutive clean reviews): AC-002.2 split by eligibility, updater and restore predicates named, the stale shutdown token removed, the admission check moved after the maintenance lock, ACP session mutations fenced, test knobs inventoried, commands and risks.
 
 Round 33 (reviewed `7d4504ded2`, zero consecutive clean reviews): a new fences design owns the permission and session-mutation fence, the SDK option scope, stop-API callers, the reap-proof mirror, lock health and restore reconciliation at the next startup.
+
+Round 34 (reviewed `fa5944cbef`, zero consecutive clean reviews): restore and reset stop agents without detaching before dropping state, every row older than the epoch is superseded at startup (restore and downgrade forfeits), the PostgreSQL override gap is fenced by the epoch, plan front matter and record naming.
 
 ## Dependency order
 
