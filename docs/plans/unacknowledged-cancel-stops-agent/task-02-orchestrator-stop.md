@@ -30,6 +30,7 @@ acceptance_criteria:
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-fences.md
   - ../../specs/platform/system-design/proof-required-journal-release.md
 ---
 
@@ -67,7 +68,7 @@ every cancellation source.
 - Use exact teardown claim tokens with `preserveActiveTurn=true`. Generic
   completed claims (including wrapped `NotFound`), missing registration and
   bare stopped inventory are not exit receipts. Mirror the exact peer reap
-  proof in the stopped row while retaining the workspace and resume token.
+  proof in the keyed obligation entry while retaining the workspace and resume token.
   On timeout or relock error preserve/retire only the token this attempt owns.
 - Before destructive session/task Stop can retire the peer, atomically
   persist exact supersession with the winning Stop's existing state/ownership
@@ -186,7 +187,8 @@ every cancellation source.
 - Add the in-process exact-cancel admission latch (consulted under every intent CAS and protected-stream admission), close and drain it in the restore and reset jobs before the predicate, evaluated right after the maintenance lock (`requireSQLiteMaintenance`, `ensureSQLiteRestore`) and before `restoreRetentionSources`; no health reversal is needed.
 - Gate `POST /api/v1/ownership/shutdown` and give `ReclaimUnneededControlServer`, `stopIncompatibleControlServer`, `repairLiveStandaloneRecordsAfterOwnServerStopped`, `reconcileRetainedStandaloneOwner` and `disposeStoppedStandaloneOwner` the scope design's dispositions (bounded finalize-then-dispose before `CreateInstance`).
 - Admit a replacement controller after verified owner death, running only sweep, kill and receipt before launch or adoption.
-- Refuse the ACP session-mutating stream actions (scope design) while an intent or quarantine exists; one table-driven test.
+- Refuse the ACP session-mutating stream actions and permission responses (fences design) while an intent or quarantine exists; one table-driven test.
+- Write a restore-epoch key on restore and reconcile restored obligations at the next startup (fences design); classify external `StopTaskSession`/MCP `stop_task_session_kandev` as cancellation sources and map `StopTaskForCoordinator` to `CONFLICT`.
 - Refuse in-app backup restore and factory reset on any intent or obligation (not on running streams) and non-strict-upgrade in-app updates while the marker predicate holds; recompute the marker after restore.
 - Take the typed `StopAuthority` as a parameter of `StopAgentWithReason`/`StopAgent` and `executor.StopExecution`; refuse the client-reachable `agent.stop` while an intent or obligation is unfinished.
 - Mint the typed shutdown authority only in `StopAllAgents` and the shutdown coordinator; reject or normalize reserved reason strings at WS/REST stop; the UI Restart Stop leg supersedes (handler test).
@@ -224,6 +226,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestBackupRestoreRefusesWithCancellation` | Restore refuses while an intent or obligation exists, including an intent admitted between request and job; marker recomputed after a restore |
 | `TestUpdaterRefusesDowngradeWithMarker` | Channel return or non-strict-upgrade target refused with the marker set; strict upgrade allowed |
 | `TestExactAgentStopInternalPrimitivesDeferOnPinnedInstance` | Idle suspension, survival recovery orphan/duplicate stops, tracked-execution cleanup and launch rollback never stop or delete a pinned instance; agentctl refuses a `DELETE` without the token; a test walks the agentctl route table so every process-mutating route (the enumerated set only) on a pinned instance refuses or requires the token |
+| `TestRestoredSnapshotObligationsReconcileAtStartup` | Restore a snapshot holding an intent and a set marker; the next startup supersedes them as restored-unverifiable, unfenced and retryable |
 | `TestExactAgentStopSettlementRoutesWorkOnPinnedInstance` | Turn-changes checkpoint, delivery stream ACK, submission cancel/retire, turn-outcome ack, stop-exact and workspace routes still work on a pinned instance |
 | `TestExactAgentStopReplacementControllerAfterOwnerSigkill` | A SIGKILLed runtime child with a setsid descendant in the leaf: verified owner death admits a replacement controller that sweeps, kills and writes the receipt before launch, via the RecoveryCoordinator path |
 | `TestExactAgentStopResumeAfterLostUnpinReply` | Lost unpin reply, then a follow-up prompt: the old generation finalizes and is disposed, the prompt is delivered once, no journal loss |

@@ -10,6 +10,7 @@ requirements:
 acceptance_criteria: []
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-fences.md
 ---
 
 # Task 00: Downgrade refusal marker
@@ -46,6 +47,7 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
+| `TestAcceptDowngradeRefusesAfterPinnedConnectionLoss` | Killing the pinned PostgreSQL connection: the backend re-acquires or fails closed and the override still refuses |
 | `TestAcceptDowngradeRefusesWhileBackendRuns` | Two-process PostgreSQL test: the override fails fast while a backend holds the shared lock |
 | `TestAcceptDowngradeOverride` | The override clears the marker on SQLite and PostgreSQL, records what was forfeited, and refuses without the ownership lock |
 | `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |

@@ -380,8 +380,8 @@ disposition only after exact proof. A failed journal/SQL write keeps the
 intent; retry without re-kill, duplicate terminal or replay. Non-journal
 sessions skip only the journal step, never process proof.
 
-Persist exact exit provenance with terminal inventory before unregistering,
-retaining attachment and resume token. Guarded, checkpointed settlement
+Persist exact exit provenance in the keyed obligation entry before
+unregistering, retaining attachment and resume token. Guarded, checkpointed settlement
 may resume from the already-closed captured turn, never from a successor.
 Use stored source and captured entry/policy for the following effects:
 

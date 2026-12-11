@@ -16,6 +16,7 @@ acceptance_criteria:
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-fences.md
 ---
 
 # Task 01: Authoritative cancel outcome and quarantine
@@ -134,6 +135,8 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | Test | File | Fails before because |
 | --- | --- | --- |
 | `TestExactCancelFlagOffNegotiatesLegacy` | `runtimeflags` + lifecycle tests | Flag off: new bindings and streams negotiate legacy and cancel stays legacy; flag on: exact; an existing stream re-admits as legacy after its harness ends |
+| `TestExactCancelPermissionNotApprovedAfterCommittedTimeout` | agentctl ACP tests | A `session/request_permission` after a committed timeout, `write_broken` or pending-unknown is answered cancelled, not auto-approved; permission responses and session mutations are refused |
+| `TestExactCancelSDKOptionScopedToPrompt` | fork and `server/acp` tests | A timed-out non-prompt request is cleaned up and still sends `$/cancel_request`; only prompt cohort members are suppressed |
 | `TestManager_CancelAgent_NotAcknowledgedMarksExecution` | `manager_interaction_cancel_test.go` | The error lacks `ErrCancelNotAcknowledged` and the flag does not exist |
 | `TestManager_CancelAgent_NotAcknowledgedPublishesNoAgentReady` | `manager_interaction_cancel_test.go` | Escalation publishes `agent.ready` and requests MCP reconfiguration; assert neither, for the ordinary and dispatch-only branches |
 | `TestManager_CancelAgent_DispatchNotAcknowledgedMarksExecution` | `manager_interaction_dispatch_cancel_test.go` (fixture option `cancelNotAcknowledged`) | Same as the first row |

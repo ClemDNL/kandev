@@ -22,6 +22,7 @@ acceptance_criteria:
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md
+  - ../../specs/tasks/system-design/unacknowledged-cancellation-fences.md
   - ../../specs/ui/system-design/cancel-turn-progress.md
 ---
 

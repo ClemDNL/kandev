@@ -339,6 +339,8 @@ Round 31 (reviewed `86b20dc59a`, zero consecutive clean reviews): the route-walk
 
 Round 32 (reviewed `83425b7fd1`, zero consecutive clean reviews): AC-002.2 split by eligibility, updater and restore predicates named, the stale shutdown token removed, the admission check moved after the maintenance lock, ACP session mutations fenced, test knobs inventoried, commands and risks.
 
+Round 33 (reviewed `7d4504ded2`, zero consecutive clean reviews): a new fences design owns the permission and session-mutation fence, the SDK option scope, stop-API callers, the reap-proof mirror, lock health and restore reconciliation at the next startup.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's

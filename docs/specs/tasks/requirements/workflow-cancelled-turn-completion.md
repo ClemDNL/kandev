@@ -76,8 +76,8 @@ and preserve the workspace and sibling executions.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
   cancellation is unfinished, deleting, archiving, resetting, restarting,
   rebinding or restoring its session, task, workspace or installation shall be
-  refused as cancellation in progress; UI or WebSocket Stop lifts it, external
-  API Stop does not. Downgrade-type updates are refused while the downgrade
+  refused as cancellation in progress; UI session or task Stop lifts it; agent.stop and
+  the external API do not. Downgrade-type updates are refused while the downgrade
   guard holds; upgrades proceed.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
   peers keep the existing cancel and escalation without regression.
