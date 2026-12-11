@@ -202,6 +202,7 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
+| Backup restore and factory reset | Predicate on intents and obligations | Non-detaching drain of only protected-stream executions; base quiesce and detach for everything else | WO-02 restore/reset tests, flag off and on |
 | Ordinary qualified (contained) standalone delivery, no cancellation | Cumulative ACK | Proof-required: release stops at unproven terminals; submissionless terminals write evidence | WO-02 delivery tests |
 | Uncontained standalone launch (no delegation, wrapper, adopted, macOS, Windows) | Legacy cancel | Unchanged; no intent; the incident remains possible | WO-02 unqualified-containment test |
 | Qualified standalone launch | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
@@ -346,6 +347,8 @@ Round 33 (reviewed `7d4504ded2`, zero consecutive clean reviews): a new fences d
 Round 34 (reviewed `fa5944cbef`, zero consecutive clean reviews): restore and reset stop agents without detaching before dropping state, every row older than the epoch is superseded at startup (restore and downgrade forfeits), the PostgreSQL override gap is fenced by the epoch, plan front matter and record naming.
 
 Round 35 (reviewed `03fef74244`, zero consecutive clean reviews): a distinct non-detaching drain authority as the last refusable step with a job-held admission guard, unconditional epoch supersession, the restore epoch written into the staged file, WO-00 and WO-02 ownership of the epoch work, the epoch compared at every transition and marker write.
+
+Round 36 (reviewed `d1bd827717`, zero consecutive clean reviews): a forfeit-release handshake and token kind, the drain limited to protected-stream executions, the restore epoch written before verification, WO-02 selectors and anchors, AC-002.8 restart wording.
 
 ## Dependency order
 

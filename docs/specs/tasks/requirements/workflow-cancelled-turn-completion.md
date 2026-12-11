@@ -74,8 +74,8 @@ and preserve the workspace and sibling executions.
   composers shall show the existing cancelling state until the stop and
   reconciliation finish, then the idle composer, with no new control or copy.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
-  cancellation is unfinished, deleting, archiving, resetting, restarting,
-  rebinding or restoring its session, task, workspace or installation shall be
+  cancellation is unfinished, deleting, archiving, resetting, rebinding, internally
+  restarting or restoring its session, task, workspace or installation shall be
   refused as cancellation in progress; UI session or task Stop lifts it; agent.stop and
   the external API do not. Downgrade-type updates are refused while the downgrade
   guard holds; upgrades proceed.
