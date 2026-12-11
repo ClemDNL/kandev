@@ -114,7 +114,31 @@ returns the joined not-acknowledged error.
 - Stale output emitted by an agent right after native restore. This was seen
   once on 2026-12-07 at 15:55:04 with execution `765d3de0-...` and needs its
   own investigation if it recurs.
-- New UI controls, copy, runtime flags, schemas, or WebSocket events.
+- New UI controls, copy, runtime flags, or schemas beyond the inventory below.
+
+### Persistence and contract inventory
+
+| Contract or record | Owner | Migration / rollback |
+| --- | --- | --- |
+| `POST /api/v1/agent/stop-exact`, exact cancel and outcome WS actions | agentctl (WO-01/02) | Capability negotiated before intent; old peers refuse before intent and keep legacy cancel |
+| Typed cancellation intent and pin-finalization obligation (`executors_running` metadata, session-scoped SQL) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback ignores unknown fields and the fence fails closed |
+| Stop supersession record | task repository (WO-02) | Same migration and rollback as the intent |
+| Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
+| Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; absent store means standalone exact cancel is unsupported |
+| `cancellation_epoch`, `cancellation_retryable` projection fields | orchestrator and web (WO-01/03) | Optional wire fields; old clients ignore them |
+
+Persistence verification adds `go run ./cmd/sqlguard ./internal`,
+`go test -race ./internal/persistence/storeconformance -count=1`, PostgreSQL
+coverage with `KANDEV_TEST_POSTGRES_DSN`, and updates to `requiredstores`,
+the `storeconformance` adapters and the explicit-tag upgrade fixture where
+schema history changes.
+
+## Design review round 12
+
+Reviewed `ae34a659c3`, zero consecutive clean reviews: replaced the "no
+schema or API change" claims with the persistence and contract inventory,
+specified process-group creation for ACP terminals, and defined the marked
+epoch snapshot with a duplicate-subscribe and failure fallback.
 
 ## Technical approach
 

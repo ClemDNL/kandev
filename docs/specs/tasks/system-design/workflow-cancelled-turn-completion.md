@@ -210,8 +210,9 @@ The [cancel/stop fix package](../../../plans/cancel-stop-client-deadlock/plan.md
 
 ## Compatibility and persistence
 
-No schema, public API, ACP message, runtime flag, or UI layout changes are
-required. The design preserves cancellation-driven workflow policy,
+The cancellation-stop extension adds the contracts and durable records in the
+[persistence inventory](../../../plans/unacknowledged-cancel-stops-agent/plan.md#persistence-and-contract-inventory).
+No other schema, public API, ACP or UI layout change is required. The design preserves cancellation-driven workflow policy,
 clarification barriers, queued-message parking, and sibling precedence.
 The [exact agent stop design](unacknowledged-cancellation-stop.md) owns
 agentctl's process-only stop, durable quarantine and resume.

@@ -31,10 +31,20 @@ authenticated initial session snapshot on the current socket may replace
 that epoch afterward. Accept that snapshot even at a lower revision.
 Fence socket inputs by client connection and subscription generation.
 For the current subscription, buffer the latest live tuple until the
-marked authoritative snapshot establishes its epoch, then merge buffered
+authoritative snapshot establishes its epoch, then merge buffered
 same-epoch state by revision. A clear can arrive before the initial pending
 snapshot; do not drop it or let it establish the epoch. Discard old-epoch
 inputs and stale REST/hydration requests.
+
+The snapshot is the existing session data notification extended with a
+`snapshot` flag, the connection-scoped `subscription_generation`, and the
+tuple. Each `session.subscribe` for a session already subscribed on that
+connection also replies with that snapshot, so a duplicate subscribe cannot
+leave the first without one. If the snapshot read fails or arrives empty,
+the server sends a failure-marked response and the client retries with a
+bounded backoff, then hydrates through REST tagged with the current
+connection generation. Buffered live tuples keep the composer disabled but
+never settle it until an epoch is established or the REST fallback settles it.
 
 The shared composer uses the optimistic bit only before the authoritative
 operation is observed, then follows the backend even if the request reply

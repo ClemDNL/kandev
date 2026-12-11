@@ -179,6 +179,9 @@ From `apps/backend`:
     go test ./internal/agent/runtime -count=1
     go test -race ./internal/agentctl/server/adapter/transport/acp -run 'Test.*Cancel' -count=1
     go test -race ./internal/agentctl/server/api ./internal/agent/runtime/agentctl ./internal/agent/runtime/lifecycle ./internal/task/repository/sqlite -run 'TestExactCancel|TestUnacknowledgedCancelPersistsIntent' -count=1
+    go run ./cmd/sqlguard ./internal
+    go test -race ./internal/persistence/storeconformance -count=1
+    KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/task/repository/sqlite ./internal/persistence/storeconformance -count=1
 
 From the repository root:
 

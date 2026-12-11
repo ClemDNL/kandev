@@ -98,7 +98,10 @@ that now take the stop path, and document the outcome.
   deliver its newer live clear first, then release the older snapshot.
   Both composers must finish settled. Also inject a post-idle settlement
   failure and prove the same enabled Cancel control retries the exact
-  intent and a follow-up is delivered once, without restarting.
+  intent and a follow-up is delivered once, without restarting. Also test a
+  duplicate `session.subscribe` and a failed or empty snapshot read: the
+  marked snapshot or bounded REST fallback establishes the epoch, and the
+  composer is never stuck in Cancelling.
 - Public docs: add one sentence to the cancellation paragraph in
   `docs/public/agents-and-profiles.md` (section "Handle a quiet agent turn").
   It says that if the agent does not stop within a few seconds, Kandev stops the

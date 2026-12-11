@@ -47,7 +47,13 @@ every cancellation source.
   before old callbacks are fenced. Do not call generic `StopExecution` or
   `StopInstance`, including through a prompt-readiness fallback.
 - Fence and reap `terminal/create` process groups for the captured ACP
-  binding, including concurrent creates; preserve unrelated user terminals.
+  binding. Today `TerminalManager.Create` uses plain `exec.Command` in
+  agentctl's own group and Kill/Release signal only the leader. Start each
+  ACP terminal in its own group (Setpgid; job object on Windows), record
+  birth identity, and prove exit with `processidentity.OwnedGroupTerminated`.
+  Platforms returning `ErrUnverifiableIdentity` fail closed before
+  qualifying exact stop. Include concurrent creates; preserve unrelated
+  user terminals.
   Run the bounded capture-only [cancelled-turn change checkpoint](../../specs/tasks/requirements/turn-changed-files.md)
   after reap and before successor admission; no second ACP cancel.
   Keep released or killed groups owned until their descendants are proven
@@ -154,7 +160,7 @@ every cancellation source.
 
 - Lifecycle quarantine and admission fencing (Task 01).
 - Changing whole-session/task Stop outcomes or workspace teardown policy.
-- New public API, schema, metrics, or UI copy.
+- Contracts beyond the plan's persistence inventory, metrics, or UI copy.
 
 ## Regression tests
 
@@ -225,6 +231,9 @@ From `apps/backend`:
 
     go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown' -count=1
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
+    go run ./cmd/sqlguard ./internal
+    go test -race ./internal/persistence/storeconformance -count=1
+    KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/task/repository/sqlite ./internal/persistence/storeconformance -count=1
 
 From the repository root:
 
