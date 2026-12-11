@@ -38,7 +38,7 @@ Delivery is tracked in the [queued-prompt pause fix package](../../../plans/queu
 **Intent:** An unacknowledged cancellation must still end the agent's work: no
 more workspace changes, no return to running, no next prompt.
 
-**User story:** As a user who stops a turn, I want the agent to stop even if it
+**User story:** As a user stopping a turn, I want the agent to stop even if it
 ignores the cancel.
 
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
@@ -53,7 +53,7 @@ preserve the workspace and sibling executions.
   cancellation is unacknowledged or the peer fences a broken write, the
   system shall stop that agent execution's process before settlement, for
   every source reaching the shared cancellation operation (composer, Send now,
-  clarification, peer interrupt, workflow reset, watchdog, coordinator, plugin,
+  clarification, peer, workflow reset, watchdog, coordinator, plugin,
   continuation).
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2:** When that stop
   succeeds, the system shall settle the session as `WAITING_FOR_INPUT`, close
@@ -71,17 +71,17 @@ preserve the workspace and sibling executions.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5:** When a turn
   cancellation is acknowledged, the agent process keeps running and the
   cancellation settles as before.
-- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6:** When stopping the agent
-  process fails or cannot be confirmed, including while another teardown of
-  the same execution is in progress, the cancellation shall fail, its pending
-  progress shall clear, the cancel control shall remain, and a retry shall
-  attempt or confirm the stop again.
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6:** When the agent stop
+  fails or cannot be confirmed (including during another teardown of the same
+  execution), the cancellation shall fail, its pending progress clear, the
+  cancel control remain, and a retry attempt or confirm the stop again.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7:** Desktop and phone
   composers shall show the existing cancelling state until the stop and
   reconciliation finish, then the idle composer, with no new control or copy.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
-  cancellation is unfinished, deleting, archiving or resetting its session,
-  task or workspace shall be refused as cancellation in progress; Stop lifts it.
+  cancellation is unfinished, deleting, archiving, resetting, restarting,
+  rebinding, restoring or updating its session, task, workspace or installation
+  shall be refused as cancellation in progress; Stop lifts it.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
   peers keep the existing cancel and escalation without regression.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10:** Exact stop also ends the

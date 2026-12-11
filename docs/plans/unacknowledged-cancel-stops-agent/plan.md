@@ -335,6 +335,8 @@ Round 29 (reviewed `7935030aea`, zero consecutive clean reviews): every process-
 
 Round 30 (reviewed `990d2f5c50`, zero consecutive clean reviews): an exact-cancel admission latch for restore and reset, retained-owner resume through a bounded finalize-then-dispose handshake, ownership shutdown dispositions, the shutdown token dropped, WO-02 and WO-03 verification commands and the containment spec.
 
+Round 31 (reviewed `86b20dc59a`, zero consecutive clean reviews): the route-walk limited to process-mutating routes with a positive settlement-route test, controller replacement after verified owner death, restore and reset gated on intents and obligations only, the stall specs and message-queue guard, and the full refusal surface in AC-002.8.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's

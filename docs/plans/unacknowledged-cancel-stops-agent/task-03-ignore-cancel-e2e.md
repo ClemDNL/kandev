@@ -165,7 +165,11 @@ Timeout/stop-path guards use the default 3s join and a longer hold:
 - `tests/chat/queue-admission-reliability.spec.ts` (lost accepted Quick Chat
   response case; its mobile variant does not cancel).
 
+Stall specs (`tests/session/stall-notice-recovery.spec.ts` and mobile): the uncertain variant cancels through the stall notice and then kills the runtime child, which now settles through exact reconciliation (`WAITING_FOR_INPUT`, no failure, no uncertain `agent_delivery_recovery`). Rewrite that expectation and keep the uncertain-recovery coverage by killing the child without a prior cancel.
+
 Acknowledged/same-process guards:
+
+- `tests/chat/message-queue.spec.ts` Send now with hold `8s` and join `12s`.
 
 - Desktop/mobile `mcp-pending-changes.spec.ts` and
   `mcp-session-exclusions.spec.ts`: hold overridden to `0s`.
@@ -206,6 +210,8 @@ From the repository root:
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-durable-stream-recovery.spec.ts tests/session/mobile-durable-record-recovery.spec.ts tests/session/mobile-delivery-retention.spec.ts tests/session/mobile-pruned-delivery-recovery.spec.ts tests/session/mobile-fresh-start-submission-recovery.spec.ts tests/session/mobile-history-continuation-recovery.spec.ts tests/session/mobile-session-stream-overload-isolation.spec.ts tests/session/mobile-delivery-storage-diagnostics.spec.ts tests/chat/mobile-send-now-not-delivered.spec.ts
     KANDEV_E2E_FORCE_UNQUALIFIED=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
     sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) env KANDEV_REQUIRE_CGROUP_TESTS=1 KANDEV_E2E_REAL_LEAF=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/unacknowledged-cancel-stop-containment.spec.ts   # CI fails on any skip
+    pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/stall-notice-recovery.spec.ts tests/chat/message-queue.spec.ts
+    pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-stall-notice-recovery.spec.ts
     node scripts/validate-public-docs.mjs
     pnpm --dir apps/web e2e:sleep-ratchet
     bash scripts/lint-go-changed <changed .go files>
