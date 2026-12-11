@@ -104,7 +104,7 @@ Session-mutating ACP actions and permission responses are fenced in the [fences 
 
 ## Shutdown and reserved reasons
 
-Backend shutdown carries a typed shutdown authority (not client-settable) minted only by `StopAllAgents` and the shutdown coordinator; the pinned-peer fence and detach key on it, never on the string `backend shutdown`. The WS and REST stop boundaries reject or normalize reserved reason strings ("backend shutdown", the recoverable-agent-failure reason), and `TestExactAgentStopAuthorityDispositions` covers a client sending them. The web Restart action's Stop leg is a user Stop and supersedes the cancellation (killing the leaf) before its launch leg; a handler test covers it.
+Backend shutdown carries a typed shutdown authority (not client-settable) minted only by `StopAllAgents` and the shutdown coordinator (the restore and reset drain uses a separate drain authority, see the fences design); the pinned-peer fence and detach key on it, never on the string `backend shutdown`. The WS and REST stop boundaries reject or normalize reserved reason strings ("backend shutdown", the recoverable-agent-failure reason), and `TestExactAgentStopAuthorityDispositions` covers a client sending them. The web Restart action's Stop leg is a user Stop and supersedes the cancellation (killing the leaf) before its launch leg; a handler test covers it.
 
 ## Authority token
 

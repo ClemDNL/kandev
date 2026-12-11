@@ -132,6 +132,7 @@ returns the joined not-acknowledged error.
 | Protected-stream record (drained state), set at admission and cleared by the SQL drained record; a sibling of the keyed obligation table created by the same migration, with an epoch column | task repository (WO-02) | Same migration; drives the marker predicate |
 | Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; off in prod and dev when merged, on in e2e (documented exception) |
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
+| `exact_cancel_store_epoch` key and an epoch column on intent, obligation and stream rows; `--no-running-backends` CLI flag; drain authority | WO-00 (key, generic advance, flag), WO-02 (columns, checks, drain) | Older binaries ignore the key; the epoch is advanced by restore and `accept-downgrade` |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only fake-leaf, `realLeaf` and `forceUnqualified` switches, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
@@ -343,6 +344,8 @@ Round 32 (reviewed `83425b7fd1`, zero consecutive clean reviews): AC-002.2 split
 Round 33 (reviewed `7d4504ded2`, zero consecutive clean reviews): a new fences design owns the permission and session-mutation fence, the SDK option scope, stop-API callers, the reap-proof mirror, lock health and restore reconciliation at the next startup.
 
 Round 34 (reviewed `fa5944cbef`, zero consecutive clean reviews): restore and reset stop agents without detaching before dropping state, every row older than the epoch is superseded at startup (restore and downgrade forfeits), the PostgreSQL override gap is fenced by the epoch, plan front matter and record naming.
+
+Round 35 (reviewed `03fef74244`, zero consecutive clean reviews): a distinct non-detaching drain authority as the last refusable step with a job-held admission guard, unconditional epoch supersession, the restore epoch written into the staged file, WO-00 and WO-02 ownership of the epoch work, the epoch compared at every transition and marker write.
 
 ## Dependency order
 
