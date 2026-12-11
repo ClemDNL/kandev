@@ -250,6 +250,11 @@ finalization; reap agent-created ACP terminals; gate both `on_enter` lanes;
 buffer same-socket progress before the snapshot; support idle retry; and
 capture the cancelled turn's workspace endpoint before allowing a successor.
 
+Round 9 (reviewed `3d8ac2e823`, zero consecutive clean reviews): retained ACP
+process-tree ownership through kill/release; fenced deletion at service and
+transaction boundaries; recovered synthetic bindings after live-only drops;
+and made cancellation-owned workflow effects atomic with their move receipt.
+
 ## Dependency order
 
 Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's

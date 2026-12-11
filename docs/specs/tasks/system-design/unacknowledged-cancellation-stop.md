@@ -43,13 +43,15 @@ not just backend prompt generation or submission. Assign a revision to every
 ACP prompt attempt, including same-generation steer handoff and synthetic
 wakeup RPCs. Retain the identity in the peer admission response and publish
 an ordered foreground-binding record when a synthetic RPC crosses the
-writer. The backend attaches the immutable process/session/revision from
-that record to the backend turn it opened, in both journal and live-only
-streams. Generation-zero content without the binding cannot grant exact
-cancel authority. Capture the binding stored on the target turn under the
-session guard, never a current adapter/process snapshot, even at initial
-capture. Missing or stale binding refuses exact cancellation; native async
-with positive no-RPC evidence remains on its existing path.
+writer. Repeat that immutable wire observation with attributable synthetic
+activity (including after live-only reconnect); do not rely on one frame
+being received. Stamp before enqueue, never infer from a later current-owner
+lookup or from an ambiguous notification. Activity can open a cancellable
+synthetic turn only when carrying that binding. Persist it on the target
+turn in both journal and live-only paths. A later binding is a distinct
+observation, not a way to rewrite an existing turn's cancellation target.
+Capture under the session guard; missing or stale binding refuses exact
+cancellation. Keep positive native no-RPC evidence separate.
 
 The peer reserves before its async dispatch response. The transaction at the
 ACP writer boundary distinguishes reserved/preparing, write claimed, written,
@@ -286,6 +288,14 @@ settlement, or permission to replay. If Stop's cleanup fails, the Stop
 owner retains its existing recovery obligation; do not restart the losing
 cancellation or reset the session to input-ready.
 
+Session deletion does not supersede this operation. Under the same exact
+ownership guard, reject deletion (including post-reap idle with no registered
+execution) until the intent and pin-finalization obligation are gone. Check
+again in the deletion transaction before incarnation removal or delivery
+retirement; use the same session/incarnation write fence as intent creation.
+Do not invoke generic teardown, mutate the session, or discard evidence on
+this retryable conflict.
+
 Send `POST /api/v1/agent/stop-exact` to the authenticated instance with the
 operation ID, manager and process generation. This route cannot degrade to
 legacy agent stop or runtime force. Check the identity, operation and deadline
@@ -295,11 +305,15 @@ it on its monotonic clock. Honor disconnect before admission. After admission
 reserve the captured child against replacement independently of the HTTP
 request. Fence ACP `terminal/create` for the captured binding under the same
 admission boundary as stop, including creates in flight. Track actual
-agent-requested terminal groups and register starts before releasing admission;
-they may be agentctl children outside the provider's PGID. Signal those owned
-groups and the provider group before blocking adapter close. Reuse bounded
-TERM/KILL plus exit proof for leaders and descendants; `ReleaseAll` or a bare
-signal is not proof. Independent workspace/user terminals and siblings are
+agent-requested terminal groups and register starts before releasing
+admission; they may be agentctl children outside the provider's PGID. Keep
+tree ownership separate from the ACP output handle. Kill, release and adapter
+cleanup may close handles or request signals, but must retain the exact
+group/job and process identity until exit is verified. Include released
+groups with live descendants in the stop snapshot even after their leader
+exits. Signal owned groups before blocking adapter close. Use bounded
+TERM/KILL plus tree-exit proof, not a `killed` bit or `ReleaseAll`.
+Independent workspace/user terminals and siblings are
 untouched. No unbounded lock/worker wait precedes reap. The bounded tail owns
 only those captured groups; incomplete reap reports unknown, no receipt.
 Fence old callbacks before instance reuse; no environment-teardown fallback.
@@ -385,15 +399,17 @@ Use stored source and captured entry/policy for the following effects:
    attribute edits made after successor admission to the stopped turn.
 2. Evaluate explicit workflow completion only when the captured entry and
    policy still own that operation. Use the existing guarded workflow
-   transaction and durable effect pattern: bind a cancellation effect
-   to operation/turn and exact entry, record its move or no-op atomically
-   with the workflow mutation/outcome. Store that receipt in the existing
-   metadata write boundary for non-journal ACP; don't forge a delivery
-   stream identity or rely on the in-memory workflow ledger. Record the move
-   together with a durable deferred destination entry in the move transaction.
-   Suppress both `launchProcessOnEnter` and the repository's synchronous
-   post-commit `dispatchStepEntry`. Record superseded source entry as no-op;
-   never re-evaluate against a newer workflow step.
+   transaction bound to operation/turn, exact entry and policy. On a committed
+   move, atomically record the move receipt, deferred destination entry,
+   source `on_exit` plan-mode update, transition audit, source signal
+   consumption and data patch, and terminal task completion where applicable.
+   Consume only the matching source signal. A refused, deferred-before-move
+   or rolled-back transition must not apply exit effects. Bypass the ordinary
+   pre/post-commit effects for this path; the receipt proves their commit
+   without replay, intermediate REVIEW or any effect on a newer entry.
+   Non-journal ACP uses the same durable boundary, not a fabricated stream.
+   Suppress both `launchProcessOnEnter` and repository `dispatchStepEntry`
+   until eligibility below. Record superseded source entry as a no-op.
 3. Checkpoint source-specific queue settlement; keep recoverable claims
    exact and idempotent. Do not replay a lost in-memory Send now, peer or
    clarification callback. Context reset can clear the captured resume

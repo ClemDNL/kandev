@@ -43,6 +43,8 @@ every cancellation source.
   binding, including concurrent creates; preserve unrelated user terminals.
   Run the bounded capture-only [cancelled-turn change checkpoint](../../specs/tasks/requirements/turn-changed-files.md)
   after reap and before successor admission; no second ACP cancel.
+  Keep released or killed groups owned until their descendants are proven
+  gone; output-handle disposal is not tree exit.
 - Use exact teardown claim tokens with `preserveActiveTurn=true`. Generic
   completed claims (including wrapped `NotFound`), missing registration and
   bare stopped inventory are not exit receipts. Mirror the exact peer reap
@@ -77,6 +79,10 @@ every cancellation source.
   fails closed. Tombstone before release of the reclaim pin. Atomically
   clear the SQL fence and persist a pin-finalization obligation, then release
   that pin idempotently; keep it across tombstone-reply loss.
+- Before session delete quiescence and again at the durable deletion
+  transaction, refuse unfinished exact intents and pin finalizations even
+  if `WAITING_FOR_INPUT` has no registered execution. Share the same
+  session/incarnation fence; no delivery retirement or generic stop occurs.
 - Bind durable logical submission ownership across steer handoff. A
   displaced predecessor's nil return is nonterminal; the latest revision's
   timeout and terminal reach the same submission even outside the ordinary
@@ -113,6 +119,11 @@ every cancellation source.
   Gate both orchestrator launch and repository ledger post-commit dispatch.
   Retry pending durable exact intents before the fully-idle shortcut and
   expose retryable projection even when the session is no longer working.
+- In the actual cancellation move transaction include the cancellation
+  move/effect receipt, `on_exit` plan-mode, audit, matching consumed signal,
+  data patch and terminal completion. Rollback or mere deferral applies
+  none. Skip ordinary pre/post-commit hooks; recover from the receipt, never
+  replay the move or publish intermediate REVIEW for a terminal target.
 - Give typed stop a detached bounded first relock plus stop budget, and a
   fresh bounded second relock/settlement context. Pass it through explicit,
   silent, Send now, `CancelTurn`, watchdog and the outer context-reset
@@ -152,6 +163,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelTurn_UnacknowledgedCancellationBudget` | Same expired-context schedules via ForPrompt; captured turn settles and successor does not |
 | `TestResetAgentContext_UnacknowledgedCancelStopsThenResets` | Expire original context in the outer reset waiter; confirmed stop clears the token under owned budget, and plain escalation or failed stop cannot reset |
 | `TestExactAgentStopPreservesWorkspaceAndSibling` | Real ACP terminal group and descendant plus provider reaped; race terminal creation against stop. Unrelated user terminal and sibling survive; no environment stop |
+| `TestExactAgentStopRetainsReleasedTerminalDescendants` | ACP kill/release closes an output handle and leader exits, but a descendant remains; exact stop still owns the group and cannot report success until it is gone |
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
@@ -160,6 +172,8 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRetirementFinalizationSurvivesReapSweep` | Commit peer tombstone, lose reply, run idle and unowned sweep, reopen. Recover proof, clear fence and release entry once, then release reclaim pin via durable finalization |
 | `TestExactAgentStopPreservesCancelledTurnChanges` | Real checkout with distinct pre-stop and successor edits; capture before successor. Interrupted checkpoint yields typed unavailable, not late misattribution |
 | `TestCancelAgent_UnacknowledgedRetryAfterEarlyIdle` | Fail post-idle settlement or retirement without backend restart; idle retry resumes exact checkpoint and admits one follow-up |
+| `TestExactAgentStopFencesSessionDeletionAfterEarlyIdle` | Real repository with running row reaped and no registered execution refuses deletion at service and transaction boundaries. Restart keeps exact evidence and permits deletion only after settlement/finalization |
+| `TestCancelAgent_UnacknowledgedWorkflowMoveEffectsAtomic` | Inject rollback before move, then restart immediately after a terminal-destination commit. No plan-mode mutation on rollback; after commit plan mode, exact signal and task state correct with one move and no intermediate REVIEW |
 | `TestExactAgentStopRecoversDurableDeliverySettlement` | Real adapter→dispatcher→journal→SQL: SDK returns locally before stop; settle matching unknown, keep unrelated unknown and terminal, and cancel accepted-but-unwritten. Drop peer reply and fail terminal SQL after cursor commit; reconnect/outbox cannot release or mutate claims early |
 | `TestExactAgentStopSettlesSteerAndSyntheticJournalOwnership` | Real ACP→journal→SQL: predecessor returns nil on handoff before successor times out; same durable submission settles once after reap. Synthetic journal turn confirms its stream seal without writing a submission |
 | `TestExactAgentStopCapsLiveCumulativeAck` | With live stream, commit cursor but fail or no-op SQL terminal write. Same terminal duplicate and higher ordinary frame cannot release it; read-back lifts cap and flushes once |
