@@ -41,7 +41,8 @@ package once both halves exist.
 
 - Time-based retention, scheduled or on-save pruning, confirmation dialogs,
   workspace defaults, YAML import, and branch deletion.
-- Changes to `DefaultRunWorktreeRetention` and `PrunableRunTaskIDs`.
+- Changes to the ten-checkout worktree-only policy; overlapping removals
+  use the shared custody and idle checks.
 - Changes to user-visible manual run deletion behavior; the existing delete-all
   reset also clears dedup receipts left by pruning.
 
@@ -176,8 +177,8 @@ confirmation drawer. Cancel leaves dedup untouched.
 | 002.1–.3, .7, .9 | `TestPruneRunHistory` and `TestListPrunableRuns`: newest N, epoch/rank changes, all insert paths, sole-signal handoff/restart, activity exclusions, keyset progress |
 | 002.3–.8 | `TestAutomationRetention`: session and PTY admission races, pending interactions, blockers/canvases, cleanup producer exclusion, exact credential bindings and lasting cleanup owner |
 | 002.10 | `TestAutomationRunsPrunedNotification`; WS workspace scoping; sustained burst and `use-automation-runs-delete.test.ts` invalidation through manual deletes |
-| 002.11 | `TestAutomationRetention`: restart and cutover, committed cleanup custody, SSH-only dirty/unreachable preflight and late refusal recovery |
-| 002.12 | `TestPruneRunHistory`: replay, concurrent receipts, empty-All receipt reset and reset race, plugin TTL, retry identity; desktop and phone reset flows |
+| 002.11 | `TestAutomationRetention`: restart, compatible custody rebind, real SSH stop/removal safety, legacy reclaim overlap and late cleanup recovery |
+| 002.12 | `TestPruneRunHistory`: receipt-backed duplicate races for both admission paths, empty-All reset, plugin TTL, retry identity; desktop and phone reset flows |
 | 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, repeated unrelated saves, conflict and divergent in-flight edit without rebasing |
 | 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
 

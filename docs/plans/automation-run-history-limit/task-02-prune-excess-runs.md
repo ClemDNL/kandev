@@ -58,7 +58,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 ## Out of scope
 
 - Frontend handling of the notification (Task 03).
-- Changes to manual run deletion outcomes or worktree-only reclaim.
+- Changes to manual run deletion outcomes or the ten-checkout reclaim policy;
+  overlapping legacy removals share the new custody boundary.
 
 ## Acceptance
 
@@ -73,6 +74,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   On both engines, assert retry history page/cursor/high-water with many
   attempt-less terminal groups and a bounded retained run set; no group
   hydration for empty groups and no deletion of replay tombstones.
+  For regular and retry admission on independent stores, pause after a negative
+  precheck, commit a winner and prune its held key to a receipt, then resume
+  the loser. Assert normal duplicate response, one dispatch and skip audit.
+  Exercise the receipt-aware PR precheck and explicit reset ordering.
 - Only an idle, authorized, exclusively owned automation task can be jointly
   deleted with its run. A late start or task binding cannot cross the
   reservation. Prove concurrent firing still works while teardown is stalled;
@@ -117,6 +122,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   absence, dirt/unreachable, clean replacement at the same path, late stash
   and unpublished commits, and crash after removal before persistence.
   Preserve the replacement and recover a verified absent original on restart.
+  Use the real SSH materialization, tracked/persisted stop and removal paths:
+  pause after preflight, replace or dirty the directory, and verify neither
+  scripts nor deletion touch it. Include a clean successful removal.
+  Race legacy reclaim (paused after its final check) and prune reservation in
+  both directions, including active shells/interactions; rollback whichever
+  prune preparation owns the target and check original files and inventory.
+  Test compatible offline custody rebind to restored storage with a committed
+  job, old owner lock contention, and read-only isolated backup verification.
   Exercise the empty-history receipt reset endpoint: scoped boolean only,
   authorize the unscoped reset, reject a raced new run, preserve task pointers,
   and leave plugin webhook TTL isolation intact.
@@ -130,6 +143,7 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 (cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded' -race -count=1)
 (cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && go test ./internal/agent/runtime/lifecycle ./internal/orchestrator ./internal/worktree -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
@@ -159,6 +173,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/backendapp/turn_adapters.go`
 - Task/environment shell setup in `apps/backend/internal/agent/handlers/shell_handlers.go`,
   terminal service and renderer-independent shell admission paths and tests
+- SSH task-directory materialization and stop/reclaim in
+  `apps/backend/internal/agent/runtime/lifecycle/executor_ssh_operations.go`,
+  `executor_ssh.go`, `executor_ssh_reclaim.go`, and paired tests
+- `apps/backend/internal/orchestrator/event_handlers_automation.go`,
+  `apps/backend/internal/worktree/manager_cleanup.go`, and paired legacy sweep tests
 - `apps/backend/internal/events/types.go`
 - `apps/backend/pkg/websocket/actions.go`
 - `apps/backend/internal/gateway/websocket/automation_notifications.go`

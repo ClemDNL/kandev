@@ -47,6 +47,23 @@ It uses the task system's existing cleanup queue without adding a second queue.
   Disabled/unknown consent for a present directory, dirt, safety refusal,
   or unverifiable evidence keeps both records. Automation retention does
   not grant SSH reclaim permission.
+- Preserve the ten-checkout worktree-only policy. For worktrees (including
+  candidates already selected) that can overlap an enabled history policy,
+  order reservation publication and legacy reclaim under the existing
+  `retention.AcquireMutation` lease. Acquire it before task/cleanup locks
+  and release it after publishing durable reservation or completing the
+  legacy removal. Prune defers or waits without other admission locks while
+  legacy owns the lease; if it acquires afterward, re-read inventory rather
+  than using handles chosen earlier. Legacy rechecks for a foreign live
+  prune reservation inside the lease, at the worktree manager's destructive
+  boundary, not just at candidate selection.
+  At that same boundary, apply the full idle predicate for overlapping
+  tasks, including admitted shells and parked interactions. Use the same
+  task-row admission barrier to reserve legacy removal for an overlapping
+  target while it owns the lease; no new work may start after that check
+  and before removal. That reservation never authorizes task deletion.
+  Release on completion/abort; process restart reconciles under exclusive
+  worker custody. Keep the ordinary legacy policy and ranking unchanged.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -173,6 +190,32 @@ that a teardown did not start. Test with two PostgreSQL connections and
 competing backend startup while the first owner is blocked after claim
 and inside teardown; only after the old owner exits may startup recover.
 
+### Restoring compatible backups
+
+The live lock identity is not a permanent ban on restoring to a new volume.
+For backup validation, restore into isolated storage and use offline,
+read-only database and inventory checks; do not start an active worker,
+mount production workspaces, connect to real executors, or send events.
+This does not rebind production custody.
+
+For an actual compatible restore, first fence the source backend's launch
+and executor access. Use an explicit offline custody rebind against the
+restored database, naming the recorded source binding and target home.
+On the same host, acquire the source custody lock as well as the target
+lock before replacing the binding; fail if either is held. When old storage
+is unavailable, do not infer death from a missing file or failed connection:
+require externally verified host/workload fencing and exclusive storage
+custody before performing the offline rebind. There is no live takeover or
+force mode while the original owner may still act. Keep both database
+writers and provider work fenced through rebind, then start the single
+replacement worker under the new lock. Before physical cleanup, reconcile
+target incarnation and outstanding provider operations from the restored
+job; unknown or mismatched targets stay blocked, not silently deleted.
+Test a compatible restore on a distinct volume with pending cleanup and
+prove that a live, unfenced owner cannot be displaced.
+
+### Identity-bound SSH cleanup
+
 For eligible SSH directories, the admitted inventory carries a provider-backed
 incarnation in addition to the route and path. Bind it to the verified host,
 remote parent identity, and a stable task-directory generation recorded when
@@ -184,6 +227,20 @@ path-only removal as ownership. If the provider cannot supply those guarantees
 for an existing directory, retain the task and run. Apply the same proof to
 linked checkout removal and the matching registration; never remove a
 replacement's worktree registration.
+
+The retention cleanup stop reason is **runtime-only**. The pre-reclaim
+stop path must verify the exact owned controller/process (using tracked
+or persisted launch proof) before stopping it and must not run configured
+workspace or session cleanup scripts. Carry that disposition through
+`resource_cleanup_jobs.go` into SSH `StopInstance`, both the tracked and
+persisted paths; an unverified handle or provider that cannot isolate stop
+from workspace effects blocks that teardown. Do not use the normal terminal
+delete reason which allows provider session cleanup. No workspace mutation
+is allowed before the separate identity-bound, no-discard reclaim operation.
+Have the SSH materialization path (`executor_ssh_operations.go`) return
+and persist the original incarnation at allocation and route the real
+provider (`executor_ssh.go`, `executor_ssh_reclaim.go`) through this
+contract; do not mock away the path-based fallback in verification.
 
 On retry, first reconcile any previously accepted provider operation; do not
 repeat while its result is unknown. A verified missing original name under

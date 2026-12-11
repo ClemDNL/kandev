@@ -26,8 +26,8 @@ Adjacent contracts used, not owned here:
 - Manual delete semantics in [automation runs](automation-runs.md).
 - Task resource cleanup keeps its existing lifecycle boundary:
   [separate task deletion from cleanup](../../../decisions/2026-10-19-separate-task-deletion-from-cleanup.md).
-- The worktree reclaim of `run_retention.go`
-  (`DefaultRunWorktreeRetention`, `PrunableRunTaskIDs`), which stays unchanged.
+- The worktree-only sweep keeps its ten-checkout policy. Its destructive
+  boundary shares custody with history pruning for overlapping candidates.
 - Export DTO and key order in
   [YAML export part 4](automations-yaml-export-04.md) (AC-40).
 
@@ -80,6 +80,9 @@ starting an older binary. Document that restore can discard post-backup work.
 Validate the procedure with a previous/current writer fixture: attempt legacy
 admission and cleanup after the cutover, assert both fail before changing
 state, then prove a compatible worker retains dedup and resumes cleanup.
+For a compatible restore onto new storage, use the
+[offline cleanup custody rebind](automation-run-history-task-cleanup.md#restoring-compatible-backups)
+instead of weakening the live owner check.
 
 ### Model and API
 
@@ -256,6 +259,18 @@ check through insert. A duplicate skip without a key is not a receipt.
 Receipts outlive pruned history, are not exported, and are cleared atomically
 by explicit delete-all or automation/workspace deletion. Individual manual
 run deletion does not create one.
+
+The locked admission check returns a typed, definitive duplicate result when
+either row or receipt already holds the history-backed key. Return the normal
+duplicate outcome through `finishAdmissionWrite` on both ordinary and retry
+admission; do not dispatch or report firing failure. Preserve the existing
+skip audit semantics, ordered under the same automation fence so a concurrent
+delete-all reset cannot be undone by late audit insertion. Audit remains
+best-effort and failure to save it does not change the duplicate outcome.
+Do not recover this outcome by re-reading an already-reset key. Advisory
+`HasRunWithDedupKey` callers that check whether a key is held, including the
+PR evaluator, must see receipts; exact-run lookups are unchanged. Keep the
+database uniqueness guard for competing live rows.
 
 The existing unscoped delete-all resets history-backed dedup on a nonempty
 history. Keep the legacy `automation.runs.list` array unchanged. Extend its

@@ -57,6 +57,8 @@ document the setting in the public automation guide.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
   backup-based downgrade. In `docs/public/websocket-api.md`, document the
   revision precondition and policy conflict payload.
+  Cover current-version backup verification without an active worker and
+  offline custody rebind after fencing the source backend.
 
 ## Out of scope
 
