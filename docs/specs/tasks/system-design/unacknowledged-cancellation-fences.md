@@ -66,6 +66,22 @@ While the prompt fence is closed (including the retryable `WAITING_FOR_INPUT` wi
 
 An intent draft-write failure happens before any peer contact, so the cancel falls back to legacy cancel exactly like an unavailable proof store; nothing has been sent.
 
+## Gate scope
+
+The destructive, restart, rebind, direct-send and agent.stop refusals apply while an intent is unacknowledged, quarantined, pending-unknown or retryable (committed timeout, `write_broken`, failed settlement). An acknowledged cancel holds only the reclaim pin: its pin-finalization obligation continues in the background and survives session deletion through the keyed table, so it never turns into a user-visible refusal; the restore, reset and update predicates still count it because they would destroy its proof. A shared `cancellation_in_progress` code-to-i18n mapping in every supported locale (plan inventory, WO-03 component tests) shows localized copy on every web surface instead of raw backend text.
+
+## Draft failure and latch release
+
+An intent draft-write failure, an unavailable proof store or a closed admission latch makes a user Cancel fall back to legacy cancel (nothing was sent to the peer), with a WARN log and a metric so the fallback is observable; this is a carve-out in the REQ-002 qualification. The updater latch is tied to the apply guard: it is released on an `applyRun` error and on `applyGuardTTL` expiry, with a test. The restore and reset admission guard applies only when the protected drain set is non-empty or the flag is on, so flag-off launches and prompts are unchanged during staging.
+
+## Dead-harness drain
+
+At startup recovery, a protected stream whose harness is proven dead (leaf receipt, leaf-vanished proof, a changed boot ID or no instance after survival-off exit) is recorded drained after its journal recovers, or recorded forfeited (evidence-only) when the journal is lost, blocked or never resumed, so a crash cannot hold the downgrade marker indefinitely. A survival-off crash test boots a WO-00 binary afterwards without deleting sessions; journal-recovered, journal-lost and never-resumed cases are covered.
+
+## Retention exclusion
+
+Offline maintenance retention excludes streams and delivery evidence bound to an unfinished intent or obligation from candidate selection (repository test).
+
 ## Updater admission
 
 The updater refusal is a synchronous `applyPreflight` 409 carrying `error_code: downgrade_blocked_by_active_agents` (never a job failure, which would surface as the generic helper error). Protected admission is also refused from preflight until the helper hands off and the backend exits (the admission latch), and the helper re-checks the marker under the ownership lock just before swapping binaries and aborts if it is set. `TestUpdaterRefusesDowngradeWithMarker` covers an admission between preflight and handoff.

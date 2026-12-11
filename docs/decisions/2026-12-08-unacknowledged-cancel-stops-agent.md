@@ -73,6 +73,8 @@ supersede an in-flight turn cancel and keeps its existing outcome.
   verified process exit and matching delivery settlement; it never replays
   the old prompt or falls back to generic runtime teardown.
 
+- This decision partly supersedes the restart amendment of [ADR-2026-08-03](2026-08-03-backend-owned-cancellation-progress.md): the Cancelling control now also covers the retryable idle window.
+
 ## Alternatives Considered
 
 - **Force-stop the runtime.** Rejected because container/pod/sandbox teardown

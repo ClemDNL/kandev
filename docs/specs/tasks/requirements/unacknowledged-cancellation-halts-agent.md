@@ -8,6 +8,8 @@ owners:
 ---
 # Unacknowledged Cancellation Halts the Agent Requirements
 
+This file holds REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.12); the next free criterion number is 002.13.
+
 ## Overview
 
 This requirement extends [cancelled turn completion](workflow-cancelled-turn-completion.md): when a turn cancellation is not acknowledged, the agent process itself must stop.
@@ -21,7 +23,8 @@ This requirement extends [cancelled turn completion](workflow-cancelled-turn-com
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or a prompt or cancel write is fenced as broken, not on lost completion alone. ACP v2
 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8, 002.10 and
-002.12 apply to qualified launches (standalone, contained, exact-stop flag on)
+002.12 apply to qualified launches (standalone, contained, exact-stop flag on;
+a draft-write or proof-store failure falls back to legacy cancel with a warning)
 and preserve the workspace and sibling executions; 002.11 is installation-wide.
 
 #### Acceptance criteria
@@ -66,8 +69,9 @@ and preserve the workspace and sibling executions; 002.11 is installation-wide.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10:** Exact stop also ends contained
   background work, reconciled as terminated or unknown.
 
-- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.11:** While any protected
-  stream is live or undrained, downgrade-type in-app updates shall be refused
+- **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.11:** While the downgrade
+  guard holds (an intent, obligation or live or undrained protected stream),
+  downgrade-type in-app updates shall be refused
   with a typed, localized "stop agents and drain" error; strict upgrades proceed, and an explicit
   operator override forfeits the unfinished state.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.12:** Session or task Stop

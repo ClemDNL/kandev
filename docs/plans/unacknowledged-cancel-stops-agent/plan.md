@@ -134,6 +134,7 @@ returns the joined not-acknowledged error.
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | `exact_cancel_store_epoch` key and an epoch column on intent, obligation and stream rows; `--no-running-backends` CLI flag; drain authority | WO-00 (key, generic advance, flag), WO-02 (columns, checks, drain) | Older binaries ignore the key; the epoch is advanced by restore and `accept-downgrade` |
 | Updater 409 `error_code: downgrade_blocked_by_active_agents` and its localized copy in every locale | `system/updates/handler.go`, `use-self-update.ts` (WO-02, WO-03) | New field on an existing error body; older clients show the raw message |
+| `cancellation_in_progress` code-to-i18n mapping in every locale | web error path (WO-03) | New copy; older clients show raw text |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only fake-leaf, `realLeaf` (`KANDEV_E2E_REAL_LEAF`) and `forceUnqualified` (`KANDEV_E2E_FORCE_UNQUALIFIED`) switches, settlement hold, failure injector and mock PID file (each an `e2eTuning` env identity, names fixed in WO-03) | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
@@ -368,6 +369,8 @@ Round 43 (reviewed `c5c0c65590`, zero consecutive clean reviews): REQ-002 moved 
 Round 44 (reviewed `c3939d40e8`, zero consecutive clean reviews): REQ-001 escalation text scoped to unqualified launches, flag-off re-admission only at stream boundaries, AC-002.12 as diagnostics, a typed localized updater error, enumerated refusals and the token-client Stop, draft-write fallback, summary-pair handling, AC classification.
 
 Round 45 (reviewed `61d76af701`, zero consecutive clean reviews): an updater admission latch and helper re-check, a typed preflight 409, plugin-managed stop dispositions, summary-pair and epoch-input consistency, flag restart metadata, a dedicated presence connection.
+
+Round 46 (reviewed `57755f74fe`, zero consecutive clean reviews): refusals narrowed to unacknowledged or retryable intents, draft failure and closed latch fall back to legacy with a warning, the updater latch tied to the apply guard, dead-harness streams recorded at startup, flag-off admission guard, retention exclusion, a shared i18n mapping, verification selectors.
 
 ## Dependency order
 
