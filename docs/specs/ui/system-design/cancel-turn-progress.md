@@ -22,15 +22,23 @@ cancellation, session lifecycle, and prompt termination.
 
 ## Runtime projection and client contract
 
-The orchestrator exposes a per-session `cancellation_pending` value and monotonically increasing
-`cancellation_revision`. Task-session boot and REST payloads, subscription snapshots, and
-`session.cancellation_changed` notifications carry both values. Clients merge a notification only
-when its revision is current, so a delayed hydration response cannot replace a newer transition.
+The orchestrator exposes `cancellation_pending`, a per-session
+`cancellation_revision`, and a `cancellation_epoch` minted once per backend
+start. Boot, REST, subscription snapshot and `session.cancellation_changed`
+carry this tuple for cancellation. Order revisions only within an epoch.
+Initial boot may seed the projection before a socket connects; only the
+authenticated initial session snapshot on the current socket may replace
+that epoch afterward. Accept that snapshot even at a lower revision.
+Fence all socket inputs by client connection generation and ignore old
+epoch updates, including REST/hydration requests issued before reconnect.
+Unestablished new-epoch data cannot switch the projection.
 
-The shared chat cancel control combines this backend state with a short-lived local request flag.
-The local flag supplies immediate feedback before acceptance; once the backend accepts, the runtime
-projection is authoritative across remounts, route changes, and replacement pages. The projection
-is not a durable session lifecycle state and is not persisted across backend restart.
+The shared composer uses the optimistic bit only before the authoritative
+operation is observed, then follows the backend even if the request reply
+is late. Clear optimism when reconnect establishes a new backend epoch.
+The projection is not a session lifecycle state. At startup derive pending
+from owned recovery of an exact durable cancellation intent before publishing
+its first snapshot; do not restore an unowned legacy operation.
 
 ## Control flow
 
@@ -73,6 +81,9 @@ the managed E2E timeout reaches ACP and that zero keeps the default. Desktop Chr
 the disabled loading control remains visible through task navigation; mobile Chromium repeats prove
 the same behavior through reload hydration. Both flows wait for the authoritative pending value and
 eventual settlement rather than using a browser delay.
+Same-tab reconnect tests establish a high old revision, reconnect to a new
+backend epoch with recovered pending, delay old-socket and old-REST inputs,
+and verify the lower new-epoch settled revision clears the control.
 
 ## Related decisions
 

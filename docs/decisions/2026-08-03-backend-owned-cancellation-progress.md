@@ -59,6 +59,14 @@ client state cannot survive hydration. A backend restart does not claim that an 
 process operation is still pending; users may see the cancel control become retryable when the
 recovered coarse session remains running.
 
+## Restart amendment
+
+The [current projection contract](../specs/ui/system-design/cancel-turn-progress.md)
+scopes revisions to an authenticated backend epoch. This supersedes comparing
+process-local counters across reconnect. Legacy cancellation still does not
+survive restart; exact cancellation can reproject progress from its proven
+durable owner without making the UI projection itself persistent.
+
 ## Alternatives Considered
 
 - **Keep cancellation progress only in the frontend application store.** Rejected because it fixes

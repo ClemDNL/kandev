@@ -63,8 +63,9 @@ unacknowledged work fenced against new dispatch and stale projection.
   receipt retirement. Recovery retries the same operation across intent-before-
   write, pre-admission reply loss and receipt retirement; peer lookup absence
   is never unsent. Use the retained peer high-water mark to reject delayed
-  duplicates after retirement. Clear SQL only after matching retirement proof
-  or definite first-attempt pre-wire rejection. Task 02 wires full startup
+  duplicates after retirement. Persist no-notification on a definitive
+  first-attempt pre-wire rejection, then retire the exact prepare pin
+  before clearing SQL. Task 02 wires full startup
   continuation and post-stop settlement.
 - Resolve an unseen request for a definitively superseded revision by
   atomically recording `superseded_not_admitted` under peer admission.
@@ -130,6 +131,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelNegotiatesEffectiveACPAdapter` | real v2 and fallback WS fixtures | V2 keeps acceptance/event-driven normal cancel; authenticated initialization fallback uses v1 capability and never inherits a stale prior binding |
 | `TestExactCancelSyntheticTurnBindsObservedRevision` | real ACP/WS (journal and live-only variants) | A is backend-visible, withhold later frames, finish A and put B on the wire before the first capture; Stop cannot notify or reap B and must not resolve identity from the current peer |
 | `TestExactCancelCannotArmUnpinnedDraft` | exact peer + SQLite | Peer lookup/reclaim wins after draft but before prepare; disarm the draft and prove a late continuation cannot arm it or send a provider cancel |
+| `TestExactCancelRetiresArmedUnsentPin` | real peer/SQLite transport restart | Prepare and arm, expire before WS write, drop retirement reply, restart. Same sequence clears the pin; delayed retry emits no cancel and idle reclamation is available |
 | `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
 | `TestManager_CancelAgent_RepeatAfterNotAcknowledgedReturnsSentinel` | `manager_interaction_cancel_test.go` | Sends another cancel and succeeds |

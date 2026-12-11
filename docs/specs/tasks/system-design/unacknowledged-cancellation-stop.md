@@ -141,12 +141,14 @@ retiring it at the peer. Keep the durable intent in retirement-pending state
 after process, delivery and domain settlement. Retire that exact operation at
 the peer idempotently; if the reply is lost, the retirement high-water mark
 is authoritative for that process. Clear an armed SQL intent only after
-retirement confirmation, proven first-attempt pre-wire rejection with no
-peer admission possible, or authorized Stop supersession. An armed operation
-recovers first-send loss by retrying the same exact claim, never by
-interpreting `not found` as unsent. If the manager disappears, keep it
-unresolved without positive proof. A not-sent retry does not prove that a
-predecessor attempt was not sent.
+retirement confirmation or authorized Stop supersession. A first-attempt
+pre-wire rejection proves the notification was not sent, not that no prepare
+pin exists. Record a no-notification result and retirement-pending checkpoint.
+Retire/tombstone the exact pin under peer admission before clearing SQL, so
+even a delayed request cannot notify ACP. If the retirement reply is lost,
+retry the same sequence on reopen. Do not record user cancellation success.
+Other first-send loss retries the same exact claim; neither `not found` nor
+an unsent retry proves a predecessor attempt was not sent.
 
 ### Peer survival and first contact
 
@@ -230,6 +232,21 @@ open and recovery retryable. Use existing recovery ownership. Do not replay
 ephemeral replacement dispatch from an interrupted request; retain its
 queue ownership until the existing claim reconciliation or a new explicit
 action can determine the correct disposition.
+
+Graceful backend shutdown participates before generic cleanup. Close new
+arm/dispatch admission, then either finish and checkpoint exact settlement
+within the shutdown budget or detach backend clients only. In `StopAllAgents`
+and `StopAgentWithReason(StopReasonBackendShutdown)`, an outstanding pin/intent
+fences against generic runtime stop even when ordinary agent survival is off.
+Preserve the exact inventory and controller instance, even for a reaped
+process awaiting settlement. Lifecycle, registry, runtime-owner and
+`runCleanups` closing must not dispose of that controller, peer or journal;
+reuse authenticated standalone detach/adoption for this owner. Unrelated
+sessions retain their existing shutdown policy. Qualify capability only for
+executor profiles that support this exact retain path (or an authenticated
+durable proof handoff before teardown); otherwise refuse before preparing a
+pin or allocating intent. An exhausted shutdown budget never authorizes
+destruction of the only receipt source.
 
 Both escalation helpers release only the captured local waiter. They do
 not publish `AgentReady`, request background MCP reconfiguration, or project a
@@ -373,16 +390,25 @@ Use stored source and captured entry/policy for the following effects:
    to operation/turn and exact entry, record its move or no-op atomically
    with the workflow mutation/outcome. Store that receipt in the existing
    metadata write boundary for non-journal ACP; don't forge a delivery
-   stream identity or rely on the in-memory workflow ledger. Destination
-   follow-up uses the existing step-entry binding, not a second move.
-   Record a superseded entry as no-op. On recovery verify that receipt,
+   stream identity or rely on the in-memory workflow ledger. Record the move
+   together with a durable destination `on_enter` obligation bound to the
+   transition ID and target entry, but do not call `launchProcessOnEnter` yet.
+   Record a superseded source entry as no-op. On recovery verify that receipt,
    never re-evaluate against a newer workflow step.
 3. Checkpoint source-specific queue settlement; keep recoverable claims
    exact and idempotent. Do not replay a lost in-memory Send now, peer or
    clarification callback. Context reset can clear the captured resume
    identity only after process and delivery proof; plain escalation retains
    existing reset refusal. Retire the acknowledged peer receipt using the
-   durable exchange above; only then clear the completed intent.
+   durable exchange above; persistence keeps the fence until step 4.
+4. After receipt retirement, clear the fence and make the recorded entry
+   obligation eligible in the same durable transaction. Wake the normal
+   exact-entry processor only after commit; its startup recovery also scans
+   ready obligations if a wakeup was lost. Revalidate the still-current
+   transition and use a stable entry operation key for dispatch. A superseded
+   destination is discarded. This deferred eligibility does not spend the
+   destination's normal prompt retry budget behind the cancel fence; neither
+   a lost retire reply nor restart replays the workflow move.
 
 ### Composer progress
 
@@ -393,12 +419,17 @@ the authoritative `cancellation_pending` bit independently of `isWorking`
 on surfaces that allow cancellation (`showCancelAgent !== false`). Do not
 substitute the idle Send action while that pending state owns the slot.
 Keep existing active queue behavior, labels, size and layout. The existing
-optimistic bit bridges initiation; once observed, the revisioned authoritative
-pending transition owns completion even if the initiating reply is late;
-on reload the selected session's backend projection is sufficient.
-Only authoritative settlement or a retryable failure clears pending.
-Rehydrate owned recovery from persisted intent rather than synthesizing
-success on disconnect. An excluded composer never gains the control.
+optimistic bit bridges initiation. On reconnect, the authenticated socket's
+initial session snapshot establishes the current backend epoch for this
+projection; compare revisions only within that epoch. Ignore retired socket
+events and REST/boot projections stamped with another epoch after the new
+snapshot; clear prior local optimism on epoch change. Keep request/route
+generation guards so a delayed old snapshot cannot establish a new epoch.
+Startup initializes recovery progress from the exact intent before the first
+authoritative snapshot, without resurrecting an unowned attempt. See the
+[shared projection contract](../../ui/system-design/cancel-turn-progress.md)
+for merge rules. Settlement or retryable failure clears pending. An excluded
+composer never gains the control.
 
 ### Deadlines and resume
 

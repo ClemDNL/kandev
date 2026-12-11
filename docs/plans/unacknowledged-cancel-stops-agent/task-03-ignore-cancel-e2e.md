@@ -9,14 +9,17 @@ depends_on:
 plan: "plan.md"
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
+  - REQ-UI-CANCEL-TURN-PROGRESS-001
 acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7
+  - AC-UI-CANCEL-TURN-PROGRESS-001.14
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/ui/system-design/cancel-turn-progress.md
 ---
 
 # Task 03: Ignore-cancel mock, E2E, and public docs
@@ -82,6 +85,14 @@ that now take the stop path, and document the outcome.
   after releasing the barrier and observing authoritative settlement.
   Cover the corresponding pending/not-working and excluded-surface cases in
   the composer component tests.
+- Plumb `cancellation_epoch` through boot, REST and the authenticated initial
+  subscription/live projection. Current socket snapshots establish epoch,
+  not stale responses; revisions order only within epoch. Extend store merge
+  tests for delayed old-connection snapshots/events, old REST, and stale
+  optimistic state. Test an open desktop and phone page reconnecting after
+  multiple earlier cancels: before restart use a high revision, then verify
+  recovered pending and its lower-revision clear without reload. Hold/release
+  an old transport input to prove it cannot overwrite either new projection.
 - Public docs: add one sentence to the cancellation paragraph in
   `docs/public/agents-and-profiles.md` (section "Handle a quiet agent turn").
   It says that if the agent does not stop within a few seconds, Kandev stops the
@@ -147,7 +158,7 @@ From `apps/backend`:
 
 From the repository root:
 
-    pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx
+    pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx lib/state/slices/session/session-slice.upsert.test.ts
 
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-unacknowledged-cancel-stop.spec.ts

@@ -3,9 +3,11 @@ created: 2026-12-08
 status: planned
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
+  - REQ-UI-CANCEL-TURN-PROGRESS-001
 system_design:
   - ../../specs/tasks/system-design/workflow-cancelled-turn-completion.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
+  - ../../specs/ui/system-design/cancel-turn-progress.md
 legacy_specs: []
 ---
 
@@ -235,6 +237,12 @@ synthetic cancel to the backend-observed ordered revision; protected the
 peer receipt with atomic idle-admission pins and an unarmed draft phase;
 gated terminal ACK release before any cancellation reaches the peer; and
 kept desktop/phone Cancelling visible until the authoritative settlement.
+
+Round 7 (reviewed `cc8e1678c8`, zero consecutive clean reviews): preserved
+pinned peers through graceful shutdown even with survival off; checkpointed
+destination on-enter until the cancel fence clears; added authenticated
+projection epochs for same-tab reconnect; and required exact retirement of
+an armed but provably unsent prepare pin.
 
 ## Dependency order
 
