@@ -16,6 +16,7 @@ acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.5
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.6
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.7
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.2
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.1
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10
 system_design:
@@ -41,6 +42,9 @@ document the setting in the public automation guide.
 - Phone: save and reload the enabled limit, check control order, actual 44 px
   hit targets and wrapping without horizontal overflow. Both viewports assert
   the explicit visible Kanban-task warning when on and its absence when off.
+- From two open editors, disable in one, save only an unrelated setting in the
+  stale editor, then record a terminal run. Verify the policy remains off and
+  both views retain all older rows in addition to the newly recorded run.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
 

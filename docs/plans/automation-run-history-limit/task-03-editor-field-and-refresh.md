@@ -31,7 +31,8 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 
 ## In scope
 
-- Type, form fields, defaults, payload mapping, and `canSave` validity.
+- Type, form fields, defaults, policy revision, payload mapping, conflict
+  handling and `canSave` validity.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type.
@@ -43,8 +44,11 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 
 ## Acceptance
 
-- Off by default; turning on shows 50 (or the saved value) and the help text;
-  turning off hides both; the payload sends `0` when off.
+- Off by default; enabling shows the saved value or 50 and the warning.
+  Untouched policy fields are omitted on update; explicit disable sends `0`
+  with the baseline revision. Use two editor baselines to prove an unrelated
+  save cannot re-enable a disabled policy, and a stale deliberate policy edit
+  is rejected without losing the draft.
 - Values outside 1 to 10,000 or non-integers show the inline message and keep
   save disabled; changes mark **Repeat runs** as changed.
 - The active workspace gets a coalesced refresh during a sustained burst
@@ -87,6 +91,7 @@ phone view.
 - `apps/web/components/automations/automation-payload.ts`
 - `apps/web/components/automations/automation-payload.test.ts`
 - `apps/web/components/automations/automation-editor.tsx`
+- `apps/web/components/automations/automation-editor-save.ts` and its paired test
 - `apps/web/components/automations/automation-editor-groups.tsx`
 - `apps/web/components/automations/automation-editor-groups.test.tsx`
 - `apps/web/src/locales/*/automations.json`

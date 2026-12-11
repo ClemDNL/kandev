@@ -79,6 +79,9 @@ and disk with runs nobody will open again.
   switch and the number. Reopening the automation shall show the saved state.
   A change to either control shall mark **Repeat runs** as changed until it is
   saved or reverted, like the section's other fields.
+  Saving other fields shall not overwrite a retention setting changed
+  elsewhere. If the limit itself is edited from an out-of-date view, reject
+  that save, show the current policy, and preserve the user's unsaved edits.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.7:** On a phone, the switch and
   the field shall appear in the same section and order as on desktop. Each
   control shall provide a touch target of at least 44 pixels. The help text
@@ -118,11 +121,16 @@ still in progress.
   pruning when another run, a shared continuation, a pull request follow-up,
   or another automation still uses it. Only the excess run is removed if its
   removal preserves the task's effective access restrictions.
+  Keep the row if removing it would revoke a surviving task's existing
+  automation binding or make an ambiguous binding authoritative.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.6:** Pruning shall not delete a
   task without proven automation-run ownership in the same workspace, change
   another automation's history, or broaden access to any surviving transcript
   or task. Workspace-level configuration permission alone does not grant
   authority to delete creator-protected runs.
+  The task shall also survive when deletion would change ownership or
+  hierarchy for surviving tasks; removal of the run alone still requires
+  that surviving task access and bindings are unchanged.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.7:** A cleanup refusal before
   deletion shall leave the task and run intact. Failures shall be logged with
   the automation, run, and task identifiers; later eligible runs shall still
@@ -146,9 +154,9 @@ still in progress.
   shall not remove either record or activate irreversible resource cleanup.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
-  automation matches retry groups. An explicit delete-all shall still reset
-  trigger deduplication; deleting an individual retained run shall keep its
-  existing effect.
+  automation matches retry groups or assigns new PR review-request generations.
+  An explicit delete-all shall still reset trigger deduplication; deleting an
+  individual retained run shall keep its existing effect.
 
 ## Out of scope
 

@@ -58,14 +58,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - A committed firing under the current enabled epoch prunes excess eligible
   runs only. Stale epochs and ranks cannot authorize deletion; 100 refused
   rows do not prevent later deletions. Pruning never reopens a deduplicated
-  delivery, and retry group matching survives first-attempt removal.
+  delivery, resets PR review-request generation, or changes retry matching.
 - Only an idle, authorized, exclusively owned automation task can be jointly
   deleted with its run. A late start or task binding cannot cross the
   reservation. Prove concurrent firing still works while teardown is stalled;
-  protect visible shared tasks and creator-restricted transcripts.
+  preserve related task topology, creator restrictions and the last
+  authority-bearing MCP binding. Test two PR subjects so one retains its own
+  policy even when earlier eligible rows age out.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
-  Prune notifications are emitted after commits and forwarded only to
-  the owning workspace.
+  Verify live and expired claim ownership on two stores. Prune events
+  follow commits and are forwarded only to the owning workspace.
 
 ## Verification
 
@@ -87,6 +89,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/automation/store.go`, `retry_admission.go`,
   `retry_lifecycle.go`, `plugin_webhook_worker.go`, and continuation/binding
   writers identified in the transaction inventory
+- `apps/backend/internal/automation/store_pr_observations.go`,
+  `mcp_selection.go`, and paired tests for allocation and authority
 - `apps/backend/internal/task/service/handoff_cascade.go`,
   `resource_cleanup_jobs.go`, and paired service tests
 - `apps/backend/internal/task/repository/sqlite/task.go`,
@@ -105,9 +109,10 @@ Task 01.
 
 ## Risks
 
-- Admission updates, pruning commits and binding writers that need both
-  automation and task locks must use a consistent cross-package lock order;
-  exercise contested transactions on both engines.
+- Use independent PostgreSQL connections and the real retry identity trigger.
+  Race session/turn admission against pruning in both acquisition orders:
+  pruning must not abort foreground admission or wait while holding the
+  automation row. Verify lease takeover cannot activate stale cleanup.
 - Do not substitute `DeleteTaskWithLifecycle` success for proof of cleanup:
   teardown follows the durable task/run commit, including after restart.
 - Deleting a visible task emits the normal task-deleted events; an open task

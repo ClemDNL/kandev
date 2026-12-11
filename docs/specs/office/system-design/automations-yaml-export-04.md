@@ -39,6 +39,7 @@ other workspace.
 **AC-4** — When an automation is exported, the system shall omit `description`, `prompt`,
 `task_title_template`, `agent_profile`, `executor_profile`, `workflow`, and `repositories`
 when the underlying value is empty, and emit them otherwise.
+Emit `run_history_limit` only when the automation's run history limit is on.
 
 **AC-5** — When a trigger is exported, the system shall emit its `type`, its `enabled`
 flag, and its `config`, and shall emit `config` as a mapping even when the stored config
@@ -166,10 +167,12 @@ this costs nothing extra.)*
 
 **AC-40** — The system shall emit the document's top-level keys in the fixed order
 `version`, `type`, `automations`, `warnings`, and each automation's keys in the fixed order
-`name`, `description`, `enabled`, `max_concurrent_runs`, `task_title_template`, `prompt`,
-`agent_profile`, `executor_profile`, `workflow`, `repositories`, `triggers`, and each
-trigger's keys in the fixed order `type`, `enabled`, `config`. Keys omitted under AC-4 are
-skipped without disturbing the order of the rest.
+`name`, `description`, `enabled`, `max_concurrent_runs`, `run_history_limit`,
+`continuation_policy`, `pr_merged_action`, `pr_closed_action`, `task_mode`,
+`managed_destination`, `repository_mode`, `retry_policy`, `task_title_template`,
+`prompt`, `follow_up_prompt`, `agent_profile`, `executor_profile`, `workflow`,
+`repositories`, `triggers`. Each trigger's keys are ordered `type`, `enabled`,
+`config`. Skip omitted keys without disturbing the order of the rest.
 
 *(Every other ordering in this spec is pinned to a named column, but key order within a
 mapping was not, and AC-9 makes it part of the artifact's bytes. Declaring it here means the

@@ -62,6 +62,8 @@ automations:
 **Included, omitted when empty:** `description`, `prompt`, `task_title_template`,
 `agent_profile`, `executor_profile`, `workflow`, `repositories`, and the document-level
 `warnings` (AC-20).
+`run_history_limit` is omitted when off; the policy revision and actor are not
+exported.
 
 **Excluded — secret:** `webhook_secret`.
 
@@ -89,6 +91,8 @@ This table is the contract AC-22 tests against. Every field of `Automation` and
 | `Automation` | `TaskTitleTemplate` | exported → `task_title_template` |
 | `Automation` | `Enabled` | exported → `enabled` |
 | `Automation` | `MaxConcurrentRuns` | exported → `max_concurrent_runs` |
+| `Automation` | `RunHistoryLimit` | exported → `run_history_limit` when nonzero |
+| `Automation` | `RunHistoryPolicyRevision` | excluded — mutation coordination |
 | `Automation` | `Triggers` | exported → `triggers` |
 | `Automation` | `WorkflowID` | exported → `workflow.name` (renamed; resolved to a descriptor) |
 | `Automation` | `WorkflowStepID` | exported → `workflow.step` (renamed; resolved to a descriptor) |

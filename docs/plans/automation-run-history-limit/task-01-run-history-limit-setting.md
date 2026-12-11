@@ -28,9 +28,11 @@ export. No run is deleted by this task.
 
 - Column, migration, column lists, create insert, update statement, managed
   schedule column list.
-- `Automation.RunHistoryLimit`, request fields, `MaxRunHistoryLimit`, service
-  validation for create and update.
-- Export DTO key and AC-22 disposition entry.
+- `Automation.RunHistoryLimit`, policy revision, request fields and validation.
+  Update compares the expected revision under the policy write lock when the
+  limit is supplied; omitted fields leave policy and actor untouched.
+- Export DTO, `buildExportAutomation`, AC-22 field disposition, and AC-40
+  key-order/omission amendment.
 - Settings catalog entry and regenerated web snapshot.
 
 ## Out of scope
@@ -41,9 +43,11 @@ export. No run is deleted by this task.
 
 - A new automation and every pre-existing row read back `run_history_limit = 0`;
   an update without the field keeps the saved value; values `1` and `10000`
-  persist; `-1`, `10001` are rejected with no write.
-- Export emits `run_history_limit` right after `max_concurrent_runs` when set and
-  omits it at `0`; the AC-22 test lists the field.
+  persist; `-1`, `10001` are rejected with no write. Reject explicit stale
+  policy updates without writing any part of the request.
+- Export persisted off and enabled settings through both production paths:
+  single YAML and per-automation ZIP entries omit it at `0` and place it
+  directly after `max_concurrent_runs` when enabled.
 - `go run ./cmd/settings-catalog --check` passes after regeneration.
 
 ## Verification
@@ -53,7 +57,7 @@ export. No run is deleted by this task.
 (cd apps/backend && go test ./internal/settingscatalog/... -count=1)
 (cd apps/backend && go run ./cmd/settings-catalog --check)
 (cd apps/backend && go test -race ./internal/persistence/storeconformance -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="$KANDEV_TEST_POSTGRES_DSN" go test ./internal/automation/ -run 'RunHistoryLimit' -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ -run 'RunHistoryLimit' -count=1)
 ```
 
 ## Files likely touched
@@ -63,6 +67,7 @@ export. No run is deleted by this task.
 - `apps/backend/internal/automation/models.go`
 - `apps/backend/internal/automation/service.go`
 - `apps/backend/internal/automation/export.go`
+- `apps/backend/internal/automation/export_service.go` and export integration tests
 - `apps/backend/internal/automation/export_ac22_test.go`
 - `apps/backend/internal/automation/export_document_test.go`
 - `apps/backend/internal/automation/run_history_limit_test.go` (new)

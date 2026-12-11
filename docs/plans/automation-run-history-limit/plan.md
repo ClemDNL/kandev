@@ -52,13 +52,14 @@ package once both halves exist.
   in the fresh `CREATE TABLE`, a `migrateRunHistoryLimitSQL` entry in the
   `ALTER TABLE` list, `automationColumns`, the create insert, and
   `Store.UpdateAutomation`. `store_managed_schedules.go` column list.
-- `internal/automation/models.go`: `Automation.RunHistoryLimit`,
-  `CreateAutomationRequest.RunHistoryLimit int`,
-  `UpdateAutomationRequest.RunHistoryLimit *int`, `MaxRunHistoryLimit = 10000`.
+- `internal/automation/models.go`: limit and policy revision projections,
+  create/update fields and `MaxRunHistoryLimit = 10000`. Require the observed
+  revision for explicit updates. An omitted limit leaves the saved policy intact.
 - Service create/update validation beside the existing
   `reuse_thread requires max_concurrent_runs = 1` check in `service.go`.
-- `export.go`: `RunHistoryLimit int yaml:"run_history_limit,omitempty"` after
-  `MaxConcurrentRuns`; `export_ac22_test.go` disposition entry.
+- `buildExportAutomation` maps the persisted limit into `exportAutomation`.
+  Test both export formats and update the order/omission contract and AC-22
+  disposition for the limit and internal policy fields.
 - `internal/settingscatalog/defaults.go`: `domainWritable("automation",
   "run_history_limit", ...)`, then `go run ./cmd/settings-catalog`.
 
@@ -85,11 +86,11 @@ package once both halves exist.
 
 ### Editor and refresh (Task 03)
 
-- `lib/types/automation.ts`: `run_history_limit`; narrow the run-recorded
-  channel listener type to `{ workspace_id, automation_id }`.
+- `lib/types/automation.ts`: expose the limit and policy revision; narrow the
+  run-recorded channel listener type to `{ workspace_id, automation_id }`.
 - `components/automations/automation-payload.ts` and `automation-editor.tsx`:
-  `runHistoryLimitEnabled`, `runHistoryLimit`, defaults, payload mapping,
-  validity feeding `canSave`.
+  `runHistoryLimitEnabled`, `runHistoryLimit`, defaults, a revision-checked
+  payload for changed policies only, conflict handling and `canSave`.
 - `components/automations/automation-editor-groups.tsx`: `RunHistoryLimitField`
   after `MaxConcurrentRunsField`; dirty keys added to `RepeatRunsSection`.
 - `lib/ws/handlers/automation-runs.ts`: workspace-scoped prune handler; update
@@ -158,12 +159,13 @@ input keep 44 px targets; help text wraps below the input.
 | --- | --- |
 | 001.2, 001.4, 001.6 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_DefaultsOffAndPersists`, `TestRunHistoryLimit_RejectsOutOfRange` |
 | 001.2 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_MigrationDefaultsExistingRowsOff` |
-| 001.8 | `export_document_test.go`: `TestExport_RunHistoryLimitKeyOrderAndOmission`; `export_ac22_test.go` disposition |
+| 001.8 | Export integration test seeded through the store; assert enabled/off and key order in single YAML and each ZIP entry |
 | 002.1–.3, .7, .9 | `TestPruneRunHistory` and `TestListPrunableRuns`: newest N, epoch/rank changes, all insert paths, active/retry/delivery exclusions, 100 refusals followed by success |
 | 002.3–.8 | `TestAutomationRetention` lifecycle integrations: both start/race orderings, blocked teardown with independent admission, origin/workspace/reference checks, creator and collaborator visibility |
 | 002.10 | `TestAutomationRunsPrunedNotification`; `automation-runs.test.ts` workspace scoping; `use-automation-run-recorded.test.ts` sustained burst |
 | 002.11 | `TestAutomationRetention` repo/lifecycle restart boundaries: prepare, task/run commit, cleanup activation and on-disk recovery |
-| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, retry group supersession |
+| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, retry group supersession, PR reopen/re-request generation |
+| 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, unrelated save omits policy, stale explicit edit conflicts |
 | 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
 
 ## E2E tests

@@ -60,6 +60,12 @@ Adjacent contracts used, not owned here:
 - `CreateAutomationRequest.RunHistoryLimit int` (absent decodes to `0`) and
   `UpdateAutomationRequest.RunHistoryLimit *int` (absent keeps the saved value),
   matching the existing optional-update shape.
+- Return `run_history_policy_revision` with the saved automation. An update
+  without the limit leaves the policy and actor untouched. A limit update,
+  including explicit `0`, requires the last observed revision as
+  `expected_run_history_policy_revision`. Compare under the automation row
+  lock with the write; on mismatch return a typed conflict with the current
+  policy and apply none of that request. Create does not require the revision.
 - Validation in the service, shared by create and update:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error
@@ -71,11 +77,11 @@ Adjacent contracts used, not owned here:
 
 ### Export
 
-`exportAutomation` gains `RunHistoryLimit int` tagged
-`yaml:"run_history_limit,omitempty"`, declared directly after
-`MaxConcurrentRuns`, so the key follows `max_concurrent_runs` and is omitted at
-`0` (AC-001.8). The AC-22 field-disposition table in `export_ac22_test.go`
-records `RunHistoryLimit` as exported. There is no import path to change.
+Map the persisted setting in `buildExportAutomation`; the DTO declares it
+immediately after `MaxConcurrentRuns` as `yaml:"run_history_limit,omitempty"`.
+The single YAML and per-automation ZIP entries both use that mapping. Update
+the AC-22 field disposition and AC-40 order. Do not export the policy revision
+or actor, and do not add an import path.
 
 ### Events
 
@@ -149,21 +155,44 @@ pending automations between bounded pages.
    PR continuations, task intents and committed or ambiguously accepted
    retry task-create operation IDs, across automations. An idle task with a
    retained reference results in row-only pruning, not task deletion; a
-   running task causes both records to be kept. A known non-automation task
-   is never deleted. If a surviving task derives its creator restriction
-   from the pruned row, keep that row rather than weakening the restriction.
-   Multiple ambiguous references or conflicting creators fail closed.
+   running task causes both records to be kept. Preserve all authority-bearing
+   references: at the same locked snapshot, compare effective creator access
+   and the set of owners seen by `GetAutomationMCPBinding` before and after the
+   proposed delete. If either changes, keep the row. A PR pointer alone does
+   not provide an MCP binding today; keep its last authority-bearing run.
+   Never promote an ambiguous binding to a grant. A known non-automation task
+   is never deleted; unreadable or conflicting ownership fails closed.
 
 ### Idle task deletion and recovery
 
-- Add a retention-only admission option to the existing task delete lifecycle,
-  without cascading to child tasks, bypassing dirty-workspace checks, or
-  granting discard consent.
-  Before external preflight or capture, conditionally reserve the existing
-  prepared cleanup barrier under the task row lock, only for an idle task.
-  A refused reservation does not authorize stopping a task. Pruning must skip
-  the manual lifecycle's forced cancellation path; never stop a live run or
-  finalize its session before commit to make it eligible.
+- Use a retention-specific prepare path at the task lifecycle boundary, not the
+  ordinary cascade prepare mutations. Preparation may persist only the durable
+  reservation and capture a read-only inventory. Do not reparent children,
+  transfer workspace ownership, release group membership, remove dependencies,
+  cancel runs, finalize sessions, or delete workspace bytes before commit.
+  Treat tasks with surviving children or shared environments/group owners as
+  nonexclusive; retain the task and consider row-only pruning subject to the
+  authority guards. Fence new hierarchy and environment references until
+  commit and recheck exclusivity there. For an eligible leaf, stage its
+  dependency/group removals and vacancy in the joint transaction, and leave
+  normal task change notifications to run after commit. Use existing workspace
+  preflight without discard consent.
+- Use a typed **retention** reservation in the prepared cleanup job, not a
+  `managed_delete` marker or an ordinary age-cancelled preparation. It carries
+  task identity, run ID and the owning prune claim token. Treat reserve and
+  complete inventory as two uncommitted phases; tag them as committed only
+  inside the successful joint delete. The idle check and reservation share the
+  transaction and task row fence. The start/resume barrier must recognize
+  this reservation as well as existing kinds; never stop a live task.
+  The worker keeps the owning claim alive through preparation. Reconciliation
+  bypasses the generic age-based cancel for retention. Under the same task
+  row fence, cancel only a still-uncommitted reservation whose claim was
+  released or is expired; use the exact token for cancellation, renewal and
+  final commit. A takeover must retire the old reservation before claiming
+  the task with a fresh token. Check both ownership and expiration again at
+  commit; a stalled old worker cannot revive its reservation, commit deletion,
+  or touch the new cleanup job. Recovery never cancels a currently owned
+  reservation just because another backend started.
 - Serialize reservation and final commit with all task admission paths
   (new or existing sessions, prompt/queue admission, resume, launch recovery)
   and task-reference writers. Extend the existing shared row fence rather
@@ -178,24 +207,31 @@ pending automations between bounded pages.
   busy/not-found result without launching against the claimed task.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
-  and the already prepared cleanup operation. Wire a narrow internal
-  transaction participant from backend assembly, not automation SQL in task
-  service code. Acquire automation before task locks whenever both are
-  needed; use the same order in run binding and continuation mutations.
-  Keep the lock order compatible with the task repository's hierarchy and
-  workflow-step locks; no path holding the task row may then acquire the
-  automation row. Both SQLite writer serialization and PostgreSQL row
-  locking must preserve the same result. Do not hold the admission mutex
-  (or a DB transaction) during preflight, inventory capture, process exits,
-  workspace cleanup, or event publication. Row-only deletion uses the same
-  writer-side eligibility and access checks without reserving task cleanup.
-- Before commit, aborting leaves both task and run intact, compensates
-  lifecycle preparation, and releases only this operation's barrier. After
-  commit, task history is gone and file teardown can be pending: the existing
-  prepared resource cleanup reconciler recognizes the committed task deletion
-  and starts/retries the durable job after restart. Never report a post-commit
-  cleanup error as a rollback or wait for a new firing to recover it. The
-  task-deleted event follows normal lifecycle semantics; the prune event follows
+  and the committed cleanup marker. Wire a narrow internal transaction
+  participant from backend assembly, not automation SQL in task service code.
+  On PostgreSQL keep the task lifecycle's normal hierarchy/step/task order:
+  the task participant obtains the task row before attempting the automation
+  row, as the existing retry identity trigger does at session/turn insert.
+  Attempt the automation row lock with `FOR UPDATE NOWAIT` when already
+  inside that boundary; contention rolls back/skips the prune candidate,
+  never the foreground admission. Taskless pruning needs only the automation
+  row. No retention path holds the automation row while waiting for any
+  task/hierarchy/session/turn lock: take all needed lifecycle locks first,
+  and acquire no further contended locks after the automation lock. Where a
+  new binding-side barrier check is needed inside an existing automation-first
+  writer, do not introduce a blocking task acquire; enter the task fence
+  first, or defer a busy binding using its existing retry outcome. SQLite
+  reserves the writer before first read. No admission mutex or transaction
+  spans preflight, inventory capture, process exits, teardown or publication.
+  Row-only deletion uses the same writer eligibility and access checks
+  without reserving task cleanup.
+- Aborting before commit leaves both rows, hierarchy, dependencies and
+  workspace ownership unchanged and releases only this operation's barrier.
+  After commit, task history is gone and file teardown can be pending: the
+  existing resource cleanup worker starts or retries the explicitly committed
+  job after restart. Never activate a reserved/prepared retention job merely
+  because the task is missing. Never report post-commit failure as rollback.
+  The task-deleted event follows normal lifecycle semantics; the prune event follows
   the run commit. Publish failure does not roll back deletion; reconnect or
   foreground reads still return current history.
 
@@ -213,6 +249,12 @@ exported. Explicit delete-all clears them atomically with the history reset;
 deleting an individual retained run does not create one. Automation/workspace
 deletion cascades receipts. Leave the accepted delivery ledger intact.
 
+`MaxReviewRequestGeneration` allocates from the union of retained keys and
+prune receipts; keep the existing PR-prefix parsing and pending-reservation
+handling. Receipt reset matches the existing history reset. A reopened PR or
+recreated trigger can allocate a higher generation without reopening the old
+key for replay.
+
 Store the first attempt's immutable dedup key on the retry group at group
 creation, also for the empty key. Backfill existing groups from their first
 attempt before enabling pruning; group supersession reads this identity,
@@ -224,8 +266,8 @@ not the history. Leave unresolved admission/retry operations in place.
 | --- | --- |
 | Policy changes, newer run is manually removed, task/reference changes, or claim is lost before commit | Revalidate; no unauthorized delete and no irreversible teardown. |
 | Dirty workspace, failed prepare, or task transaction rollback | Both rows remain; log and advance the cursor. Retry on new recorded work. |
-| Restart after cleanup prepare but before task/run commit | Neither row is pruned. Existing cleanup recovery cancels abandoned preparation; only existing durable firing work can authorize a pass. |
-| Restart after task/run commit, including cleanup activation failure | Both rows remain deleted. Existing cleanup-job recovery activates or resumes teardown. |
+| Restart after reservation or inventory capture, before commit | Both rows and all prior ownership remain. Recover by cancelling only an expired/abandoned token, never a live foreign owner. |
+| Restart after joint commit, including cleanup activation failure | Both rows remain deleted. Reconcile the explicitly committed marker and resume teardown. |
 | Prune worker stopped, queue exhausted, or notifications unavailable | Durable request remains if interrupted; no fresh destructive pass is manufactured by startup. Clients recover via authoritative reads. |
 
 ## Refresh
@@ -246,6 +288,11 @@ Continuous notifications therefore cannot defer the next request indefinitely.
   switch and raw input string, preserving invalid edits for inline validation.
   `automation-editor.tsx` loads the saved limit and defaults new automations to
   off with `50` as the initial enabled draft.
+  Carry its baseline policy revision at submit time. On update, omit both
+  policy fields if the limit did not change; explicit disable is a changed
+  value of `0`. Merge the returned policy into the baseline without replacing
+  edits made while saving. On conflict display the returned current value and
+  require a fresh deliberate edit; never retry the stale mutation automatically.
 - `automation-editor-groups.tsx`: `RunHistoryLimitField` renders after
   `MaxConcurrentRunsField` inside `RepeatRunsSection`, which adds both form keys
   to its dirty check. It uses the existing `Switch`, `Input type="number"`, and
@@ -284,6 +331,12 @@ or run IDs are sent in the workspace-only prune notification.
   reference binding), stalled cleanup with concurrent firing, ambiguous or
   foreign-workspace bindings, idle PR and retry-ledger references, and a
   surviving credential-protected task with creator/non-creator access checks.
+- PostgreSQL on independent connections: real retry session/turn triggers
+  competing with an excess candidate for the same task, in both acquisition
+  orders. No deadlock and no foreground transaction aborted by pruning.
+- Stop/reopen at reserved and captured phases; simulate takeover of an
+  expired lease and a second backend starting beside a live owner. Old tokens
+  must not change the successor job; shared tasks and user data remain intact.
 - Reopen the store at the prepare/commit/activation boundaries and verify both
   rows and actual cleanup handles. Assert cancellation before commit does not
   activate resource deletion and a failed activation recovers without a new
