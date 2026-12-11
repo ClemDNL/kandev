@@ -56,6 +56,14 @@ Leaf-receipt settlement depends on the phase:
 
 Delivery for a dead controller settles through the receipt as in the stop design's table row for exact reap.
 
+## ACP SDK cancellation producers
+
+The forked ACP SDK (`kdlbs/acp-go-sdk`, `go.mod` replace) writes cancellations itself: `ClientSideConnection.Prompt` sends a deadline-free `session/cancel` when its context ends, and `waitForResponse` queues an async `$/cancel_request` and drops the pending entry. The fork gains a per-connection option that suppresses both and routes any cancellation through the arbiter, retains pending entries until exact retirement, and exposes a reader-level terminal observation hook so cohort acknowledgement still sees provider evidence after the SDK wait is abandoned. The seam that pins RPC IDs is a wrapper writer that parses outbound frames at the `peerInput` writer (`server/acp/connection.go` is only the constructor); the fork's `sendMessage` is the frame writer. WO-01 includes the fork bump and asserts zero SDK-originated `session/cancel` and `$/cancel_request` frames on the wire.
+
+## Background work
+
+The leaf also holds background workloads (dev servers, watchers, shells) from earlier turns, so exact stop ends them too, which the user's explicit Stop already implies for a stuck agent. After a stop their background-work projection is reconciled as terminated or unknown (AC-AGENTS-BACKGROUND-WORK-002.3 semantics), never left live, and the public docs and ADR say so.
+
 ## Obligation storage
 
 Intents and pin-finalization obligations live only in a keyed table (installation, controller, instance, manager/process, operation/sequence), independent of the current `executors_running` owner, created by an additive migration; conditional CAS runs on that table and `executors_running` carries no intent metadata. `models.RowMustBePreserved` stays a pure predicate and takes an explicit `hasCancellationObligation` input from a repository-level query, so every delete path consults the table. Successor upserts preserve every entry. A new intent for a session with an outstanding obligation is a separate entry; admission does not wait for the previous finalization.
@@ -96,4 +104,4 @@ A refused session, task, workspace, archive or reset operation returns a typed `
 
 ## Test mechanisms
 
-E2E-only knobs live in the `e2eTuning` block of `profiles.yaml` and reach the backend through the existing environment path, never in dev or prod: a fake-leaf switch, a settlement-hold file barrier, a post-idle settlement failure injector, and a mock-agent PID file. They are inert unless armed per test by a file or session-ID marker, and the PID file path is scoped to the session. They are listed in the plan inventory.
+E2E-only knobs live in the `e2eTuning` block of `profiles.yaml` and reach the backend through the existing environment path, never in dev or prod: a fake-leaf switch, a settlement-hold file barrier, a post-idle settlement failure injector, and a mock-agent PID file. The fake-leaf switch is global under `EnvE2E`, so the whole suite runs qualified (every standalone stream is proof-required, as in production) and every stop-path re-run asserts the captured process exited, so a silent fallback to legacy cancel fails. The hold and the injector are inert unless armed per test by a file or session-ID marker, and the PID file path is scoped to the session. They are listed in the plan inventory.

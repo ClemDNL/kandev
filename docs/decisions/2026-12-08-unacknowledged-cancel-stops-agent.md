@@ -60,6 +60,7 @@ supersede an in-flight turn cancel and keeps its existing outcome.
 - The agent's launch-time cgroup is killed and proven empty, including
   detached tool children such as `setsid` commands. Launches without that
   containment keep the legacy cancel.
+- Background workloads from earlier turns in the same leaf (dev servers, watchers, shells) also end, and their projection reconciles as terminated or unknown.
 - Earlier RPCs still open after a foreground handoff are covered; earlier
   turns keep separate delivery evidence. Independent workspace tools and
   processes started outside the agent's cgroup are not stopped.

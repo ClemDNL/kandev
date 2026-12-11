@@ -57,7 +57,7 @@ cancellation. Keep positive native no-RPC evidence separate.
 The peer reserves before its async dispatch response. The transaction at the
 ACP writer boundary distinguishes reserved/preparing, write claimed, written,
 and provider-terminal. Pin the owner at the SDK JSON-RPC `session/prompt`
-frame writer (see `server/acp/connection.go`); identify the single armed
+frame writer (scope design, SDK producers); identify the single armed
 pre-wire attempt and its RPC ID on that connection. A cancellation that wins
 before the writer claims the frame revokes the reservation and suppresses
 the write even if the SDK goroutine starts later. Hold that arm until the old
@@ -94,7 +94,7 @@ successor response while a predecessor is live, SDK context return or closed
 wait; both waiters observe the same result.
 
 The same revision-scoped arbiter is the only `session/cancel` writer on an
-exact-capable ACP connection. Route legacy ACP cancel, delivery pressure,
+exact-capable ACP connection, including the SDK's own context-abort cancels. Route legacy ACP cancel, delivery pressure,
 offline budget and native retry through it, not just the new WS action.
 Capture the relevant revision/cohort when scheduling asynchronous work and
 revalidate at the actual write. A compatible source already owning the same
@@ -302,8 +302,8 @@ delivery-projection writes. Effects already committed before the Stop won are
 not repeated or rolled back. Preserve the authorized Stop's existing
 `CANCELLED`/task outcome and recovery semantics; retain its supersession record
 in the keyed obligation entry (a superseded state), outside any inventory row
-that generic teardown deletes. For a contained generation, generic and
-superseding teardown also `cgroup.kill` the leaf. It is enough to resolve the losing cancellation
+that generic teardown deletes. For a generation bound to a pin or intent (including a superseded one),
+generic and superseding teardown also `cgroup.kill` the leaf. It is enough to resolve the losing cancellation
 after restart or peer removal without fabricating a reap receipt, delivery
 settlement, or permission to replay. If Stop's cleanup fails, the Stop
 owner retains its existing recovery obligation; do not restart the losing

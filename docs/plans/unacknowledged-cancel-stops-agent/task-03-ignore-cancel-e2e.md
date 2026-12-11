@@ -110,6 +110,8 @@ that now take the stop path, and document the outcome.
   main desktop and phone specs run against the fake-leaf E2E profile (scope
   design, test seam) and are routed to every shard; a bare container has no
   delegation evidence and is not a CI option.
+- Every stop-path re-run (resilient-output-delivery desktop and mobile, queue-admission-reliability and the listed cancel-hold specs) asserts the captured process exited, so a fallback to legacy cancel fails. The fake leaf is global under the e2e environment.
+- Public docs also say exact stop ends the agent's earlier background workloads.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
   or prod): a fake-leaf switch (still kills and proves exit of the mock process tree; honored only under the e2e environment in backend and agentctl), a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to

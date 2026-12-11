@@ -318,6 +318,8 @@ Round 22 (reviewed `2af4aebc5c`, zero consecutive clean reviews): durable leaf-e
 
 Round 23 (reviewed `d4feb39797`, zero consecutive clean reviews): one survival-off shutdown rule, boot-ID bound exit proof, a receipt-before-removal sweep, a driver-agnostic downgrade override, factory reset coverage, verification selectors and the armed-phase outcome.
 
+Round 24 (reviewed `350b5d36e9`, zero consecutive clean reviews): ACP SDK fork cancellation producers and the RPC-ID seam, background-work consequence, a global e2e fake leaf with exit assertions, and unpinned generic stop unchanged.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's

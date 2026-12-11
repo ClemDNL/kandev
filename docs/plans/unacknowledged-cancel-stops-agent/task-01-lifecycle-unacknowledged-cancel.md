@@ -110,6 +110,7 @@ unacknowledged work fenced against new dispatch and stale projection.
   `CancelDeliverySubmission` and the reusable `cancelEscalatedPromptGeneration`
   marker; the submission stays live or `interrupted_unknown` until exact reap.
 - Define `lifecycle.ErrCancelNotAcknowledged` as in the [scope design](../../specs/tasks/system-design/unacknowledged-cancellation-scope.md#unacknowledged-outcome-sentinel).
+- Bump the `kdlbs/acp-go-sdk` fork (`go.mod` replace): per-connection option suppressing SDK-originated `session/cancel` and `$/cancel_request`, pending-entry retention and a reader-level terminal observation hook. Pin RPC IDs in a wrapper writer at `peerInput`.
 - Provide the test-only fake containment leaf (see the scope design's test seam); only the cgroup probe and fork-race tests need a real delegated cgroup.
 - Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge) and only for a contained process generation.
 - agentctl refuses reclaim, shutdown and destructive calls for a pinned
@@ -135,6 +136,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestManager_CancelAgent_DispatchNotAcknowledgedMarksExecution` | `manager_interaction_dispatch_cancel_test.go` (fixture option `cancelNotAcknowledged`) | Same as the first row |
 | `TestManager_CancelAgent_DispatchNotAcknowledgedOwnershipLostIsUnmarked` | `manager_interaction_dispatch_cancel_test.go` | A successor that took ownership must get `ErrPromptActivityNotOwned`, no sentinel, and no flag |
 | `TestExactCancelCommittedTimeoutSurvivesSDKReturn` | `adapter_prompt_cancel_test.go`; real ACP connection | Provider never responds; local waiter exits first and cannot turn the committed timeout into acknowledgement |
+| `TestExactCancelNoSDKOriginatedCancels` | real ACP connection | After a committed timeout and after the OpenCode diagnostic end, the wire carries zero SDK-originated `session/cancel` and `$/cancel_request` frames and the pending entry is retained until exact retirement |
 | `TestExactCancelLostReplyRetainsOutcome` | `server/api` WS integration | Drop the timeout reply, reconnect after local prompt release; query/retry finds the same outcome and provider receives one cancel |
 | `TestExactCancelRejectsReplacementBeforeAdapterSelection` | `server/api` WS integration (non-journal ACP) | Delayed request cannot notify a replacement even if it reuses the same instance and prompt number |
 | `TestExactCancelAcceptedBeforeRPCRegistration` | `server/api` WS integration | Hold peer async launch after acceptance; cancellation proves unsent and releases the hold without provider dispatch |
@@ -214,6 +216,7 @@ From the repository root:
 - `apps/backend/internal/agent/runtime/lifecycle/manager_interaction_dispatch_cancel.go`
 - `apps/backend/internal/agent/runtime/lifecycle/execution_store.go`
 - `apps/backend/internal/agent/runtime/lifecycle/session.go`
+- `apps/backend/go.mod` (ACP SDK fork replace) and the fork's `connection.go`/`client_gen.go`
 - `apps/backend/internal/agent/runtime/errors.go`
 - `apps/backend/internal/agent/runtime/agentctl/agent.go`
 - `apps/backend/internal/agent/runtime/agentctl/client_stream.go`

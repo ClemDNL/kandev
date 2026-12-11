@@ -4,7 +4,7 @@ system: tasks
 requirements:
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-001
   - REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Cancelled turn completion: dispatch and stream coordination
