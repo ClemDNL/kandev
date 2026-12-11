@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Cleanliness verdict; Directory incarnation; Removal effects; Overlapping legacy removal; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Physical exclusivity; Cleanliness verdict; Directory incarnation; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -39,6 +39,21 @@ Processes outside Kandev (an editor, terminal, or other host program) are
 not fenced; an out-of-band write after the final destructive recheck can be
 lost. Public docs and the plan state this boundary. Write isolation and
 isolated workspace provisioning are out of scope.
+
+## Physical exclusivity
+
+Another Kandev task can reach the same checkout through a durable folder or
+repository workspace source, without sharing the candidate's environment.
+The existing borrower check counts environment references by worktree ID
+only. Before commit, compare canonical paths and placement of every durable
+source registered by any other task. A source that equals, contains or lies
+inside the candidate checkout makes the target nonexclusive: keep the task
+and run. Source attach and adoption (`service_workspace_sources.go`)
+canonicalize the requested path and check it under the candidate task's
+row fence. A source overlapping a checkout with a live retention reservation
+or committed cleanup job is rejected. A source that wins first protects the
+checkout. Managed writes through such a source are admitted against the
+source's task and also against every overlapping checkout's task.
 
 ## Cleanliness verdict
 
@@ -84,19 +99,32 @@ inventory.
 
 ## Removal effects
 
-Retention removes only what its audit pinned:
+Retention removes only what its audit pinned, in durable phases recorded
+on the cleanup job with separate checkout and admin-directory identities:
 
-- After the pinned directory is removed, delete only the exact admin
-  directory whose recorded identity and `gitdir` target match the pinned
-  checkout. Never run repository-wide `git worktree prune`; unrelated stale
-  or temporarily unavailable registrations stay.
-- Ref mutations, including branch deletion and `compactManagedBranch`, run
-  with hooks disabled (as `submodule.go` already does) and as an
-  expected-old-value `update-ref`.
-- Ancestry proofs for branch redundancy use actual objects, with
-  replacement objects disabled as in `workspace_adoption.go`. If redundancy
-  cannot be proved, the branch is kept. Without a proved redundancy,
-  retention performs no ref mutation and no compaction.
+1. **Audited.** The final verdict passed on the pinned handle.
+2. **Moved.** Record intent, then rename the pinned checkout, relative to its
+   pinned parent, to an operation-specific directory on the same volume
+   (for example `.kandev-retention/<operation-id>` under the worktree
+   base). Verify that the moved directory has the recorded incarnation. The
+   original path is then vacant; a later replacement there is never touched.
+3. **Contents removed.** Recursively remove the moved directory. Restart in
+   this phase resumes on the moved directory by its incarnation, without a
+   new cleanliness audit: partial removal is Kandev's own work.
+4. **Registration removed.** Delete only the exact admin directory whose
+   recorded identity matches, found by that identity rather than through a
+   checkout handle. Never run repository-wide `git worktree prune`;
+   unrelated stale or temporarily unavailable registrations stay.
+5. **Refs settled.** Ref mutations, including branch deletion and
+   `compactManagedBranch`, run with hooks disabled (as `submodule.go`
+   already does) and as an expected-old-value `update-ref`. Ancestry proofs
+   for branch redundancy use actual objects, with replacement objects
+   disabled as in `workspace_adoption.go`. Without proved redundancy the
+   branch is kept, with no ref mutation and no compaction.
+
+A failure before phase 2 keeps the original and the job. If the rename
+cannot be verified, the job stays blocked. Absence of the moved directory
+or admin directory under the verified placement proves that phase complete.
 
 Configured repository, workspace and session cleanup scripts never run for
 retention, and no script runs with the worktree as its working directory.
@@ -112,16 +140,38 @@ effects above, no configured cleanup hook, and inventory retained on
 refusal. Count and ranking are unchanged; non-overlapping legacy removal
 keeps its current behavior.
 
+## Legacy reclaim ordering
+
+The disposition must not depend on timing between a legacy removal and an
+enable from a peer. Every legacy removal of an automation-run checkout first
+records a durable reservation through the task-row admission barrier. It
+takes the task row, then the automation row with `FOR UPDATE NOWAIT` as
+pruning does; contention defers it to the existing reclaim queue. The
+reservation records the disposition chosen from the policy read under that
+lock: `legacy` when the limit is off, retention when on. A policy update
+that enables the limit checks for unsettled `legacy` reservations of the
+automation under the same automation row lock and returns retryable
+`retention_busy` while any exists. An enable that commits first forces the
+retention disposition. Each reservation settles when its removal completes
+or aborts; restart reconciles it under cleanup custody. Count and ranking
+are unchanged.
+
 ## Upgraded inventory
 
 Worktrees materialized before the upgrade have no recorded placement. The
 retention worker never treats the current backend's home as their source.
 
-- **Standalone backend.** No other backend can own the checkout. Admit a
-  legacy Worktree only when the recorded repository's own registration lists
-  the recorded path with the recorded branch and HEAD, and the path lies
-  under that backend's configured worktree base. Stamp placement and capture
-  the incarnation at reservation; from then on it governs as above.
+- **Standalone backend.** No other backend can own the checkout. Under the
+  reservation, verify the persisted path, branch and task ownership, the
+  original repository and common Git directory, and the reciprocal
+  registration (the admin directory's `gitdir` names the checkout and the
+  checkout's `.git` names the admin directory). The path must lie under that
+  backend's configured worktree base. Then read checkout HEAD and the
+  branch ref callback-free and require both to match the registration. The
+  legacy inventory stores no live HEAD, so neither a session base nor a
+  branch-compaction recovery SHA substitutes for this proof. Persist the
+  matched HEAD with the directory and admin identities; from then on they
+  govern as above.
 - **Shared retention on PostgreSQL.** An unstamped resource is
   indeterminate. Keep its task and last cleanup-owning run, log the
   identifiers and reason, and document the limitation. Resources

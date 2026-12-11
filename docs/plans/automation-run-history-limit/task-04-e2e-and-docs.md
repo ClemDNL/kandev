@@ -92,8 +92,9 @@ document the setting in the public automation guide.
   keeps tasks on other executors, and protects Kandev-managed writers only;
   writes from outside Kandev after the final check can be lost.
 - Document that, with shared retention on PostgreSQL, Worktrees created
-  before the upgrade are kept rather than pruned, and that pruned Kanban
-  cards and open task views close with an automatic-deletion notice.
+  before the upgrade are kept rather than pruned; that pruned Kanban cards
+  and open task views close; and that a folder another task attached inside
+  a checkout keeps that checkout. Document the `retention_busy` retry.
 
 ## ASCII UI preview
 

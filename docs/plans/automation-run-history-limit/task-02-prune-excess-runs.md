@@ -109,9 +109,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Race manual last-owner removal against row-only pruning, in both orders
   on independent stores and for cross-automation references. Require a
   surviving discoverable owner or durable cleanup obligation.
-  Pause ordinary identified dispatch after its initial lookup, prune its
-  exact run, then resume; verify no task, continuation, provider, or audit
-  row effects and a successful subsequent firing.
+  Pause ordinary identified dispatch after its initial lookup and attempt to
+  prune its exact run: pruning refuses while publication or dispatch is
+  unresolved. Separately fence a proven non-launch (or use a duplicate of an
+  already settled claim), prune that eligible row, then resume the stale
+  identified delivery: no task, continuation, provider, or audit row
+  effects, and exactly one later valid dispatch.
   Test live ordinary claims across peer startup, owner exit before and after
   acceptance, and ceiling-deferred handoff with stale-owner settlement.
   Pause ordinary firing after commit but before event publication; test peer
@@ -152,12 +155,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   With a process-local ordinary bus and a peer gateway, prune a task shown as
   a visible Kanban card and open in a task route on the peer, including a
   crash before `task.deleted` publishes: the card disappears and the route
-  leaves with the `automation_retention` reason.
+  converges through generic membership handling. Only a delivered
+  `task.deleted` with reason `automation_retention` shows the retention
+  notice. In the same hint window, manually delete or revoke access to
+  another open task: it converges without a retention notice.
   In a previous/current database fixture, enable a limit after upgrade on a
   standalone backend with a verifiable pre-upgrade Worktree and on shared
-  retention with an unstamped one. Assert the first is pruned under its
-  captured incarnation and the second, and an ambiguous one, keep task, run
-  and files with a logged reason.
+  retention with an unstamped one. Seed the standalone checkout through the
+  previous writer with no synthetic cleanup HEAD and a branch advanced from
+  its base. Assert the first is pruned under its proved HEAD and captured
+  incarnation; the second and an ambiguous one keep task, run and files
+  with a logged reason.
   Validate the coordinated cutover in an isolated previous/current writer
   fixture (`TestAutomationRetentionCutover`, backendapp). Exercise a legacy
   writer still connected before cutover and reconnect afterward with the old
@@ -199,6 +207,15 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Stop after commit, replace the worktree directory before restart with the
   same pathname, branch/HEAD and registration: no removal or inventory
   finalization, and the job stays blocked. A verified original completes.
+  Interrupt removal after the first unlink inside the moved directory, and
+  after the moved directory is gone but before the admin directory is
+  removed: restart completes the original without a firing, while a new
+  checkout at the original path and an unrelated registration survive.
+  Attach a folder source from an independent task to the candidate checkout
+  and to a child directory of it: pruning keeps task, run and bytes. Race
+  that attachment, and a managed write through it, against reservation in
+  both orders: a winning borrower keeps everything; a losing attachment is
+  rejected.
   Add a real initialized submodule whose local edit and local-only commit are
   hidden from parent status: preflight refuses with task, run and nested
   bytes intact; if it first appears before the final recheck, the committed
@@ -242,6 +259,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
+  Pause an off-mode legacy removal of a dirty checkout with a script canary
+  after its reservation, then enable the limit from an independent
+  PostgreSQL connection: the enable returns `retention_busy` until the
+  legacy reservation settles. When the enable commits first, the legacy
+  removal takes the retention disposition: no hook runs and dirty bytes stay.
   Test compatible offline custody rebind to restored storage with a committed
   job, old owner lock contention, and read-only isolated backup verification.
   Exercise the empty-history receipt reset endpoint: scoped boolean only,

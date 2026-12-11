@@ -97,6 +97,11 @@ instead of weakening the live owner check.
   `expected_run_history_policy_revision`. Compare under the automation row
   lock with the write; on mismatch return a typed conflict with the current
   policy and apply none of that request. Create does not require the revision.
+- An enable (limit from `0` to N) is linearized with legacy reclaim as in
+  [Worktree removal](automation-run-history-worktree-removal.md#legacy-reclaim-ordering).
+  While an off-mode legacy reservation for the automation is unsettled, the
+  update returns a typed retryable `retention_busy` and applies nothing. The
+  editor retries that save with backoff for up to 30 s, then shows the error.
 - Validation in the service, shared by create and update:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error
@@ -142,12 +147,13 @@ or actor, and do not add an import path.
   within one read interval. Hints use the same fail-closed audience checks
   and the 300 ms coalescer; duplicates are harmless.
 - Pruned task deletions publish `task.deleted` with reason
-  `automation_retention`. Because that event can be process-local or lost,
-  the web handler for `automation.runs.pruned` also refetches the
-  workspace's Kanban membership (coalesced per workspace) and revalidates
-  an open task route through `reconcileTaskMembership`. A task found
-  missing leaves its route and shows the same reason. The workspace event
-  carries no task or run IDs.
+  `automation_retention`; only that exact authorized event shows the
+  retention notice. Because the event can be process-local or lost, the
+  `automation.runs.pruned` handler also refetches the workspace's Kanban
+  membership (coalesced per workspace) and reconciles an open task route
+  through `reconcileTaskMembership`. That fallback promises convergence only:
+  an unavailable task leaves its route through generic membership handling
+  and claims no cause. The workspace event carries no task or run IDs.
 - `ws.ActionAutomationRunsPruned = "automation.runs.pruned"`, forwarded by a
   `SystemEventBroadcaster` subscription modelled on
   `subscribeAutomationRunCreated`: it copies only `workspace_id` and

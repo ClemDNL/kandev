@@ -71,8 +71,10 @@ per-row delete buttons, so its scope is easy to misread.
 - The confirmation dialog names the scope: the existing copy when the filter
   is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when
   a status filter is active.
-- Deleting runs also deletes their associated tasks — identical to the
-  per-run delete and the existing delete-all today.
+- Deleting runs also deletes their eligible hidden automation-run tasks,
+  identical to the per-run delete and the existing delete-all today. Visible
+  Kanban tasks and their workspaces survive; only automatic pruning deletes
+  them.
 - The delete-all control is hidden when the active view shows no runs.
 - A failed delete-all keeps the existing failure behavior: an error toast,
   then the store reverts to the server's run list (or to the pre-delete

@@ -33,13 +33,15 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 ## In scope
 
 - Type, form fields, defaults, policy revision, payload mapping, conflict
-  handling and `canSave` validity.
+  handling and `canSave` validity. On `retention_busy`, retry the same save
+  with backoff for up to 30 s, then show the error and keep the draft.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type. The same handler refetches Kanban
-  membership once per workspace per coalescing window and revalidates an
-  open task route through `reconcileTaskMembership`; a missing task leaves
-  the route with the localized `automation_retention` deletion reason.
+  membership once per workspace per coalescing window and reconciles an
+  open task route through `reconcileTaskMembership` with generic handling.
+  Only an exact `task.deleted` with reason `automation_retention` shows the
+  localized retention notice.
 - Subscribe the editor's Recent Runs table through `useAutomationRuns`.
   Persist one scoped invalidation during a guarded read/manual delete and
   consume it after reconciliation. Test successful and failed delete, stale
