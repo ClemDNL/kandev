@@ -265,6 +265,11 @@ proof and reverse-version stream admission; made a revoked partial/stalled
 ACP wire authorize only exact stop; and aligned unsent-pin tests with the
 two-stage tombstone and finalization protocol.
 
+Round 11 (reviewed `7b7ed5a79e`, zero consecutive clean reviews): fenced
+environment reset, archive and deferred cleanup; bounded even a stalled
+cancel writer after a fully written prompt; made finalization proof survive
+both instance reclaim and controller exit.
+
 ## Dependency order
 
 Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's

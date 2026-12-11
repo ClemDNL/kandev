@@ -84,12 +84,15 @@ every cancellation source.
   locator and secret reference. Check pinned obligations in launcher
   provisioning before reclaim or replacing a record; stale/unreadable proof
   fails closed. Tombstone before release of the reclaim pin. Atomically
-  clear the SQL fence and persist a pin-finalization obligation, then release
-  that pin idempotently; keep it across tombstone-reply loss.
-- Before session, task/tree or workspace deletion side effects and again at
-  transactional incarnation retirement, refuse unfinished intent or pin work.
-  Fence ancestor admission against concurrent intent CAS; retain credentials
-  and delivery/peer evidence on conflict.
+  clear the SQL fence and persist a pin-finalization obligation. Peer unpin
+  commits exact release proof in installation control state (or equivalent
+  independent store) before permitting reap. Recover that proof at launcher
+  startup without the old controller and clear only the matching obligation.
+- Guard reset, archive/cascades and session, task/tree or workspace deletion
+  before side effects; use actual environment and incarnation ownership.
+  Serialize intent CAS with existing reset and cleanup claims; recheck
+  queued workers before runtime/worktree removal, and archive/delete before
+  retirement or secret cleanup. A conflict preserves the cleanup obligation.
 - Bind durable logical submission ownership across steer handoff. A
   displaced predecessor's nil return is nonterminal; the latest revision's
   timeout and terminal reach the same submission even outside the ordinary
@@ -177,9 +180,11 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen through launcher provisioning with survival off both times; pinned peer survives while unrelated instances stop. Unreadable/mismatched retained record cannot reclaim |
 | `TestCancelAgent_UnacknowledgedDestinationLaunchAfterRetirement` | Destination has a ledger-owned action plus same-session auto-start; block retirement, lose reply and restart. Neither lane runs early; one effect each after proof; Stop supersession releases neither |
 | `TestExactAgentStopRetirementFinalizationSurvivesReapSweep` | Commit peer tombstone, lose reply, run idle and unowned sweep, reopen. Recover proof, clear fence and release entry once, then release reclaim pin via durable finalization |
+| `TestExactAgentStopUnpinReceiptSurvivesControllerExit` | Drop the committed unpin reply, let the real idle sweep remove the final instance and the unowned controller exit, then reopen with survival off. Finalize only the old exact pin, allow deletion and new provisioning, and refuse mismatched/missing receipt for an ambiguous live pin |
 | `TestExactAgentStopPreservesCancelledTurnChanges` | Real checkout with distinct pre-stop and successor edits; capture before successor. Interrupted checkpoint yields typed unavailable, not late misattribution |
 | `TestCancelAgent_UnacknowledgedRetryAfterEarlyIdle` | Fail post-idle settlement or retirement without backend restart; idle retry resumes exact checkpoint and admits one follow-up |
 | `TestExactAgentStopFencesDeletionAfterEarlyIdle` | Real service/repository: session, task/tree and workspace refuses while post-reap/no execution or racing intent CAS; preserve delivery, secret and pin evidence, including after restart |
+| `TestExactAgentStopFencesEnvironmentResetAndArchive` | Actual reset and archive/cascade paths and pre-queued worker at post-reap idle; exercise both winners of concurrent intent CAS. Resource/credential removal cannot proceed under the intent; deferred jobs retry after finalization |
 | `TestCancelAgent_UnacknowledgedWorkflowMoveEffectsAtomic` | Inject rollback before move, then restart immediately after a terminal-destination commit. No plan-mode mutation on rollback; after commit plan mode, exact signal and task state correct with one move and no intermediate REVIEW |
 | `TestExactAgentStopRecoversDurableDeliverySettlement` | Real adapter→dispatcher→journal→SQL: SDK returns locally before stop; settle matching unknown, keep unrelated unknown and terminal, and cancel accepted-but-unwritten. Drop peer reply and fail terminal SQL after cursor commit; reconnect/outbox cannot release or mutate claims early |
 | `TestExactAgentStopSettlesSteerAndSyntheticJournalOwnership` | Real ACP→journal→SQL: predecessor returns nil on handoff before successor times out; same durable submission settles once after reap. Synthetic journal turn confirms its stream seal without writing a submission |

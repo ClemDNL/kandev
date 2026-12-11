@@ -59,6 +59,9 @@ unacknowledged work fenced against new dispatch and stale projection.
   legacy client requests. Pin asynchronous ownership when scheduled and
   revalidate before write; join the same in-flight outcome without resending
   or letting a local SDK abort replace authoritative evidence.
+  Budget shared writer acquisition and actual full-frame writes, including
+  competing SDK responses. A poisoned writer revokes queued writes and
+  commits one exact stop-only `write_broken` result for the captured RPC.
 - Persist the exact cancel sequence on issue and terminal outcome before
   receipt retirement. Recovery retries the same operation across intent-before-
   write, pre-admission reply loss and receipt retirement; peer lookup absence
@@ -134,6 +137,7 @@ Write causal regressions first. Keep unchanged behavior cases as guards.
 | `TestExactCancelCannotArmUnpinnedDraft` | exact peer + SQLite | Peer lookup/reclaim wins after draft but before prepare; disarm the draft and prove a late continuation cannot arm it or send a provider cancel |
 | `TestExactCancelRetiresArmedUnsentPin` | real peer/SQLite transport restart | Arm, expire before WS write, drop retirement reply, run real idle sweep and reopen. Pin survives until durable release. Separately lose the unpin reply and prove idempotent finalization and no delayed provider cancel |
 | `TestExactCancelFencesBrokenProviderWrite` | real ACP short-write and blocked-writer fixtures | A partial/error or indefinitely stalled write is boundedly revoked and grants only exact-process stop, never acknowledgement, unsent disposition, or a late cancel on the broken transport |
+| `TestExactCancelFencesBrokenNotificationWrite` | real ACP/WS | With prompt on wire, stall an unrelated SDK response holding the writer, then separately short-write or block the cancel frame. Bounded revocation yields one stop-only result, no late/duplicate notification and no false acknowledgement |
 | `TestExactCancelTransportAdmissionDeadline` | lifecycle + client WS | Hold teardown writer and socket writer separately: no late send, pending proof recoverable when send already occurred |
 | `TestExactCancelNativeAsyncWithoutPromptDoesNotEscalate` | real ACP adapter | Compatibility: a genuine no-RPC async notification does not trigger a kill |
 | `TestManager_CancelAgent_RepeatAfterNotAcknowledgedReturnsSentinel` | `manager_interaction_cancel_test.go` | Sends another cancel and succeeds |

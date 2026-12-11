@@ -60,15 +60,16 @@ frame writer (see `server/acp/connection.go`); identify the single armed
 pre-wire attempt and its RPC ID on that connection. A cancellation that wins
 before the writer claims the frame revokes the reservation and suppresses
 the write even if the SDK goroutine starts later. Hold that arm until the old
-sender drains. If an admitted write fails partway or stalls past the peer's
-write budget, irrevocably close/fence the exact provider transport with
-bounded I/O interruption, including its writer. Persist `write_broken` for
-that operation/process after the fence: it authorizes the same exact stop
-as timeout without sending `session/cancel` on the poisoned pipe. Never
-infer acknowledgement, unsent work, or lack of effects. Treat its delivery
-as unknown under existing recovery. Qualify only transports whose writer can
-be revoked without waiting for SDK callbacks. Backend timeout alone is not
-this peer proof.
+sender drains. Bound shared writer admission and full-frame completion at
+the transport, including `session/prompt`, `session/cancel` and a blocked SDK
+response holding the same writer. Use a peer-owned monotonic deadline; start
+cancel grace only after the cancel frame commits. On irrevocable short write
+or writer stall with an admitted captured RPC, revoke/close that exact pipe
+without waiting for SDK workers, bar queued writes, and commit `write_broken`
+in the operation receipt. It grants exact stop only, not proof of notification,
+unsent work or provider acknowledgement. Preserve uncertain delivery. Do not
+qualify transports that cannot revoke the writer. Backend timeout alone
+never grants stop.
 
 A reserved steer never displaces a written predecessor for cancellation.
 Publish the foreground ownership transition only when the successor's frame
@@ -81,7 +82,7 @@ foreground-idle handoff. This does not change ordinary foreground-idle
 admission. RPCs already terminal or in another ACP session do not belong.
 With no written or in-progress member and verified suppression, it is
 proven unwritten. Suppressing only a steer cannot settle a predecessor.
-Send one session-scoped `session/cancel` after those writes. No later
+Send at most one session-scoped `session/cancel` after those writes. No later
 handoff, write or wakeup may join the frozen set. A stale target never
 selects a different ACP session or successor.
 
@@ -137,10 +138,22 @@ Persist the terminal outcome before that step. If its reply is lost, the
 pin preserves the authenticated receipt/high-water mark across idle and
 unowned sweeps. After observing proof, commit fence release and any destination
 eligibility together with a durable pin-finalization obligation, independent
-of the removed intent. Then release the exact pin idempotently; recovery
-retries outstanding finalizations without restoring a fence or requiring a
-destroyed peer to attest cancellation again. Remove finalization only after
-release or definitive authenticated absence; never release another pin.
+of the removed intent. Under peer admission, finalize by durably committing
+an exact release receipt before making the pin reclaimable. That commit is
+the release point: recovery and every reaper consult it before acting, even
+if the peer stopped before updating memory or replying.
+
+Keep the finalization receipt outside the reclaimable instance and controller
+lifetime. Standalone uses an installation-owned private control-state
+directory, not the worktree or instance data directory; remote support
+requires equivalent storage. Use the same access boundary as control
+credentials. Bind the release record and SQL obligation to installation,
+controller, instance, manager/process and operation/sequence, independent
+of credential rotation. Storage failure leaves the pin held. Backend reads
+the exact committed receipt and clears only its SQL obligation. Garbage
+collect after that commit and after the retired controller can no longer
+consult the record. Missing or mismatched proof never releases a live pin.
+This receipt authorizes finalization, not exit, delivery or turn settlement.
 
 A definitive pre-wire failure records no-notification and uses this same
 handshake without user cancellation success. An ambiguous send is not
@@ -241,10 +254,12 @@ reuse authenticated standalone detach/adoption for this owner. Persist the
 controller locator, identity and secret reference before qualifying standalone
 capability even with ordinary survival off. Launcher provisioning
 (`resolveSurvivingAgentctl`, before lifecycle startup) scans durable intents
-and pin-finalization obligations before reclaim, incompatible-controller
-shutdown, or replacing the record. With a matching record, authenticate and
-adopt the pinned controller; unreadable or mismatched records fail closed
-without reclaim or replacement. Unpinned work keeps ordinary survival policy.
+and pin-finalization obligations before reclaim or replacing the record.
+Resolve finalization-only records from the independent release store first;
+proof permits ordinary provision without contacting the exited controller.
+Unresolved owners still require the matching authenticated controller;
+unreadable or mismatched evidence fails closed. Unpinned work keeps ordinary
+survival policy.
 Profiles that cannot retain proof or hand it off durably are unsupported
 before pin/admission; an exhausted shutdown budget cannot destroy proof.
 
@@ -294,15 +309,16 @@ settlement, or permission to replay. If Stop's cleanup fails, the Stop
 owner retains its existing recovery obligation; do not restart the losing
 cancellation or reset the session to input-ready.
 
-Session, task/tree and workspace deletion do not supersede cancellation.
-Refuse them at service admission (before teardown or secret cleanup) and
-the common transactional incarnation retirement boundary, including cascades.
-Reserve the deletion scope against exact intent creation before external work;
-the intent CAS checks that ancestor guard. Recheck all affected session
-incarnations in the transaction before
-delivery retirement or deletion. Unfinished intents or pin finalizations
-conflict even on post-reap idle rows with no registered execution. Preserve
-records, credentials and evidence on refusal.
+Deletion (session, task/tree and workspace), archive/cascade and environment
+reset do not supersede cancellation. Reserve the real affected environment
+and incarnation scopes against exact intent creation before side effects.
+An intent CAS refuses an existing destructive claim; admission refuses an
+unfinished intent or pin-finalization even after process reap and early idle.
+Use the existing reset/cleanup ownership generations with this guard;
+already queued workers must acquire and revalidate it before generic stop,
+provider or worktree teardown. Defer that cleanup on conflict without
+discarding the claim or evidence. Recheck the affected owners inside the
+archive/delete and delivery-retirement transactions, before secret cleanup.
 
 Send `POST /api/v1/agent/stop-exact` to the authenticated instance with the
 operation ID, manager and process generation. This route cannot degrade to
