@@ -113,6 +113,9 @@ still in progress.
   has admitted or active work. A concurrent start or resume that wins admission
   shall not be cancelled by pruning; if deletion wins, no work shall start
   using that task. Protected or refused runs can leave history over the limit.
+  A parked session after a completed turn is not active by itself, but a live
+  turn, an unanswered clarification or approval, or an accepted answer not
+  yet handled is active work even while the session is parked.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.4:** When the system deletes an
   excess run, it shall also delete that run's task, including a visible Kanban
   task, with the task's sessions, transcript, and workspace files, through the
@@ -128,9 +131,9 @@ still in progress.
   another automation's history, or broaden access to any surviving transcript
   or task. Workspace-level configuration permission alone does not grant
   authority to delete creator-protected runs.
-  The task shall also survive when deletion would change ownership or
-  hierarchy for surviving tasks; removal of the run alone still requires
-  that surviving task access and bindings are unchanged.
+  Keep the task when deletion would change ownership, hierarchy, or another
+  task's blockers. Keep the run as well if removing it would change surviving
+  task authority or remove the only ownership record for later cleanup.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.7:** A cleanup refusal before
   deletion shall leave the task and run intact. Failures shall be logged with
   the automation, run, and task identifiers; later eligible runs shall still
@@ -152,6 +155,8 @@ still in progress.
   backend stops afterward, any unfinished resource cleanup shall resume on
   restart without waiting for another run. An interrupted, uncommitted delete
   shall not remove either record or activate irreversible resource cleanup.
+  The surviving task shall accept usage records again after recovery. Completed
+  deletion shall preserve usage history under the ordinary task-delete rules.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
   automation matches retry groups or assigns new PR review-request generations.

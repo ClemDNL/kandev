@@ -20,9 +20,9 @@ system_design:
 
 ## Summary
 
-Persist `run_history_limit` on automations with `0` as off, validate it on create
-and update, expose it in automation JSON, the settings catalog, and the YAML
-export. No run is deleted by this task.
+Persist `run_history_limit` with `0` as off, validate it on automation
+create/update, and expose it in automation JSON and YAML export. No run is
+deleted by this task.
 
 ## In scope
 
@@ -33,7 +33,6 @@ export. No run is deleted by this task.
   limit is supplied; omitted fields leave policy and actor untouched.
 - Export DTO, `buildExportAutomation`, AC-22 field disposition, and AC-40
   key-order/omission amendment.
-- Settings catalog entry and regenerated web snapshot.
 
 ## Out of scope
 
@@ -48,14 +47,14 @@ export. No run is deleted by this task.
 - Export persisted off and enabled settings through both production paths:
   single YAML and per-automation ZIP entries omit it at `0` and place it
   directly after `max_concurrent_runs` when enabled.
-- `go run ./cmd/settings-catalog --check` passes after regeneration.
+- Generic `settings.update` rejects both policy fields without mutation, and
+  a generic unrelated patch keeps the existing limit and revision.
 
 ## Verification
 
 ```bash
 (cd apps/backend && go test ./internal/automation/ -run 'RunHistoryLimit|Export' -race -count=1)
-(cd apps/backend && go test ./internal/settingscatalog/... -count=1)
-(cd apps/backend && go run ./cmd/settings-catalog --check)
+(cd apps/backend && go test ./internal/mcp/handlers -run 'SettingsUpdate.*RunHistory' -count=1)
 (cd apps/backend && go test -race ./internal/persistence/storeconformance -count=1)
 (cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ -run 'RunHistoryLimit' -count=1)
 ```
@@ -71,8 +70,7 @@ export. No run is deleted by this task.
 - `apps/backend/internal/automation/export_ac22_test.go`
 - `apps/backend/internal/automation/export_document_test.go`
 - `apps/backend/internal/automation/run_history_limit_test.go` (new)
-- `apps/backend/internal/settingscatalog/defaults.go`
-- `apps/web/lib/settings-discovery/contract.generated.json`
+- `apps/backend/internal/mcp/handlers/settings_handlers_test.go`
 
 ## Dependencies
 

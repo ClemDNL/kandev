@@ -26,8 +26,8 @@ package once both halves exist.
 
 ### In scope
 
-- `automations.run_history_limit` column, model, create/update validation,
-  settings catalog entry, and YAML export key.
+- `automations.run_history_limit`, revision-checked automation API updates,
+  and YAML export.
 - Durable firing requests for pruning, idle-only task deletion through the
   task lifecycle, trigger dedup and retry identity preservation, recoverable
   cleanup, and the `automation.runs.pruned` notification.
@@ -60,8 +60,8 @@ package once both halves exist.
 - `buildExportAutomation` maps the persisted limit into `exportAutomation`.
   Test both export formats and update the order/omission contract and AC-22
   disposition for the limit and internal policy fields.
-- `internal/settingscatalog/defaults.go`: `domainWritable("automation",
-  "run_history_limit", ...)`, then `go run ./cmd/settings-catalog`.
+- Generic MCP `settings.update` continues to reject policy fields; only the
+  automation-specific API accepts the limit and its revision precondition.
 
 ### Pruning (Task 02)
 
@@ -72,13 +72,14 @@ package once both halves exist.
   eligibility in the delete transaction.
 - `internal/task` and `internal/backendapp`: route idle-only, no-cascade
   pruning through the existing durable cleanup preparation and task deletion
-  transaction. Fence start/resume, queued work, and reference writers on the
-  task row. Commit task and run removal together; let existing cleanup recovery
-  finish teardown. Do not hold the admission lock across slow work.
+  transaction. Fence start/resume, queued interactions, blockers and other
+  task references. Commit task and run removal together; reuse cleanup job
+  recovery and bind the usage preservation cursor to the same claim.
+  Do not hold the admission lock across slow work.
 - Check task ownership/reference state across bound rows, retry operations,
   shared tasks and PR continuations. Preserve existing credential privacy and
-  delete authority. Store minimal dedup receipts for pruned runs and preserve
-  the first-attempt retry identity on the group.
+  delete authority. Store minimal dedup receipts and the group's fallback
+  identity for automatically pruned first attempts only.
 - `internal/events/types.go`, `pkg/websocket/actions.go`, and
   `internal/gateway/websocket/automation_notifications.go`: emit and forward
   the scoped prune notification after committed deletions without waiting for
@@ -161,10 +162,10 @@ input keep 44 px targets; help text wraps below the input.
 | 001.2 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_MigrationDefaultsExistingRowsOff` |
 | 001.8 | Export integration test seeded through the store; assert enabled/off and key order in single YAML and each ZIP entry |
 | 002.1–.3, .7, .9 | `TestPruneRunHistory` and `TestListPrunableRuns`: newest N, epoch/rank changes, all insert paths, active/retry/delivery exclusions, 100 refusals followed by success |
-| 002.3–.8 | `TestAutomationRetention` lifecycle integrations: both start/race orderings, blocked teardown with independent admission, origin/workspace/reference checks, creator and collaborator visibility |
+| 002.3–.8 | `TestAutomationRetention` lifecycle integrations: admission races, parked vs. pending interactions, blocker edges, independent firing during stalled teardown, access and ownership |
 | 002.10 | `TestAutomationRunsPrunedNotification`; `automation-runs.test.ts` workspace scoping; `use-automation-run-recorded.test.ts` sustained burst |
-| 002.11 | `TestAutomationRetention` repo/lifecycle restart boundaries: prepare, task/run commit, cleanup activation and on-disk recovery |
-| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, retry group supersession, PR reopen/re-request generation |
+| 002.11 | `TestAutomationRetention` restart boundaries: usage fence/cursor ownership, task/run commit, cleanup activation and on-disk recovery |
+| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, manual vs. pruned first attempt with empty/nonempty keys, PR re-request generation |
 | 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, unrelated save omits policy, stale explicit edit conflicts |
 | 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
 

@@ -44,9 +44,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   from referenced tasks, including operation-backed and PR references.
 - Existing task lifecycle cleanup barrier, idle-only delete and shared
   run/task transaction wired through backend assembly. Serialize against
-  every start/resume and task binding path; reuse existing cleanup recovery.
-- Dedup receipts, atomic delete-all reset, durable retry group identity and
-  migration, prune event and workspace-scoped gateway subscription.
+  every start/resume, pending interaction and task binding path. Use the same
+  task fence for Office blocker writers and the same reservation token for
+  retained usage preparation, release and recovery.
+- Dedup receipts, atomic delete-all reset, prune-only first-attempt retry
+  fallback, prune event and workspace-scoped gateway subscription.
 
 ## Out of scope
 
@@ -59,22 +61,29 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   runs only. Stale epochs and ranks cannot authorize deletion; 100 refused
   rows do not prevent later deletions. Pruning never reopens a deduplicated
   delivery, resets PR review-request generation, or changes retry matching.
+  Test manual deletion with retention off against automatic pruning and verify
+  the old empty-key fallback, explicit empty first attempts, and nonempty keys.
 - Only an idle, authorized, exclusively owned automation task can be jointly
   deleted with its run. A late start or task binding cannot cross the
   reservation. Prove concurrent firing still works while teardown is stalled;
   preserve related task topology, creator restrictions and the last
   authority-bearing MCP binding. Test two PR subjects so one retains its own
   policy even when earlier eligible rows age out.
+  Contrast a completed parked session with an outstanding interaction/answer.
+  A failed blocker keeps its dependent inadmissible; race both creation and
+  replacement against pruning and require no dangling edge.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
-  Verify live and expired claim ownership on two stores. Prune events
-  follow commits and are forwarded only to the owning workspace.
+  Verify live and expired claim ownership on two stores. Restart after usage
+  fence acquisition and after ready, assert resumed writes on intact tasks,
+  reject stale owner release, and retain usage exactly once on commit.
+  Prune events follow commits and are forwarded only to the owning workspace.
 
 ## Verification
 
 ```bash
 (cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded' -race -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
-(cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/backendapp -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
+(cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/backendapp -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
@@ -96,6 +105,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/task/repository/sqlite/task.go`,
   `task_cleanup_barrier.go`, `managed_deletion_session.go`, admission and
   resource cleanup writers and their paired tests
+- `apps/backend/internal/office/repository/sqlite/blockers.go` and paired tests
+- `apps/backend/internal/analytics/repository/sqlite/usage_history_preservation.go`,
+  `usage_history_lifecycle.go`, migrations and paired tests
 - `apps/backend/internal/backendapp/turn_adapters.go`
 - `apps/backend/internal/events/types.go`
 - `apps/backend/pkg/websocket/actions.go`

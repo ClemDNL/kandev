@@ -70,10 +70,10 @@ Adjacent contracts used, not owned here:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error
   before any write (AC-001.4).
-- The settings catalog (`internal/settingscatalog/defaults.go`) declares
-  `automation.run_history_limit` as a writable integer owned by automations, and
-  `apps/web/lib/settings-discovery/contract.generated.json` is regenerated with
-  `go run ./cmd/settings-catalog`.
+- The generic MCP `settings.update` patch does not expose this destructive
+  policy. Omit the limit and its revision from writable discovery and reject
+  them in generic changes (`settings_handlers.go`); this surface cannot carry
+  the typed precondition. Automation-specific create/update remain supported.
 
 ### Export
 
@@ -151,7 +151,12 @@ pending automations between bounded pages.
 4. Detect live or admitted task work separately from persistent references.
    Cover all sessions, queued/accepted work that can still launch, any other
    open run for the task, and the task lifecycle's authoritative admission
-   state. Reference checks include bound runs, shared continuation pointers,
+   state. `WAITING_FOR_INPUT` alone is not protection: check the durable
+   current turn, the pending-interaction query used by `ListPendingInteractions`,
+   and answers accepted for delivery but not yet handled. A completed parked
+   turn without outstanding work is idle; a later user turn with a live
+   interaction protects the task regardless of the originating run's status.
+   Reference checks include bound runs, shared continuation pointers,
    PR continuations, task intents and committed or ambiguously accepted
    retry task-create operation IDs, across automations. An idle task with a
    retained reference results in row-only pruning, not task deletion; a
@@ -166,16 +171,19 @@ pending automations between bounded pages.
 ### Idle task deletion and recovery
 
 - Use a retention-specific prepare path at the task lifecycle boundary, not the
-  ordinary cascade prepare mutations. Preparation may persist only the durable
-  reservation and capture a read-only inventory. Do not reparent children,
-  transfer workspace ownership, release group membership, remove dependencies,
-  cancel runs, finalize sessions, or delete workspace bytes before commit.
-  Treat tasks with surviving children or shared environments/group owners as
-  nonexclusive; retain the task and consider row-only pruning subject to the
-  authority guards. Fence new hierarchy and environment references until
-  commit and recheck exclusivity there. For an eligible leaf, stage its
-  dependency/group removals and vacancy in the joint transaction, and leave
-  normal task change notifications to run after commit. Use existing workspace
+  ordinary cascade prepare mutations. Preparation may persist the durable
+  reservation, a read-only resource inventory, and the token-owned usage
+  preservation state below. Do not reparent children, transfer workspace
+  ownership, release group membership, remove dependencies, cancel runs,
+  finalize sessions, or delete workspace bytes before commit.
+  Treat tasks with surviving children, shared environments/group owners, or an
+  incoming blocker edge from any extant task as nonexclusive. In particular,
+  pruning cannot release a failed blocker on another task. Row-only pruning
+  requires both unchanged authority and another durable owner for subsequent
+  task cleanup. Revalidate under the task fence. For an eligible leaf, stage
+  removal of outbound links, group membership and vacancy in the joint
+  transaction. No incoming blockers of surviving tasks are removed. Defer
+  normal task change notifications until commit. Use existing workspace
   preflight without discard consent.
 - Use a typed **retention** reservation in the prepared cleanup job, not a
   `managed_delete` marker or an ordinary age-cancelled preparation. It carries
@@ -200,8 +208,13 @@ pending automations between bounded pages.
   check the barrier in the same transaction that admits work or binds the
   reference. `managedSessionStateWriter` is the start/resume state-write
   boundary; `taskCleanupBarrierLocked` already protects session/worktree
-  creation. Inventory the remaining writers, including retry and both
-  continuation policies, with a path-specific regression for each family.
+  creation. Inventory remaining writers, including retry and both continuation
+  policies, with a path-specific regression for each family. For dependency
+  insertion, both `CreateTaskBlocker` and `ReplaceTaskBlockers` must acquire
+  both endpoint task row fences in canonical task-ID order and validate live
+  endpoints in that transaction; SQLite must reserve its writer first. A
+  committed edge protects the candidate; a late edge is rejected rather than
+  dangling. `task_blockers` has no task FK, so a preflight read is insufficient.
   If a writer wins first, revalidation sees its admission/reference. If
   retention wins first, the losing writer defers or returns the lifecycle's
   busy/not-found result without launching against the claimed task.
@@ -235,6 +248,30 @@ pending automations between bounded pages.
   the run commit. Publish failure does not roll back deletion; reconnect or
   foreground reads still return current history.
 
+### Preserve retained usage
+
+The retention path must not use the unowned `PreserveTaskUsage` /
+`ReleaseTaskUsage` pair. With Usage History enabled, reserve first and use
+the existing usage capture/cursor mechanism with ownership by the same
+retention operation and claim token. Extend the preservation fence with that
+ownership, matching task incarnation as well. Serialize with ordinary task
+deletion and refuse a different owner's fence; do not overwrite or release
+it. Each copying page, ready transition, abort, and completion must verify the
+exact token under the task/usage fence. Usage projections keep their existing
+idempotent keys; copied records are accounted once, not duplicated on retry.
+
+Release a retention fence and its cursors on abort or abandoned-reservation
+recovery only when the exact token still owns the uncommitted reservation,
+under the same task-row boundary; release both parts atomically before an old
+task becomes admissible. A successor copies any usage since the old fence's
+release using fresh high-water marks; old pages and releases cannot touch the
+successor. At the joint commit, validate the ready fence and detach retained
+usage links with `CompleteTaskUsageTx` using the matching owner, before the
+task row is removed. Do not detach on abort. No retention usage fence is
+necessary when Usage History is disabled, but always reconcile existing
+fences despite a flag change. If it becomes enabled before commit, require
+completed preservation or abort the attempt without deleting either row.
+
 ### Preserve admission evidence
 
 Deleting a run must not become trigger replay. Before removing a nonempty
@@ -255,10 +292,14 @@ handling. Receipt reset matches the existing history reset. A reopened PR or
 recreated trigger can allocate a higher generation without reopening the old
 key for replay.
 
-Store the first attempt's immutable dedup key on the retry group at group
-creation, also for the empty key. Backfill existing groups from their first
-attempt before enabling pruning; group supersession reads this identity,
-not the history. Leave unresolved admission/retry operations in place.
+Retry-group matching first reads its retained first attempt, as today.
+Only when **automatic pruning** removes that attempt, capture its key
+(including the legitimate empty key) as the group's pruned-first-attempt
+fallback under the automation row fence in the prune transaction. Use `NULL`
+for no fallback. When a retained first attempt is deleted manually, do not
+populate this field; a missing attempt with no prune fallback still matches
+the old empty key. Do not backfill from live rows and do not repopulate on
+manual deletion. Leave unresolved admission/retry operations in place.
 
 ## Failure and recovery
 
@@ -331,6 +372,10 @@ or run IDs are sent in the workspace-only prune notification.
   reference binding), stalled cleanup with concurrent firing, ambiguous or
   foreign-workspace bindings, idle PR and retry-ledger references, and a
   surviving credential-protected task with creator/non-creator access checks.
+- Distinguish an idle completed parked turn from a later live turn, pending
+  user interaction or accepted answer awaiting delivery. Race creation and
+  replacement of an incoming blocker edge against pruning in both orders;
+  assert dependency admission is unchanged and no late edge dangles.
 - PostgreSQL on independent connections: real retry session/turn triggers
   competing with an excess candidate for the same task, in both acquisition
   orders. No deadlock and no foreground transaction aborted by pruning.
@@ -341,6 +386,11 @@ or run IDs are sent in the workspace-only prune notification.
   rows and actual cleanup handles. Assert cancellation before commit does not
   activate resource deletion and a failed activation recovers without a new
   firing.
+- Stop after usage fence reserve and after usage is ready. Restart; verify
+  fences release for a surviving task, old owners cannot affect takeover, and
+  new usage writes succeed. On commit verify usage is retained exactly once.
+  Compare manual first-attempt deletion (limit off) against automatic pruning,
+  then match retries for both nonempty and empty first-attempt keys.
 - Gateway/workspace scoping, fake timers during sustained notifications, and
   Playwright proof that deletion refreshes both surfaces after the create
   refresh is already settled, as specified in the work orders.
