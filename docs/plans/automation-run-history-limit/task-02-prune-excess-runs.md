@@ -207,6 +207,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Stop after commit, replace the worktree directory before restart with the
   same pathname, branch/HEAD and registration: no removal or inventory
   finalization, and the job stays blocked. A verified original completes.
+  Use an identity-provider fixture that returns the same device and inode
+  for two incarnations: a missing or different generation token prevents
+  removal and finalization of both checkout and admin directory. Without a
+  birth time or extended-attribute support, pruning refuses before commit.
+  Leave a real merge with a clean index and worktree but pending
+  `MERGE_HEAD`: preflight and the committed-removal recheck both refuse.
   Interrupt removal after the first unlink inside the moved directory, and
   after the moved directory is gone but before the admin directory is
   removed: restart completes the original without a firing, while a new
@@ -229,7 +235,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   removal leaves it. A reference-transaction hook canary never runs during
   branch deletion or compaction. A replacement object that makes a ref
   appear to contain the branch commit does not prove redundancy; the branch
-  stays.
+  stays. With two sibling worktrees on one repository, delete or move the
+  only proof ref between audit and ref settlement: the branch stays. Run a
+  real sibling recovery `git worktree prune` after the checkout move: the
+  locked pending registration survives until the job removes it.
   At a barrier after preflight, attempt a session launch and a shell
   admission on a real host Worktree: both are refused or keep the task.
   Dirty the worktree before the destructive recheck: bytes and the job

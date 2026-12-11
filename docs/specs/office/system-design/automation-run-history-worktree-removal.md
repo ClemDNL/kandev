@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Physical exclusivity; Cleanliness verdict; Directory incarnation; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Physical exclusivity; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -86,16 +86,42 @@ verdict. It is separate from the preservation status projection:
   must be reachable from a remote-tracking ref or another surviving ref, or
   the verdict fails. Reflogs are not preserved, matching
   `git worktree remove`. The repository-shared `refs/stash` is not removed.
+- **Unfinished Git operations.** Porcelain status can be empty while an
+  operation is in progress, for example after Kandev's merge leaves
+  conflicts that a user resolves to the current contents. Reject state in
+  the pinned admin directory for merge (`MERGE_HEAD`), cherry-pick or
+  revert (`CHERRY_PICK_HEAD`, `REVERT_HEAD`, `sequencer/`), rebase
+  (`rebase-merge/`, `rebase-apply/`) and bisect (`BISECT_LOG`). Apply the
+  same check to each populated submodule's Git directory.
 
 ## Directory incarnation
 
-At reservation, persist the workspace directory incarnation (device, inode
-and birth time where available, plus the worktree admin-directory identity)
-with the cleanup job. Every physical effect, including the first audit
-after restart, compares a freshly pinned handle with that evidence. Path,
-branch/HEAD, registration and the task-root marker are insufficient. A
-mismatch or missing evidence keeps a blocked job and never finalizes
-inventory.
+At reservation, persist the incarnation of the checkout and of its admin
+directory with the cleanup job: device and inode, birth time where the
+filesystem reports it, and a random generation token. Store the token as a
+user extended attribute on the checkout directory, which Git status does not
+see, and as a file in the admin directory. Device and inode alone can be
+reused after a removal and are never sufficient. If neither a birth time nor
+the extended attribute is available for the checkout, refuse before commit
+and keep the task and run. Every physical effect, including the first audit
+after restart and every step on the moved directory, compares a freshly
+pinned handle with that evidence. Path, branch/HEAD, registration and the
+task-root marker are insufficient. A mismatch or missing evidence keeps a
+blocked job and never finalizes inventory. Abort removes the token on a
+best-effort basis; a leftover token never authorizes another operation.
+
+## Shared Git directory
+
+Sibling worktrees share a common Git directory, so Kandev writers there are
+not fenced by the task or path checks. Take a fence keyed by verified
+placement and the canonical common Git directory for phases 1–2 and 4–5
+below, but not across recursive removal. The same fence must also be taken by
+repository refresh (`repository_fetch.go` `fetch --all --prune`), worktree
+add and recovery, every Kandev `git worktree prune` caller, and ordinary
+cleanup. Before the move, lock the registration with
+`git worktree lock --reason kandev-retention:<operation-id>` so that a
+sibling's prune cannot retire the pending admin directory across the
+phase gap or a restart. Phase 4 removes the lock with that admin directory.
 
 ## Removal effects
 
@@ -112,15 +138,18 @@ on the cleanup job with separate checkout and admin-directory identities:
    this phase resumes on the moved directory by its incarnation, without a
    new cleanliness audit: partial removal is Kandev's own work.
 4. **Registration removed.** Delete only the exact admin directory whose
-   recorded identity matches, found by that identity rather than through a
-   checkout handle. Never run repository-wide `git worktree prune`;
-   unrelated stale or temporarily unavailable registrations stay.
+   recorded identity and generation match, found by that identity rather
+   than through a checkout handle. Never run repository-wide
+   `git worktree prune`; unrelated stale or temporarily unavailable
+   registrations stay.
 5. **Refs settled.** Ref mutations, including branch deletion and
    `compactManagedBranch`, run with hooks disabled (as `submodule.go`
-   already does) and as an expected-old-value `update-ref`. Ancestry proofs
-   for branch redundancy use actual objects, with replacement objects
-   disabled as in `workspace_adoption.go`. Without proved redundancy the
-   branch is kept, with no ref mutation and no compaction.
+   already does) in one `update-ref --stdin` transaction. That transaction
+   verifies the target's expected old value and the proof ref's observed
+   value together, so a moved or deleted proof ref aborts the mutation.
+   Ancestry proofs for branch redundancy use actual objects, with
+   replacement objects disabled as in `workspace_adoption.go`. Without proved
+   redundancy the branch is kept, with no ref mutation and no compaction.
 
 A failure before phase 2 keeps the original and the job. If the rename
 cannot be verified, the job stays blocked. Absence of the moved directory

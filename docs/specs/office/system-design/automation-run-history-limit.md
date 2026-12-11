@@ -101,7 +101,9 @@ instead of weakening the live owner check.
   [Worktree removal](automation-run-history-worktree-removal.md#legacy-reclaim-ordering).
   While an off-mode legacy reservation for the automation is unsettled, the
   update returns a typed retryable `retention_busy` and applies nothing. The
-  editor retries that save with backoff for up to 30 s, then shows the error.
+  editor auto-retries only a retention-only patch (policy fields alone), with
+  backoff for up to 30 s. A mixed save is not retried: keep its draft and
+  show the error until the user resubmits after refresh.
 - Validation in the service, shared by create and update:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error
@@ -429,8 +431,11 @@ The automation editor's `RunsSection` also subscribes through
 history mode, request-order and mutation-epoch checks. While manual delete
 or another guarded read owns the run store, retain one invalidation and
 refresh after it settles; never overwrite its optimistic reconciliation or
-restore. Carry a pending invalidation in the per-automation store until the
-matching read starts so unmount/remount during deletion does not lose it.
+restore. Carry a pending invalidation in the per-automation store until an
+authoritative read covering it is accepted, so unmount/remount during
+deletion does not lose it. A failed or superseded read keeps it pending and
+retries with bounded backoff while the surface is active; a newer
+invalidation stays pending after an older read lands.
 After successful individual deletion (including status-filtered deletion),
 invalidate reset availability. When optimistic deletion empties the local
 view, fetch the authoritative page envelope even if no notification arrived.

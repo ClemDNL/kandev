@@ -60,7 +60,10 @@ document the setting in the public automation guide.
   the operation, and verify the editor cannot delete it without confirming
   the refreshed history.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
-  deletion happens.
+  deletion happens. Correct the existing manual-deletion paragraph: manual
+  deletion removes run history and hidden run tasks, while visible Kanban
+  tasks stay. Describe the delete-all preview, stale-confirmation
+  rejection, pending status, and webhook `503` responses during a reset.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
   backup-based downgrade. In `docs/public/websocket-api.md`, document the
   revision precondition and policy conflict payload.

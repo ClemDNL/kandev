@@ -33,8 +33,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 ## In scope
 
 - Type, form fields, defaults, policy revision, payload mapping, conflict
-  handling and `canSave` validity. On `retention_busy`, retry the same save
-  with backoff for up to 30 s, then show the error and keep the draft.
+  handling and `canSave` validity. On `retention_busy`, auto-retry only a
+  retention-only patch with backoff for up to 30 s; a mixed save keeps its
+  draft unsent and shows the error until the user resubmits. Test a paused
+  busy mixed save while a peer edits the prompt: the peer's edit survives.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type. The same handler refetches Kanban
@@ -44,8 +46,11 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   localized retention notice.
 - Subscribe the editor's Recent Runs table through `useAutomationRuns`.
   Persist one scoped invalidation during a guarded read/manual delete and
-  consume it after reconciliation. Test successful and failed delete, stale
-  response order, and remount while deletion owns the store.
+  clear it only when an authoritative read covering it is accepted. Test
+  successful and failed delete, stale response order, and remount while
+  deletion owns the store. On an idle terminal-only list, deliver one
+  notice, fail or supersede its first read with the socket connected and no
+  later event: the bounded retry converges on the next successful read.
 - Project the confirmed receipt-only reset in `RunsSection` from the
   authorized empty-All page envelope. Use the dedicated reset action with no
   delete-all fallback, and refresh after success or a raced-history conflict.

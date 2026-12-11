@@ -38,6 +38,10 @@ package once both halves exist.
   payload mapping, validation, localized copy, and refresh on the pruned
   notification.
 - Desktop and mobile Playwright coverage and the public automation guide.
+- Manual deletion protocol and UI changes, with the limit on or off: the
+  versioned reset with its preview and stale-confirmation rejection,
+  pending/recovery status, corrected confirmation copy, and webhook `503`
+  responses while a reset is busy.
 
 ### Out of scope
 
@@ -45,8 +49,8 @@ package once both halves exist.
   workspace defaults, YAML import, and branch deletion.
 - Changes to the ten-checkout worktree-only policy; overlapping removals
   use the shared custody and idle checks.
-- Changes to user-visible manual run deletion behavior; the existing delete-all
-  reset also clears dedup receipts left by pruning.
+- Changes to manual **task disposition**: manual deletion keeps deleting only
+  hidden run tasks, with the limit on or off.
 
 ## Technical approach
 
