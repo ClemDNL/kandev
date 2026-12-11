@@ -12,6 +12,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9
 system_design:
   - ../../specs/tasks/system-design/unacknowledged-cancellation-stop.md
   - ../../specs/tasks/system-design/unacknowledged-cancellation-scope.md

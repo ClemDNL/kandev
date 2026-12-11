@@ -16,6 +16,7 @@ acceptance_criteria:
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6
   - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8
+  - AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-004.1
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-005.4
   - AC-PLATFORM-DURABLE-AGENT-DELIVERY-007.2
@@ -79,11 +80,11 @@ every cancellation source.
   cancellation; definitive authenticated idle reclamation may abandon the
   draft without a stop or success transition.
 - Protect pinned peers in the real shutdown path before `StopAllAgents`
-  generic stop and runtime-owner/registry cleanup. With survival off, detach
-  the exact pending peer, keep its inventory/control/journal reachable,
-  and reopen through authenticated recovery. Unrelated owners still shut
-  down normally. Refuse capability before admission on profiles that cannot
-  retain the proof source or hand off durable proof.
+  generic stop and runtime-owner/registry cleanup. With survival on, detach
+  the exact pending peer and reopen through authenticated recovery. With
+  survival off the controller dies with the backend (`Pdeathsig`, liveness
+  pipe); recover through the persisted leaf and cgroup ID. Unrelated owners
+  still shut down normally.
 - Qualify standalone only after persisting its exact adoptable controller
   locator and secret reference. Check pinned obligations in launcher
   provisioning before reclaim or replacing a record; stale/unreadable proof
@@ -171,6 +172,7 @@ every cancellation source.
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
 
+- Stop supersession is a state of the keyed obligation entry; generic and superseding teardown of a contained generation also `cgroup.kill` the leaf.
 - Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
 - Pin the `ResetAgentContext` refusal to the user entry only; the workflow-reset continuation is exempt.
 
@@ -201,7 +203,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
-| `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen through launcher provisioning with survival off both times; pinned peer survives while unrelated instances stop. Unreadable/mismatched retained record cannot reclaim |
+| `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen with survival off, and a backend crash: the controller dies, the next launch adopts the leaf, kills it and settles with a leaf receipt; unreadable or mismatched evidence cannot reclaim. With survival on the pinned peer survives while unrelated instances stop |
 | `TestCancelAgent_UnacknowledgedDestinationLaunchAfterRetirement` | Destination has a ledger-owned action plus same-session auto-start; block retirement, lose reply and restart. Neither lane runs early; one effect each after proof; Stop supersession releases neither |
 | `TestExactAgentStopRetirementFinalizationSurvivesReapSweep` | Commit peer tombstone, lose reply, run idle and unowned sweep, reopen. Recover proof, clear fence and release entry once, then release reclaim pin via durable finalization |
 | `TestExactAgentStopUnpinReceiptSurvivesControllerExit` | Drop the committed unpin reply, let the real idle sweep remove the final instance and the unowned controller exit, then reopen with survival off. Finalize only the old exact pin, allow deletion and new provisioning, and refuse mismatched/missing receipt for an ambiguous live pin |
@@ -228,6 +230,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | Orchestrator + runtime seam: Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
+| `TestExactCancelMarkerClearsAfterStreamRetirement` | Delete a session that has an unsealed protected stream and no intent, let retirement run: the marker clears |
 | `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller listed in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`, never a mint point): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
 | `TestCgroupProbe` | Probe matrix: missing mount, undelegated scope, read-only cgroupfs, unwritable `cgroup.procs` and a failing `UseCgroupFD` spawn each report unqualified |
 | `TestRenderSystemdUnitDelegates` | The unit emits `Delegate=yes` and regenerates on update |
@@ -264,7 +267,8 @@ From `apps/backend`:
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
     go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot' -count=1
-    sudo systemd-run --scope -p Delegate=yes --uid=$USER env KANDEV_E2E_CGROUP_DELEGATION=1 go test -race ./internal/agentctl/server/process -run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -count=1
+    go test -c -race -o /tmp/process.test ./internal/agentctl/server/process
+    sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) /tmp/process.test -test.run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -test.count=1
     go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1

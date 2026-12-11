@@ -105,13 +105,13 @@ that now take the stop path, and document the outcome.
   composer is never stuck in Cancelling.
 - Add an `/e2e:ignore-cancel` variant whose tool double-forks a `setsid` child; assert it exits after exact stop (Linux with cgroup delegation; otherwise assert legacy cancel).
 - Add a CI job on `ubuntu-24.04` that runs the setsid variant and the real
-  cgroup tests through `sudo systemd-run --scope -p Delegate=yes --uid=$USER`
-  with `KANDEV_E2E_CGROUP_DELEGATION=1`; there they fail rather than skip. The
+  cgroup tests through `sudo systemd-run --scope -p Delegate=yes --uid=$(id -u)
+  --gid=$(id -g)` (binaries built as the user); there they fail rather than skip. The
   main desktop and phone specs run against the fake-leaf E2E profile (scope
   design, test seam) and are routed to every shard; a bare container has no
   delegation evidence and is not a CI option.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
-  or prod): a settlement-hold file barrier, a post-idle settlement failure
+  or prod): a fake-leaf switch (still kills and proves exit of the mock process tree; a prod-profile binary ignores it), a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to
   the plan inventory.
 - Extend `session-merge.ts` and its ws handlers (`agent-session.ts`,

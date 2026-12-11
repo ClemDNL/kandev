@@ -28,8 +28,8 @@ before intent allocation is enabled.
   This binary supports level 0 and so refuses level 1.
 - The level constant, reader and one shared refusal helper, called inside
   `provideSQLite` and `providePostgres` right after `ensureMetaTable`, and from
-  `maintenance.Run` (right after `acquireExecuteLock`, before its verified
-  backup) and `inventoryrepair`'s shared `runRepair` (`Apply` and `Rollback`), before staging sweeps,
+  `maintenance.Run` (after opening its raw or read-only connection, before
+  `createVerifiedBackup` and `openMaintenanceRepository`; dry run also refuses) and `inventoryrepair`'s shared `runRepair` (`Apply` and `Rollback`), before staging sweeps,
   the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
   real predicate (intents, obligations, protected streams with unreleased
   frames) and factory-reset clearing come from WO-01 and WO-02.
@@ -50,7 +50,7 @@ before intent allocation is enabled.
 
 1. A binary supporting the level starts normally with and without the marker.
 2. A binary simulated at a lower supported level refuses a higher marker.
-3. A downgraded binary running offline maintenance or worktree repair refuses a marked store. The marker clears after a session with an unsealed protected stream is deleted and retired. The refusal runs before any sweep, snapshot, prune, migration or launcher mutation (a refused boot leaves `backups/` byte-identical), and the writer follows an injected predicate globally.
+3. A downgraded binary running offline maintenance or worktree repair refuses a marked store. The refusal runs before any sweep, snapshot, prune, migration or launcher mutation (a refused boot leaves `backups/` byte-identical), and the writer follows an injected predicate globally.
 
 ## Verification
 

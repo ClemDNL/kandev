@@ -244,21 +244,22 @@ queue ownership until the existing claim reconciliation or a new explicit
 action can determine the correct disposition.
 
 Graceful backend shutdown participates before generic cleanup. Close new
-arm/dispatch admission, then either finish and checkpoint exact settlement
-within the shutdown budget or detach backend clients only. In `StopAllAgents`
-and `StopAgentWithReason(StopReasonBackendShutdown)`, an outstanding pin/intent
-fences against generic runtime stop even when ordinary agent survival is off.
-Preserve the exact inventory and controller instance, even for a reaped
-process awaiting settlement. Lifecycle, registry, runtime-owner and
-`runCleanups` closing must not dispose of that controller, peer or journal;
-reuse authenticated standalone detach/adoption for this owner. Persist the
-controller locator, identity and secret reference before qualifying standalone
-capability even with ordinary survival off. Launcher provisioning
-(`resolveSurvivingAgentctl`, before lifecycle startup) scans durable intents
-and pin-finalization obligations before reclaim or replacing the record.
-Resolve finalization-only records from the independent release store first;
-proof permits ordinary provision without contacting the exited controller.
-Unresolved owners still require the matching authenticated controller;
+arm/dispatch admission, then checkpoint exact settlement within the shutdown
+budget. With agent survival on, an outstanding pin/intent fences against
+generic runtime stop in `StopAllAgents` and
+`StopAgentWithReason(StopReasonBackendShutdown)`: preserve inventory and
+controller instance, never dispose of the controller, peer or journal, and
+reuse authenticated detach/adoption. Persist the controller locator, identity
+and secret reference before qualifying standalone capability. With survival
+off the controller is spawned to die with the backend (`Pdeathsig`,
+parent-liveness pipe), as it does on a crash: no peer or in-memory receipt
+survives. Recovery then uses the persisted intent, leaf path and cgroup ID:
+a re-provisioned controller adopts the leaf, kills it and settles with a leaf
+receipt, otherwise the cancellation stays retryable with Stop as the escape.
+Launcher provisioning (`resolveSurvivingAgentctl`) scans durable intents and
+pin-finalization obligations before reclaim or replacing the record. Resolve
+finalization-only records from the independent release store first; unresolved
+owners require the matching authenticated controller or leaf proof, and
 unreadable or mismatched evidence fails closed. Unpinned work keeps ordinary
 survival policy.
 Runtimes that cannot retain proof are unqualified before pin/admission; an
@@ -303,8 +304,9 @@ and in-flight workers recheck that owner before state, receipt-retirement or
 delivery-projection writes. Effects already committed before the Stop won are
 not repeated or rolled back. Preserve the authorized Stop's existing
 `CANCELLED`/task outcome and recovery semantics; retain its supersession record
-outside any inventory row that generic teardown deletes (existing durable
-session/Stop metadata). It is enough to resolve the losing cancellation
+in the keyed obligation entry (a superseded state), outside any inventory row
+that generic teardown deletes. For a contained generation, generic and
+superseding teardown also `cgroup.kill` the leaf. It is enough to resolve the losing cancellation
 after restart or peer removal without fabricating a reap receipt, delivery
 settlement, or permission to replay. If Stop's cleanup fails, the Stop
 owner retains its existing recovery obligation; do not restart the losing
