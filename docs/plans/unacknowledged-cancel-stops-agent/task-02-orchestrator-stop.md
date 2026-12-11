@@ -167,10 +167,13 @@ every cancellation source.
   same eligibility.
 - Own the revision bump on every projection tuple change, including retryable, and the intentional-stop disposition: `stop-exact` marks the process generation as an intentional stop before
   signalling: no process-exit error, `AgentFailed` or remediation follows.
-- Refuse workspace rebind, user context reset, `RestartAgentProcess` and model restart, default `StopAgentWithReason` to refuse-or-defer except an allowlist, and refuse `executors_running` row deletion (see the scope design).
+- Refuse workspace rebind, user context reset, `RestartAgentProcess` and model restart, default to refuse-or-defer unless a typed `StopAuthority` minted by user `StopSession`/`StopTask` is present, and refuse `executors_running` row deletion (see the scope design).
 - Refuse deletion, archive and reset with a typed `cancellation_in_progress`
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
+
+- Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
+- Pin the `ResetAgentContext` refusal to the user entry only; the workflow-reset continuation is exempt.
 
 ## Out of scope
 
@@ -226,7 +229,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | Orchestrator + runtime seam: Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
-| `TestExactAgentStopReasonDispositions` | Iterate every stop reason: only user session and task Stop supersede; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
+| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree `StopAgentWithReason`, `StopSession` and `StopTask` caller: only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
 | `TestExactCancelWindowsUnqualified` | A platform returning `ErrUnverifiableIdentity` allocates no intent and keeps legacy cancel |
 | `TestSessionSubscribeCancellationSnapshot` | Gateway: duplicate subscribe, failure-marked reply and marked snapshot carry epoch and `subscription_generation` |
 | `TestCancelAgent_UnacknowledgedProofStoreUnavailable` | Qualified runtime with an unwritable store fails admission before any intent and uses legacy cancel and escalation |
@@ -313,7 +316,7 @@ From the repository root:
 - `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`
 
 - `apps/backend/internal/task/dto/dto.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_workspace_rebind.go`
-- `apps/backend/internal/models` (`RowMustBePreserved`) and the `executors_running` delete paths
+- `apps/backend/internal/task/models/resume_safety.go` (`RowMustBePreserved`) and the `executors_running` delete paths
 
 ## Results
 

@@ -40,7 +40,7 @@ the [cancelled-turn design](../../specs/tasks/system-design/workflow-cancelled-t
 The intended behavior was missing from requirements. Criterion 001.1 says that
 a cancelled turn stops, but the failure modes allowed escalation to reconcile
 locally without stopping a working agent. This package adds
-REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.7) and
+REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.8) and
 amends the escalation failure mode to reference it. The
 [exact stop design](../../specs/tasks/system-design/unacknowledged-cancellation-stop.md)
 extends the shared cancellation coordinator.
@@ -122,12 +122,12 @@ returns the joined not-acknowledged error.
 | Contract or record | Owner | Migration / rollback |
 | --- | --- | --- |
 | `POST /api/v1/agent/stop-exact`, exact cancel and outcome WS actions | agentctl (WO-01/02) | Capability negotiated before intent; old peers and unqualified runtimes use legacy cancel with no intent |
-| Typed cancellation intent and pin-finalization obligation (`executors_running` metadata, session-scoped SQL) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the WO-00 marker while an intent or finalization exists |
+| Typed cancellation intent and pin-finalization obligation (keyed collection independent of the `executors_running` owner; see the scope design) | task repository (WO-01/02) | Additive columns/metadata via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the WO-00 marker while an intent or finalization exists |
 | Stop supersession record | task repository (WO-02) | Same migration and rollback as the intent |
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
 | Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
-| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or retained protected stream exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
+| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream with unreleased frames exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
@@ -298,6 +298,8 @@ Round 13 (reviewed `b600d810f5`, zero consecutive clean reviews): scoped exact s
 Round 14 (reviewed `63eed9a50b`, zero consecutive clean reviews): replaced the nonexistent version refusal with a precursor marker work order, split plugin and continuation sources by eligibility, fenced stream disconnect, resolved the missing-store rule, and fixed work-order ownership, verification and table gaps.
 
 Round 15 (reviewed `1b31d54612`, zero consecutive clean reviews): coupled WO-01 and WO-02, listed every other stop and restart entry point, made the marker a level-based global guard, qualified by platform proof and resolved runtime, and fixed owners, names and contradictions.
+
+Round 16 (reviewed `e3759083ac`, zero consecutive clean reviews): typed stop authority instead of reason strings, a narrower marker predicate, WO-00 refusal placement, keyed obligation storage, the reset refusal scope, the sentinel definition and stale references.
 
 ## Dependency order
 

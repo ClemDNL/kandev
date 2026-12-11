@@ -26,9 +26,11 @@ before intent allocation is enabled.
 - A `kandev_meta` key holding a required enforcement level. Startup refuses,
   with an operator message, when the level exceeds what the binary supports.
   This binary supports level 0 and so refuses level 1.
-- Writer API for WO-01 and WO-02: set and clear are computed in the same
-  transaction from the global existence of any intent, finalization obligation
-  or retained protected stream. Factory reset clears it with the intent store.
+- The level constant, reader and refusal, run right after
+  `persistence.ProvideContext` ensures `kandev_meta` and before repository
+  migrations and launcher work. Writer API with an injectable predicate; the
+  real predicate (intents, obligations, protected streams with unreleased
+  frames) and factory-reset clearing come from WO-01 and WO-02.
 - No intent allocation, agentctl change or UI in this work order.
 
 ## Out of scope
@@ -40,13 +42,13 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
-| `TestExactCancelMarkerClearsOnFinalization` | The marker blocks a supported downgrade after all obligations finish |
+| `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |
 
 ## Acceptance
 
 1. A binary supporting the level starts normally with and without the marker.
 2. A binary simulated at a lower supported level refuses a higher marker.
-3. The marker is absent when no intent, obligation or protected stream exists, and clearing one session's obligation never clears it while another remains.
+3. The refusal runs before any migration or launcher mutation, and the writer follows an injected predicate globally.
 
 ## Verification
 
