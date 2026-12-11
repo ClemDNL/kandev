@@ -172,6 +172,7 @@ every cancellation source.
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
 
+- Factory reset (`runFactoryReset`) refuses with `cancellation_in_progress` while any intent or obligation exists; otherwise it clears the intent store, marker and control-state receipts together and leaves no pinned peer.
 - Leaf-exit receipts: pin-aware `instance.Manager.Shutdown`, stop-exact and generic stop `cgroup.kill`, prove and write the typed receipt before removing the leaf; owner identity, orphan rules and the phase settlement table follow the scope design.
 - Stop supersession is a state of the keyed obligation entry; generic and superseding teardown of a contained generation also `cgroup.kill` the leaf.
 - Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
@@ -204,7 +205,8 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
-| `TestExactAgentStopSurvivalOffCheckpoints` | Survival off explicit in every case: graceful restart and backend crash at draft, armed, timeout-before-stop, reap-before-SQL and settled-before-retirement. The next launch finds the leaf-exit receipt or a matching empty leaf and settles per the phase table; no success for an unarmed draft |
+| `TestFactoryResetRefusesWithCancellation` | Refuses while an intent exists; otherwise clears intent store, marker and receipts |
+| `TestExactAgentStopSurvivalOffCheckpoints` | Survival off explicit in every case, plus a simulated host reboot (changed boot ID is proof) and a sweep that must write the receipt before removing a bound leaf: graceful restart and backend crash at draft, armed, timeout-before-stop, reap-before-SQL and settled-before-retirement. The next launch finds the leaf-exit receipt or a matching empty leaf and settles per the phase table; no success for an unarmed draft |
 | `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen with survival off and a backend crash: the controller dies and the next launch settles with the leaf-exit receipt; unreadable or mismatched evidence cannot reclaim. With survival on the pinned peer survives while unrelated instances stop |
 | `TestCancelAgent_UnacknowledgedDestinationLaunchAfterRetirement` | Destination has a ledger-owned action plus same-session auto-start; block retirement, lose reply and restart. Neither lane runs early; one effect each after proof; Stop supersession releases neither |
 | `TestExactAgentStopRetirementFinalizationSurvivesReapSweep` | Commit peer tombstone, lose reply, run idle and unowned sweep, reopen. Recover proof, clear fence and release entry once, then release reclaim pin via durable finalization |
@@ -265,10 +267,10 @@ return plain `ErrCancelEscalated` keep passing.
 
 From `apps/backend`:
 
-    go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown' -count=1
-    go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|Test.*StopAgentProcess' -count=1
+    go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown|TestCancellationProjection' -count=1
+    go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|TestExactCancelUnqualifiedContainment|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
-    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot' -count=1
+    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket ./internal/system/database -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot|TestFactoryResetRefusesWithCancellation' -count=1
     go test -c -race -o /tmp/process.test ./internal/agentctl/server/process
     sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) /tmp/process.test -test.run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -test.count=1
     go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1

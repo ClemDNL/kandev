@@ -175,7 +175,7 @@ The passive standalone idle sweep (`reapSingleIdleInstance`) must use
 `ReclaimIdleInstance`/`CloseAdmissionIfIdle`, revalidating the instance and
 pin atomically before closing admission, HTTP, or journal. A pin refuses
 idle, orphan and passive instance reclamation even after backend disconnect
-or process reap. The controller's passive unowned-shutdown latch must
+or process reap (not the survival-off parent-death path; see the scope design). The controller's passive unowned-shutdown latch must
 participate in the same admission decision for hosted pins: either it closes
 new pin admission before latching, or existing pins defer shutdown. Do not
 revoke pins by an elapsed idle or ownership lease alone. Explicit destructive

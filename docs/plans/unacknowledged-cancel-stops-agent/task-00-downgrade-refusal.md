@@ -32,10 +32,10 @@ before intent allocation is enabled.
   `createVerifiedBackup` and `openMaintenanceRepository`; dry run also refuses) and `inventoryrepair`'s shared `runRepair` (`Apply` and `Rollback`), before staging sweeps,
   the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
   real predicate (intents, obligations, protected streams with unreleased
-  frames) and factory-reset clearing come from WO-01 and WO-02.
+  frames) come from WO-01 and WO-02; factory reset is WO-02.
 - No intent allocation, agentctl change or UI in this work order.
 
-- `kandev maintenance database --accept-downgrade`: under the ownership lock, record forfeited intents and streams (from the injected predicate) and clear the marker.
+- `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
 
 ## Out of scope
 
@@ -46,7 +46,7 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
-| `TestAcceptDowngradeOverride` | The override clears the marker, records what was forfeited, and refuses without the ownership lock |
+| `TestAcceptDowngradeOverride` | The override clears the marker on SQLite and PostgreSQL, records what was forfeited, and refuses without the ownership lock |
 | `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |
 
 ## Acceptance
@@ -59,7 +59,7 @@ before intent allocation is enabled.
 
 From `apps/backend`:
 
-    go test -race ./internal/persistence ./internal/maintenance ./internal/task/inventoryrepair ./cmd/worktree-inventory-repair ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker' -count=1
+    go test -race ./internal/launcher ./internal/persistence ./internal/maintenance ./internal/task/inventoryrepair ./cmd/worktree-inventory-repair ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker|TestAcceptDowngradeOverride' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
 
