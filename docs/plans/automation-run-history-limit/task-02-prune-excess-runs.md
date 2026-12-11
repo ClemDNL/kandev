@@ -78,6 +78,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   precheck, commit a winner and prune its held key to a receipt, then resume
   the loser. Assert normal duplicate response, one dispatch and skip audit.
   Exercise the receipt-aware PR precheck and explicit reset ordering.
+  Also pause a positive advisory lookup, commit a reset, and resume the
+  caller; a stale duplicate audit must not resurrect the cleared key.
 - Only an idle, authorized, exclusively owned automation task can be jointly
   deleted with its run. A late start or task binding cannot cross the
   reservation. Prove concurrent firing still works while teardown is stalled;
@@ -96,6 +98,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   remain discoverable for cleanup. Use same-creator runs with different
   credential snapshots; exercise recovery and terminal plus prompt/exec
   authorization after an attempted row-only prune.
+  Race manual last-owner removal against row-only pruning, in both orders
+  on independent stores and for cross-automation references. Require a
+  surviving discoverable owner or durable cleanup obligation.
+  Pause ordinary identified dispatch after its initial lookup, prune its
+  exact run, then resume; verify no task, continuation, provider, or audit
+  row effects and a successful subsequent firing.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
   Verify live and expired claim ownership on two stores. Restart after usage
   fence acquisition and after ready, assert resumed writes on intact tasks,
@@ -122,6 +130,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   absence, dirt/unreachable, clean replacement at the same path, late stash
   and unpublished commits, and crash after removal before persistence.
   Preserve the replacement and recover a verified absent original on restart.
+  Start a compatible peer with all limits off and run retry admission and
+  recovery over PostgreSQL independently of cleanup custody.
   Use the real SSH materialization, tracked/persisted stop and removal paths:
   pause after preflight, replace or dirty the directory, and verify neither
   scripts nor deletion touch it. Include a clean successful removal.
@@ -132,7 +142,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   job, old owner lock contention, and read-only isolated backup verification.
   Exercise the empty-history receipt reset endpoint: scoped boolean only,
   authorize the unscoped reset, reject a raced new run, preserve task pointers,
-  and leave plugin webhook TTL isolation intact.
+  and leave plugin webhook TTL isolation intact. Seed a protected receipt with
+  no protected run remaining; check both WS reset actions and the projection
+  as the non-creator and the creator.
   Exercise the real prior dispatcher when a new client sends the dedicated
   reset action against nonempty history; assert no run, task or pointer is
   touched, and keep the legacy run-array and delete-all contracts unchanged.

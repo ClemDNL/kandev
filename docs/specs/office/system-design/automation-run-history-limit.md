@@ -197,6 +197,18 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    outbox work. The group’s state and pending work, not the attempt's displayed
    status, determine whether an unresolved operation still needs that row.
    Unknown or unreadable state is not eligible.
+
+   For an identified ordinary dispatch, the launch consumer must acquire an
+   exact-run admission on the writer before task creation, continuation
+   selection/mutation, or provider work. Authorize the still-dispatchable
+   state and claim identity under the same automation row fence as pruning;
+   never rely on `WithRetryRunLock`'s pre-lock lookup. A live or ambiguous
+   dispatch claim protects the run until binding, terminal outcome, or
+   reconciled cancellation. Do not retain SQL locks across launch I/O.
+   Missing, terminal, or already-claimed IDs return a no-op before any
+   side effects. Keep the legacy ID-less path distinct: identified dispatch
+   failures update only their claimed exact run, never call `RecordRun`
+   to manufacture a replacement or reenter the automation mutex.
 3. Resolve the real associated task from the run binding or committed retry
    task-create operation. If external acceptance or the binding is ambiguous,
    keep the run until reconciliation resolves ownership. Under the task row
@@ -246,6 +258,19 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    candidate until the reference goes away and the task becomes eligible for
    full deletion. Pointer replacement must not orphan the previous task.
 
+   Row-only pruning and manual history deletion must share this task/reference
+   fence across automations. A manual keep-task decision made before run
+   removal is not authoritative: recheck the other durable owners in the
+   same short transaction that removes that reference. If that would leave a
+   hidden task unowned, keep its run and reserve normal hidden-task cleanup
+   under the fence. Release SQL locks before teardown; preserve ordinary
+   manual error behavior and finish run removal only after the task lifecycle
+   commits, or through its existing durable cleanup handoff. Do not create
+   a gap with no discoverable run and no durable cleanup obligation. A manual
+   removal that intentionally hands a visible task to its normal task lifecycle
+   retains that behavior. Cover every manual path that removes a reference,
+   including delete-all, and share the reservation checks with new bindings.
+
 Task reservation, shared transaction, and cleanup recovery are specified in
 [automation run history: task cleanup](automation-run-history-task-cleanup.md).
 
@@ -253,7 +278,10 @@ Task reservation, shared transaction, and cleanup recovery are specified in
 
 Deleting a run must not become trigger replay. Before removing a nonempty
 **history-backed** dedup key, store a minimal automation-owned receipt
-(automation ID and key only), in the same transaction. Admission checks both
+(automation ID, key and existing protected creator ID, when present) in
+the same transaction. The receipt identity includes the creator scope so
+multiple distinct protections on a held key are preserved without replacing
+or weakening one another. Admission checks both
 the retained history and these receipts under the automation row fence from
 check through insert. A duplicate skip without a key is not a receipt.
 Receipts outlive pruned history, are not exported, and are cleared atomically
@@ -271,6 +299,10 @@ Do not recover this outcome by re-reading an already-reset key. Advisory
 `HasRunWithDedupKey` callers that check whether a key is held, including the
 PR evaluator, must see receipts; exact-run lookups are unchanged. Keep the
 database uniqueness guard for competing live rows.
+A positive advisory read also takes the locked decision path before returning
+duplicate or appending a skip. If explicit reset won since the read, re-evaluate
+as a new admission; do not append an audit or key based on the old decision.
+Use the same decision result for ordinary and retry admission.
 
 The existing unscoped delete-all resets history-backed dedup on a nonempty
 history. Keep the legacy `automation.runs.list` array unchanged. Extend its
@@ -289,6 +321,12 @@ total history emptiness under the automation row fence. If a replacement run
 has appeared, return a conflict and refresh; never delete it. Clear only
 history-backed receipts, refresh the projection, and leave tasks,
 continuations, queue state, or independent webhook receipts unchanged.
+Both the dedicated reset and unscoped delete-all must check protected creators
+from receipts under the same writer fence used for clearing them, enforcing the
+existing creator restrictions as if the protected runs were still present.
+The empty-history flag additionally requires reset authority over all receipts.
+Reject a collaborator who lacks the required creator scope without changing
+anything. Never expose the creator evidence through the run-list projection.
 
 Plugin webhooks dedup separately by binding and body digest in their durable
 webhook ledger with a seven-day expiry. The run's generated plugin receipt ID

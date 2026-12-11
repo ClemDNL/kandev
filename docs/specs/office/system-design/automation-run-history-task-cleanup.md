@@ -64,6 +64,12 @@ It uses the task system's existing cleanup queue without adding a second queue.
   and before removal. That reservation never authorizes task deletion.
   Release on completion/abort; process restart reconciles under exclusive
   worker custody. Keep the ordinary legacy policy and ranking unchanged.
+  Run history pruning and overlapping legacy removal in the cleanup
+  custodian, so the existing lease covers both physical effects. On a
+  compatible peer, forward a wake with the finalized task identity to that
+  owner rather than running the removal locally; the owner re-reads current
+  selection, liveness and ownership. No in-memory observation from the peer
+  transfers custody.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -170,13 +176,16 @@ The resource worker's startup reset can only run under exclusive, process-
 lifetime cleanup custody. Reuse backend `ownershiplock` on the canonical
 runtime-state home, acquired before `ResumeTaskResourceCleanupJobs` or any
 inline activation/processing and held until every cleanup path has stopped
-and joined. This release supports one backend owner per database/runtime
-home, including PostgreSQL. Pin a persistent custody identity to that
-database/volume: reject a startup against the same database with a different
-runtime home, and require the same lock inode on restart. A replica using
-a private or different lock directory must not reset or process jobs.
-Cross-host takeover without storage-backed single custody is unsupported;
-operators must fence the original backend and drain its cleanup first.
+and joined. Pin a persistent custody identity to the database/volume and
+require the same lock inode to resume as its physical cleanup owner.
+A different runtime home must not reset or process those jobs. Scope this
+restriction to physical cleanup, not to starting a compatible backend or
+participating in PostgreSQL retry admission and recovery. Compatible peers,
+including when all limits are off, may record runs and enqueue logical
+cleanup; they cannot claim/reset shared physical jobs or run their inline
+teardown. Only the cleanup custodian runs the pruning worker and drains
+committed jobs. Cross-host physical takeover without storage-backed single
+custody is unsupported; fence and drain the original owner first.
 No database connection timeout or expired *pruning* lease can transfer
 committed physical cleanup custody.
 
@@ -186,9 +195,10 @@ attempt's generation. When the old process has exited, the new lock holder
 can recover its interrupted jobs without another firing. If a provider
 operation can continue after the old process exits, verify the original
 operation is finished before reissuing it; an unknown outcome is not proof
-that a teardown did not start. Test with two PostgreSQL connections and
-competing backend startup while the first owner is blocked after claim
-and inside teardown; only after the old owner exits may startup recover.
+that a teardown did not start. Test with two PostgreSQL connections and a
+compatible peer starting while the owner is blocked after claim and inside
+teardown. Assert retry admission/recovery on the peer with all limits off,
+without resetting the cleanup job, and recover only after the old owner exits.
 
 ### Restoring compatible backups
 
