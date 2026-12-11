@@ -35,6 +35,8 @@ before intent allocation is enabled.
   frames) and factory-reset clearing come from WO-01 and WO-02.
 - No intent allocation, agentctl change or UI in this work order.
 
+- `kandev maintenance database --accept-downgrade`: under the ownership lock, record forfeited intents and streams (from the injected predicate) and clear the marker.
+
 ## Out of scope
 
 - Everything in WO-01 to WO-03.
@@ -44,6 +46,7 @@ before intent allocation is enabled.
 | Test | Fails before because |
 | --- | --- |
 | `TestStartupRefusesWithExactCancelMarker` | Startup opens a store whose marker is present |
+| `TestAcceptDowngradeOverride` | The override clears the marker, records what was forfeited, and refuses without the ownership lock |
 | `TestExactCancelMarkerWriterFollowsPredicate` | No writer exists; with an injected predicate, set and clear follow it globally and one session's clearing never clears another's |
 
 ## Acceptance

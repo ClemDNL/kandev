@@ -111,7 +111,7 @@ that now take the stop path, and document the outcome.
   design, test seam) and are routed to every shard; a bare container has no
   delegation evidence and is not a CI option.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
-  or prod): a fake-leaf switch (still kills and proves exit of the mock process tree; a prod-profile binary ignores it), a settlement-hold file barrier, a post-idle settlement failure
+  or prod): a fake-leaf switch (still kills and proves exit of the mock process tree; honored only under the e2e environment in backend and agentctl), a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to
   the plan inventory.
 - Extend `session-merge.ts` and its ws handlers (`agent-session.ts`,

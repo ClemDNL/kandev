@@ -125,7 +125,7 @@ returns the joined not-acknowledged error.
 | Typed cancellation intent and pin-finalization obligation (keyed table only; `executors_running` carries no intent; see the scope design) | task repository (WO-01/02) | A new keyed table via owner migration with SQLite and PostgreSQL coverage and upgrade fixture; rollback is blocked by the WO-00 marker while an intent or finalization exists |
 | Stop supersession | state of the keyed obligation entry (WO-02) | Same migration, rollback and marker predicate as the intent |
 | Evidence-only delivery effect kind and negotiated proof-required stream policy | durable delivery journal and SQL (WO-02) | Per the platform proof-required design; legacy peers never attach to protected streams |
-| Installation-owned finalization receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
+| Installation-owned finalization and leaf-exit receipt store | backend/agentctl control state (WO-02) | Private control-state file with startup scan; an unavailable store on the qualified runtime fails admission before intent and uses legacy cancel |
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream with unreleased frames exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
@@ -313,6 +313,8 @@ Round 19 (reviewed `2a6e60de4d`, zero consecutive clean reviews): made containme
 Round 20 (reviewed `871c04c9b4`, zero consecutive clean reviews): test containment seam and CI job shape, a user-readable delegation probe, orphaned-leaf adoption, a qualified-launch scope for the criteria, and plan inventory alignment.
 
 Round 21 (reviewed `d9fbf7cc0a`, zero consecutive clean reviews): survival-off shutdown now recovers through the persisted leaf instead of a surviving peer, the fake-leaf switch is inventoried and prod-inert, stable-release gating, WO-00 scope, runnable real-cgroup commands, traceability, and superseding Stop kills the leaf.
+
+Round 22 (reviewed `2af4aebc5c`, zero consecutive clean reviews): durable leaf-exit receipts for survival-off recovery, a phase settlement table, a downgrade override, owner-death rules, an e2e-environment-only fake leaf, and the REQ-001 text restored.
 
 ## Dependency order
 

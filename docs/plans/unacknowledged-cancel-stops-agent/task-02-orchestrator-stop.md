@@ -172,6 +172,7 @@ every cancellation source.
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
 
+- Leaf-exit receipts: pin-aware `instance.Manager.Shutdown`, stop-exact and generic stop `cgroup.kill`, prove and write the typed receipt before removing the leaf; owner identity, orphan rules and the phase settlement table follow the scope design.
 - Stop supersession is a state of the keyed obligation entry; generic and superseding teardown of a contained generation also `cgroup.kill` the leaf.
 - Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
 - Pin the `ResetAgentContext` refusal to the user entry only; the workflow-reset continuation is exempt.
@@ -203,7 +204,8 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
-| `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen with survival off, and a backend crash: the controller dies, the next launch adopts the leaf, kills it and settles with a leaf receipt; unreadable or mismatched evidence cannot reclaim. With survival on the pinned peer survives while unrelated instances stop |
+| `TestExactAgentStopSurvivalOffCheckpoints` | Survival off explicit in every case: graceful restart and backend crash at draft, armed, timeout-before-stop, reap-before-SQL and settled-before-retirement. The next launch finds the leaf-exit receipt or a matching empty leaf and settles per the phase table; no success for an unarmed draft |
+| `TestExactAgentStopGracefulRestartWithSurvivalOff` | Real bootstrap/shutdown/reopen with survival off and a backend crash: the controller dies and the next launch settles with the leaf-exit receipt; unreadable or mismatched evidence cannot reclaim. With survival on the pinned peer survives while unrelated instances stop |
 | `TestCancelAgent_UnacknowledgedDestinationLaunchAfterRetirement` | Destination has a ledger-owned action plus same-session auto-start; block retirement, lose reply and restart. Neither lane runs early; one effect each after proof; Stop supersession releases neither |
 | `TestExactAgentStopRetirementFinalizationSurvivesReapSweep` | Commit peer tombstone, lose reply, run idle and unowned sweep, reopen. Recover proof, clear fence and release entry once, then release reclaim pin via durable finalization |
 | `TestExactAgentStopUnpinReceiptSurvivesControllerExit` | Drop the committed unpin reply, let the real idle sweep remove the final instance and the unowned controller exit, then reopen with survival off. Finalize only the old exact pin, allow deletion and new provisioning, and refuse mismatched/missing receipt for an ambiguous live pin |

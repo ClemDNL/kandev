@@ -249,20 +249,17 @@ budget. With agent survival on, an outstanding pin/intent fences against
 generic runtime stop in `StopAllAgents` and
 `StopAgentWithReason(StopReasonBackendShutdown)`: preserve inventory and
 controller instance, never dispose of the controller, peer or journal, and
-reuse authenticated detach/adoption. Persist the controller locator, identity
-and secret reference before qualifying standalone capability. With survival
-off the controller is spawned to die with the backend (`Pdeathsig`,
-parent-liveness pipe), as it does on a crash: no peer or in-memory receipt
-survives. Recovery then uses the persisted intent, leaf path and cgroup ID:
-a re-provisioned controller adopts the leaf, kills it and settles with a leaf
-receipt, otherwise the cancellation stays retryable with Stop as the escape.
+reuse authenticated detach/adoption. With survival on, persist the controller locator, identity
+and secret reference before qualifying standalone capability. With survival off the controller dies with the backend (`Pdeathsig`,
+liveness pipe); recovery follows the leaf-exit receipt rules in the
+[scope design](unacknowledged-cancellation-scope.md#survival-off-recovery).
 Launcher provisioning (`resolveSurvivingAgentctl`) scans durable intents and
 pin-finalization obligations before reclaim or replacing the record. Resolve
 finalization-only records from the independent release store first; unresolved
 owners require the matching authenticated controller or leaf proof, and
 unreadable or mismatched evidence fails closed. Unpinned work keeps ordinary
 survival policy.
-Runtimes that cannot retain proof are unqualified before pin/admission; an
+Runtimes that cannot retain proof (including the leaf-exit receipt store) are unqualified before pin/admission; an
 exhausted shutdown budget cannot destroy proof.
 
 Both escalation helpers release only the captured local waiter. They do

@@ -35,61 +35,54 @@ Delivery is tracked in the [queued-prompt pause fix package](../../../plans/queu
 
 ### REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002: Unacknowledged cancellation halts the agent
 
-**Intent:** A cancellation that the agent does not acknowledge must still end
-the agent's work. A cancelled turn must not keep changing the workspace,
-return the session to running, or receive the next prompt.
+**Intent:** A cancellation the agent does not acknowledge must still end its
+work: a cancelled turn must not keep changing the workspace, return the session
+to running, or receive the next prompt.
 
-**User story:** As a user who stops a running turn, I want the agent to stop
-even when it ignores the cancel request, so that the task stays stopped and my
-next message goes to a fresh turn.
+**User story:** As a user who stops a turn, I want the agent to stop even if it
+ignores the cancel, so my next message goes to a fresh turn.
 
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
-or its irrecoverably broken prompt write is fenced. Lost completion alone
-is not an unacknowledged cancellation.
-ACP v2 and native no-RPC work keep existing cancellation behavior.
-Criteria 002.1 to 002.8 apply to qualified launches: standalone with verified
-process containment.
-Exact stop preserves the workspace and sibling executions.
+or its prompt write is fenced as broken. Lost completion alone is not one. ACP
+v2 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8
+apply to qualified launches (standalone, verified process containment) and
+preserve the workspace and sibling executions.
 
 #### Acceptance criteria
 
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.1:** When a turn
   cancellation is unacknowledged or the peer fences a broken write, the
-  system shall stop that agent execution's process before settlement. This applies to every source that
-  reaches the shared cancellation operation: the composer, Send now,
-  clarification, peer interrupt, workflow reset, watchdog, coordinator, plugin
-  and continuation cancels.
+  system shall stop that agent execution's process before settlement, for
+  every source reaching the shared cancellation operation: the composer, Send
+  now, clarification, peer interrupt, workflow reset, watchdog, coordinator,
+  plugin and continuation cancels.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.2:** When that stop
   succeeds, the system shall settle the session as `WAITING_FOR_INPUT`, close
   only the captured turn, record the existing cancellation status message at
   most once, keep queued messages parked, apply the existing cancellation
-  workflow policy, and retain the session's resume identity (reset clears it). It shall not mark
-  the session `CANCELLED` or `FAILED`.
+  workflow policy, and retain the session's resume identity (reset clears it).
+  It shall not mark the session `CANCELLED` or `FAILED`.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.3:** After stop, the next
   prompt shall resume the same session through normal delivery admission.
-  Existing unresolved delivery blocks still apply.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.4:** After a turn
-  cancellation is unacknowledged, output or completion events from the abandoned
+  cancellation is unacknowledged, output or completion from the abandoned
   execution shall not return the session to `RUNNING` or the task to
-  `IN_PROGRESS`, shall not complete the turn or settle the session, and the
-  system shall not dispatch a prompt or steering message into that execution.
-  This holds before confirmed stop, including after backend restart.
+  `IN_PROGRESS`, complete the turn or settle the session, and no prompt or
+  steer shall be dispatched into it, before confirmed stop and after restart.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5:** When a turn
   cancellation is acknowledged, the system shall keep the agent process running
   and settle the cancellation as before.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.6:** When stopping the agent
   process fails or cannot be confirmed, including while another teardown of
-  the same execution is still in progress, the cancellation shall fail, its
-  pending progress shall clear, the cancel control shall remain available, and
-  a retried cancellation shall attempt or confirm the stop again.
+  the same execution is in progress, the cancellation shall fail, its pending
+  progress shall clear, the cancel control shall remain, and a retry shall
+  attempt or confirm the stop again.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.7:** Desktop and phone
   composers shall show the existing cancelling state until the stop and
-  reconciliation finish, then show the idle composer. No new control, copy, or
-  layout is added.
+  reconciliation finish, then the idle composer, with no new control or copy.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.8:** While an unacknowledged
   cancellation is unfinished, deleting, archiving or resetting its session,
   task or workspace shall be refused as cancellation in progress; Stop lifts it.
-
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
   peers keep the existing cancel and escalation without regression.
 
@@ -171,9 +164,9 @@ No new permission is introduced. The caller must already be authorized to cancel
 ## Failure Modes
 
 - If the runtime cancel returns a non-recoverable error, the cancel request fails and Kandev does not reconcile the session or evaluate completion actions.
-- If the agent acknowledges cancellation and emits terminal frames, they drain through the normal ordered stream path; cancellation must not hold a boundary that path needs.
-- If the agent acknowledges the cancel but does not finish the turn, the existing bounded lifecycle timeout and escalation still apply.
-- If no live execution exists or the runtime cancellation must be escalated, Kandev performs its existing safe reconciliation. An unacknowledged cancellation first stops the agent process (REQ-002). Because the user cancellation was accepted, an enabled step may still evaluate completion actions.
+- If the agent acknowledges cancellation and emits terminal frames, those frames must be allowed to drain through the normal ordered stream path; cancellation must not hold a serialization boundary that the terminal path itself needs in order to finish.
+- If the agent acknowledges the cancel but does not finish the turn, the existing bounded lifecycle timeout and escalation path still applies. Fast acknowledged cancellation does not shorten or remove that fallback.
+- If no live execution exists or the runtime cancellation must be escalated, Kandev performs its existing safe reconciliation. Because the user cancellation was accepted, an enabled step may still evaluate completion actions.
 - If the task is archived, ephemeral, Office-owned, missing its workflow step, or the current step cannot be loaded, Kandev does not move it through this policy.
 - If the session cannot be authoritatively persisted as `WAITING_FOR_INPUT`, or any active turn cannot be closed and verified, Kandev returns the cancellation reconciliation error and does not evaluate `on_turn_complete`, move the workflow, or launch destination `on_enter` actions.
 - If workflow evaluation or persistence fails, Kandev leaves the session input-ready on the current workflow step and surfaces the failure through existing logs and workflow state.
@@ -183,9 +176,9 @@ No new permission is introduced. The caller must already be authorized to cancel
 
 ## Persistence Guarantees
 
-The setting survives restart with the workflow step. Only REQ-002 adds durable cancellation records. Successful moves continue to use the existing workflow transition history with trigger `on_turn_complete`; the visible cancellation status message provides the user-facing cancellation record.
+The setting survives restart with the workflow step. Outside REQ-002, no cancellation-specific session metadata or new transition record is added. Successful moves continue to use the existing workflow transition history with trigger `on_turn_complete`; the visible cancellation status message provides the user-facing cancellation record.
 
-Template defaults apply when a workflow's steps are instantiated; changing the embedded template does not rewrite existing workflows.
+Template defaults apply when a workflow's steps are instantiated. Changing the embedded template does not rewrite existing persisted workflows, including workflows originally created from `simple`.
 
 ## Scenarios
 
@@ -200,9 +193,9 @@ Template defaults apply when a workflow's steps are instantiated; changing the e
 - **GIVEN** an enabled step with a queued user message, **WHEN** the user cancels, **THEN** the workflow transition may run but the queued message remains parked until an existing explicit drain or destination behavior consumes work.
 - **GIVEN** an internal clarification timeout, peer interrupt, parent stop, archive, runtime failure, or provider error, **WHEN** that path cancels or stops an agent turn, **THEN** it does not run cancellation-driven completion actions.
 - **GIVEN** a runtime cancel that is escalated or finds no live execution, **WHEN** Kandev safely reconciles the user's cancel request, **THEN** an enabled step evaluates completion once and the session does not remain stuck running.
-- **GIVEN** an agent that acknowledges cancellation and immediately emits its terminal stream frames, **WHEN** the user cancels the active turn, **THEN** the cancel request settles without the escalation timeout and the shared control leaves its cancelling state within two seconds in the deterministic local regression environment.
-- **GIVEN** terminal frames emitted for the cancelled turn, **WHEN** cancellation is settling, **THEN** the frames drain in order before reconciliation and no frame can close or mutate a later successor turn.
-- **GIVEN** multiple cancel requests for the same active turn, **WHEN** the first request is still waiting for terminal frames, **THEN** all requests observe the same result while cancel, status message, turn closure and completion policy run once.
+- **GIVEN** an agent that acknowledges cancellation and immediately emits its terminal stream frames, **WHEN** the user cancels the active turn, **THEN** the cancel request settles without reaching the lifecycle escalation timeout and the shared desktop/mobile control leaves its cancelling state within two seconds in the deterministic local regression environment.
+- **GIVEN** terminal usage, session-status, interruption-message, and completion frames emitted for the cancelled turn, **WHEN** cancellation is settling, **THEN** the frames drain in order before reconciliation and no frame can close or mutate a later successor turn.
+- **GIVEN** multiple cancel requests for the same active turn, **WHEN** the first request is still waiting for terminal frames, **THEN** all requests observe the same operation result while the lifecycle cancel, visible cancellation message, turn closure, and completion policy run exactly once.
 - **GIVEN** explicit and silent cancellation sources race for one active turn, **WHEN** both arrive before lifecycle cancellation settles, **THEN** exactly one lifecycle cancel runs and each source re-evaluates its own follow-up action after the shared result.
 - **GIVEN** the explicit cancel caller disconnects while a second caller remains connected, **WHEN** lifecycle cancellation is still in progress, **THEN** the service-owned operation continues and the connected caller receives its final result.
 - **GIVEN** the standard Kanban template, **WHEN** a new workflow is created from it, **THEN** `Backlog` and `In Progress` have `cancel_triggers_turn_complete=true` and cancellation moves work to `Review` through their existing actions.
