@@ -54,6 +54,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   both omit policy fields; adopt the returned policy in unchanged controls
   and preserve deliberate in-flight edits. On a stale policy conflict, show
   current policy and keep the draft without arming a future implicit write.
+  With the unrelated save response held, edit the old enabled count after
+  submit while another editor disables it. Resolve the response to Off with
+  a newer revision; the staged draft must not be sent with that revision
+  on the next save, and requires a fresh deliberate edit against Off.
 - Values outside 1 to 10,000 or non-integers show the inline message and keep
   save disabled; changes mark **Repeat runs** as changed.
 - The active workspace gets a coalesced refresh during a sustained burst

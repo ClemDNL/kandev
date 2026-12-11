@@ -49,6 +49,9 @@ document the setting in the public automation guide.
   older rows survive a subsequent terminal firing.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
+- `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
+  backup-based downgrade. In `docs/public/websocket-api.md`, document the
+  revision precondition and policy conflict payload.
 
 ## Out of scope
 
@@ -61,6 +64,8 @@ document the setting in the public automation guide.
 - The public guide describes the switch, range, the permanent deletion of
   visible automation-created Kanban tasks and artifacts, and the distinction
   between saving the setting and recording a new run.
+- Upgrade directions cover both engines, identify the old credential/restart
+  fence, and distinguish disabling the policy from restoring deleted data.
 
 ## ASCII UI preview
 
@@ -73,6 +78,8 @@ The specs assert the plan's desktop and phone views of **Repeat runs**; see
 (cd apps/web && pnpm e2e:run --host --shards 1 --project chromium tests/automations-run-history-limit.spec.ts)
 (cd apps/web && pnpm e2e:run --host --shards 1 --project mobile-chrome tests/mobile-automations-run-history-limit.spec.ts)
 git diff --check -- docs/public
+node --test scripts/validate-public-docs.test.mjs
+node scripts/validate-public-docs.mjs
 ```
 
 ## Files likely touched
@@ -80,6 +87,8 @@ git diff --check -- docs/public
 - `apps/web/e2e/tests/automations-run-history-limit.spec.ts` (new)
 - `apps/web/e2e/tests/mobile-automations-run-history-limit.spec.ts` (new)
 - `docs/public/automation-and-mcp.md`
+- `docs/public/operations.md`
+- `docs/public/websocket-api.md`
 
 ## Dependencies
 

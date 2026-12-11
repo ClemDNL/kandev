@@ -118,6 +118,8 @@ still in progress.
   A parked session after a completed turn is not active by itself, but a live
   turn, an unanswered clarification or approval, or an accepted answer not
   yet handled is active work even while the session is parked.
+  Running or admitted task shells, including script and remote shells, also
+  protect the task. Retention shall never stop a shell to make a task eligible.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.4:** When the system deletes an
   excess run, it shall also delete that run's task, including a visible Kanban
   task, with the task's sessions, transcript, and workspace files, through the
@@ -179,6 +181,9 @@ still in progress.
 - **YAML import.** Automations have no YAML import path; only export changes.
 - **Archival before deletion.** Deleted runs, tasks, transcripts, and workspace
   files are not recoverable.
+- **Mixed-version upgrades and in-place downgrades.** The upgrade requires
+  coordinated cutover; rolling back to an older backend requires a compatible
+  backup, not simply turning the limit off.
 - **Branches.** Deleting a task follows the existing task delete contract for
   workspace cleanup; this capability does not add branch deletion.
 - **The worktree reclaim of older runs.** The existing per-automation workspace

@@ -23,6 +23,7 @@ acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
+  - ../../specs/office/system-design/automation-run-history-task-cleanup.md
 ---
 
 # Task 02: Prune excess runs
@@ -76,6 +77,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   authority-bearing MCP binding. Test two PR subjects so one retains its own
   policy even when earlier eligible rows age out.
   Contrast a completed parked session with an outstanding interaction/answer.
+  Race task shells against retention in both orders, including live script
+  shells without terminal rows, lazy starts, and unavailable remote inventory.
+  Assert no adopted shell is stopped and no late start touches a pruned task.
   A failed blocker keeps its dependent inadmissible; race both creation and
   replacement against pruning and require no dangling edge.
   Row-only pruning leaves a discoverable retry-task owner; after its last
@@ -92,16 +96,22 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   archive reclaim on separate PostgreSQL connections in both directions.
   Assert that uncommitted activation/cancel/restore attempts cannot start
   cleanup or change the reservation and that the workspace survives.
-  Race task-scoped canvas admission and pruning; test an active task canvas,
-  a separately promoted workspace canvas, and interrupted/rolled-back
-  deletion. Verify release authority and workspace bytes survive where required.
+  In the already-required `internal/backendapp` PostgreSQL suite, race real
+  task-scoped canvas admission and pruning on two connections in both orders.
+  Test an active task canvas, a separately promoted workspace canvas, and
+  interrupted/rolled-back deletion; preserve release authority and files.
   Prune events follow commits and are forwarded only to the owning workspace.
+  Validate the coordinated cutover in an isolated previous/current writer
+  fixture (`TestAutomationRetentionCutover`, backendapp). Exercise a legacy
+  writer still connected before cutover and reconnect afterward with the old
+  credentials. Assert it cannot replay a pruned key or mutate reserved cleanup,
+  and that the compatible worker can still dedup and resume cleanup.
 
 ## Verification
 
 ```bash
 (cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded' -race -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
@@ -128,8 +138,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/analytics/repository/sqlite/usage_history_preservation.go`,
   `usage_history_lifecycle.go`, migrations and paired tests
 - `apps/backend/internal/canvas/repository.go` and task-scoped create/install
-  admission, and the paired integration tests
+  admission; place the PostgreSQL integration test in `internal/backendapp`
 - `apps/backend/internal/backendapp/turn_adapters.go`
+- Task/environment shell setup in `apps/backend/internal/agent/handlers/shell_handlers.go`,
+  terminal service and renderer-independent shell admission paths and tests
 - `apps/backend/internal/events/types.go`
 - `apps/backend/pkg/websocket/actions.go`
 - `apps/backend/internal/gateway/websocket/automation_notifications.go`
@@ -158,7 +170,7 @@ Task 01.
 ## Inputs
 
 - System design: Trigger and worker, Candidate traversal and final admission,
-  Idle task deletion and recovery, Preserve admission evidence, Events.
+  Preserve admission evidence, Events, and the companion task cleanup design.
 - Patterns: `openRunPredicateSQL`, `lockRetryAutomation`,
   `taskCleanupBarrierLocked`, `deleteTaskWithVacatedStep`,
   `reconcilePreparedTaskResourceCleanupJobs`, `subscribeAutomationRunCreated`.

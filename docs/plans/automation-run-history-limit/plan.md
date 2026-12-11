@@ -6,6 +6,7 @@ requirements:
   - REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
+  - ../../specs/office/system-design/automation-run-history-task-cleanup.md
 legacy_specs: []
 ---
 
@@ -161,11 +162,11 @@ input keep 44 px targets; help text wraps below the input.
 | 001.2 | `internal/automation/run_history_limit_test.go`: `TestRunHistoryLimit_MigrationDefaultsExistingRowsOff` |
 | 001.8 | Export integration test seeded through the store; assert enabled/off and key order in single YAML and each ZIP entry |
 | 002.1–.3, .7, .9 | `TestPruneRunHistory` and `TestListPrunableRuns`: newest N, epoch/rank changes, all insert paths, sole-signal handoff/restart, activity exclusions, keyset progress |
-| 002.3–.8 | `TestAutomationRetention`: admission races, pending interactions, blockers/canvases, cleanup producer exclusion, exact credential bindings and lasting cleanup owner |
+| 002.3–.8 | `TestAutomationRetention`: session and PTY admission races, pending interactions, blockers/canvases, cleanup producer exclusion, exact credential bindings and lasting cleanup owner |
 | 002.10 | `TestAutomationRunsPrunedNotification`; WS workspace scoping; sustained burst and `use-automation-runs-delete.test.ts` invalidation through manual deletes |
-| 002.11 | `TestAutomationRetention` restart boundaries: usage fence/cursor ownership, task/run commit, cleanup activation and on-disk recovery |
+| 002.11 | `TestAutomationRetention` restart and cutover: usage/cleanup ownership, joint commit, on-disk recovery and old-writer exclusion |
 | 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, plugin TTL, retry first-attempt differences, PR re-request generation |
-| 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, two successive unrelated saves, conflict and in-flight edit preservation |
+| 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, repeated unrelated saves, conflict and divergent in-flight edit without rebasing |
 | 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
 
 ## E2E tests
