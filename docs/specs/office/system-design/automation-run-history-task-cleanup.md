@@ -38,6 +38,12 @@ It uses the task system's existing cleanup queue without adding a second queue.
   transaction. No incoming blockers of surviving tasks are removed. Defer
   normal task change notifications until commit. Use existing workspace
   preflight without discard consent.
+  Before deleting an SSH-backed task, verify each SSH task directory in the
+  prepared inventory with a read-only ownership and cleanliness probe,
+  including SSH-only tasks without a local worktree row. Require positive
+  clean/owned evidence for a present directory, or authoritative absence.
+  Dirty, unreachable, unsafe path, or unverifiable results before commit
+  retain both task and run. Do not infer consent from opting into retention.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -138,7 +144,44 @@ It uses the task system's existing cleanup queue without adding a second queue.
   the run commit. Publish failure does not roll back deletion; reconnect or
   foreground reads still return current history.
 
-### Preserve retained usage
+## Committed cleanup custody and SSH retries
+
+The resource worker's startup reset can only run under exclusive, process-
+lifetime cleanup custody. Reuse backend `ownershiplock` on the canonical
+runtime-state home, acquired before `ResumeTaskResourceCleanupJobs` or any
+inline activation/processing and held until every cleanup path has stopped
+and joined. This release supports one backend owner per database/runtime
+home, including PostgreSQL. Pin a persistent custody identity to that
+database/volume: reject a startup against the same database with a different
+runtime home, and require the same lock inode on restart. A replica using
+a private or different lock directory must not reset or process jobs.
+Cross-host takeover without storage-backed single custody is unsupported;
+operators must fence the original backend and drain its cleanup first.
+No database connection timeout or expired *pruning* lease can transfer
+committed physical cleanup custody.
+
+Claim each job atomically with its attempt identity and use that returned
+identity through execution, persistence and completion; never reload another
+attempt's generation. When the old process has exited, the new lock holder
+can recover its interrupted jobs without another firing. If a provider
+operation can continue after the old process exits, verify the original
+operation is finished before reissuing it; an unknown outcome is not proof
+that a teardown did not start. Test with two PostgreSQL connections and
+competing backend startup while the first owner is blocked after claim
+and inside teardown; only after the old owner exits may startup recover.
+
+After commit, repeat the no-discard SSH safety check at removal. A late
+dirty or failed probe can leave workspace bytes behind even though the
+records are gone. Map `dirty_worktree` and `probe_failed` to non-success,
+retryable cleanup outcomes for retention jobs; persist the original target
+identity and completed phases. Retry with bounded backoff on restart and
+during operation without another firing or force-discard. Keep unresolved
+targets pending and observable rather than marking them succeeded or losing
+their inventory to an attempt limit. Report success only when every owned
+target was removed or verified absent. Do not reinterpret ordinary/manual
+cleanup outcomes or clean up a target whose ownership is now unverifiable.
+
+## Preserve retained usage
 
 The retention path must not use the unowned `PreserveTaskUsage` /
 `ReleaseTaskUsage` pair. With Usage History enabled, reserve first and use
@@ -161,4 +204,3 @@ task row is removed. Do not detach on abort. No retention usage fence is
 necessary when Usage History is disabled, but always reconcile existing
 fences despite a flag change. If it becomes enabled before commit, require
 completed preservation or abort the attempt without deleting either row.
-

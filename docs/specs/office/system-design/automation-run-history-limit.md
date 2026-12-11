@@ -257,6 +257,20 @@ Receipts outlive pruned history, are not exported, and are cleared atomically
 by explicit delete-all or automation/workspace deletion. Individual manual
 run deletion does not create one.
 
+The existing unscoped delete-all resets history-backed dedup on a nonempty
+history. On a genuinely empty history, the workspace-authorized run-list
+response exposes only `can_reset_pruned_dedup` (a boolean), never keys or
+receipt counts. The editor offers **Reset trigger deduplication** only in the
+empty **All** view with that boolean true. Confirm through the ordinary
+destructive settings dialog/drawer, explaining that previously processed
+deliveries may run again. This is separate from opting into retention.
+Send an explicit receipt-only mode on the unscoped delete-all action.
+Reauthorize and recheck total history emptiness under the automation row
+fence. If a replacement run has appeared, return a conflict and refresh;
+never delete it. Clear only history-backed receipts in this mode, notify
+the current workspace and refresh the projection. Do not remove tasks,
+continuations, queue state, or independent webhook receipts.
+
 Plugin webhooks dedup separately by binding and body digest in their durable
 webhook ledger with a seven-day expiry. The run's generated plugin receipt ID
 is not a history-backed identity: do not copy it to prune receipts. Neither

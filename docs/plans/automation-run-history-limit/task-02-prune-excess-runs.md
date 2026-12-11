@@ -106,6 +106,15 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   writer still connected before cutover and reconnect afterward with the old
   credentials. Assert it cannot replay a pruned key or mutate reserved cleanup,
   and that the compatible worker can still dedup and resume cleanup.
+  For committed cleanup, start a second backend with a separate PostgreSQL
+  connection while the owner is blocked after claim and during removal.
+  Prove only the process-lifetime custodian can reset jobs; after its exit
+  a successor drains the job without another firing. Check a mismatched home.
+  Exercise SSH-only clean/dirty/unavailable targets and a late probe refusal
+  that clears after restart; dirty files are never discarded.
+  Exercise the empty-history receipt reset endpoint: scoped boolean only,
+  authorize the unscoped reset, reject a raced new run, preserve task pointers,
+  and leave plugin webhook TTL isolation intact.
 
 ## Verification
 

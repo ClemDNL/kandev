@@ -17,6 +17,7 @@ acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.6
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.7
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
 ---
@@ -40,6 +41,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   Persist one scoped invalidation during a guarded read/manual delete and
   consume it after reconciliation. Test successful and failed delete, stale
   response order, and remount while deletion owns the store.
+- Project the confirmed receipt-only reset in `RunsSection` from the
+  authorized empty-All response. Reuse the existing settings confirmation
+  surface, use the receipt-only action, and refresh after success or a
+  raced-history conflict. No reset in an empty filtered view.
 - Copy in every supported locale.
 
 ## Out of scope
@@ -79,6 +84,18 @@ From [plan.md](plan.md#ascii-ui-preview), desktop limit on (AC-001.1, .3, .5):
 
 Phone (AC-001.7): same order, 44 px targets, wrapped help text. See the plan's
 phone view.
+
+Empty Recent Runs (AC-002.12), [full preview](plan.md#ascii-ui-preview):
+
+```text
+Recent Runs     All
+No runs yet
+[ Reset trigger deduplication ]
+```
+
+Confirmation uses the existing desktop dialog / phone drawer, and states
+that previously processed deliveries may run again. The phone control uses
+the current single-column settings flow and a 44 px hit target.
 
 ## Verification
 

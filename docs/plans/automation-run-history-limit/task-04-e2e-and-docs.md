@@ -19,6 +19,7 @@ acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.2
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.1
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
 ---
@@ -47,6 +48,10 @@ document the setting in the public automation guide.
   consecutively in the stale editor. Verify both requests omit both policy
   fields, the switch reconciles to Off after the first response, and all
   older rows survive a subsequent terminal firing.
+- Prune a keyed webhook run and manually remove the final retained row.
+  In the empty **All** view, confirm the receipt reset, replay the key, and
+  assert it admits exactly once. Cancel must preserve dedup; empty filtered
+  views must have no reset. On phones, check the reset drawer and hit target.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
@@ -66,6 +71,8 @@ document the setting in the public automation guide.
   between saving the setting and recording a new run.
 - Upgrade directions cover both engines, identify the old credential/restart
   fence, and distinguish disabling the policy from restoring deleted data.
+- Document singleton cleanup custody and the retained SSH bytes that may
+  require retry if a workspace becomes dirty or unavailable.
 
 ## ASCII UI preview
 

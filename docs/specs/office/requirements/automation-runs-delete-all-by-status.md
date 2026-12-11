@@ -39,6 +39,9 @@ misread.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.5:** The confirmation dialog names the scope: the existing copy when the filter is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when a status filter is active.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.6:** Deleting runs also deletes their associated tasks — identical to the per-run delete and the existing delete-all today.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.7:** The delete-all control is hidden when the active view shows no runs.
+  A separate receipt-only reset may appear in an empty **All** view under the
+  [automation run history limit](automation-run-history-limit.md) contract;
+  it never deletes runs or tasks.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.8:** A failed delete-all keeps the existing failure behavior: an error toast, then the store reverts to the server's run list (or to the pre-delete snapshot when the recovery refresh also fails).
 
 ## Migrated source detail

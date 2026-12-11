@@ -163,12 +163,19 @@ still in progress.
   shall not remove either record or activate irreversible resource cleanup.
   The surviving task shall accept usage records again after recovery. Completed
   deletion shall preserve usage history under the ordinary task-delete rules.
+  Keep both records when an SSH workspace is dirty or cannot be verified
+  before deletion. If cleanup is refused after commit, do not claim that
+  files were removed; preserve retryable cleanup without discarding changes.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
   automation matches retry groups or assigns new PR review-request generations.
   An explicit delete-all shall still reset history-backed trigger deduplication;
   deleting an individual retained run shall keep its existing effect. The
   independent plugin webhook duplicate window does not change.
+  The empty All view shall offer an explicitly confirmed reset when
+  history-backed receipts remain. This action shall clear only those
+  receipts; it shall not delete new runs or any tasks, continuations, or
+  plugin webhook receipts. No status-filtered view offers this reset.
 
 ## Out of scope
 

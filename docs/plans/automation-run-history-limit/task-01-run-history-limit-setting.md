@@ -56,7 +56,7 @@ deleted by this task.
 ## Verification
 
 ```bash
-(cd apps/backend && go test ./internal/automation/ -run 'RunHistoryLimit|Export' -race -count=1)
+(cd apps/backend && go test ./internal/automation/ -run 'RunHistoryLimit|Export|AC22' -race -count=1)
 (cd apps/backend && go test ./internal/mcp/handlers -run 'SettingsUpdate.*RunHistory' -count=1)
 (cd apps/backend && go test -race ./internal/persistence/storeconformance -count=1)
 (cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ -run 'RunHistoryLimit' -count=1)

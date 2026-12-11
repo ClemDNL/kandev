@@ -154,6 +154,18 @@ input keep 44 px targets; help text wraps below the input.
 +------------------------------+
 ```
 
+Empty Recent Runs **All** view with receipts (AC-002.12):
+
+```text
+Recent Runs      All
+No runs yet
+[ Reset trigger deduplication ]
+```
+
+On desktop use the existing confirmation dialog. On phone keep the empty
+state in the same scroll surface, with a 44 px action opening the settings
+confirmation drawer. Cancel leaves dedup untouched.
+
 ## Tests
 
 | Acceptance criteria | Evidence |
@@ -164,8 +176,8 @@ input keep 44 px targets; help text wraps below the input.
 | 002.1–.3, .7, .9 | `TestPruneRunHistory` and `TestListPrunableRuns`: newest N, epoch/rank changes, all insert paths, sole-signal handoff/restart, activity exclusions, keyset progress |
 | 002.3–.8 | `TestAutomationRetention`: session and PTY admission races, pending interactions, blockers/canvases, cleanup producer exclusion, exact credential bindings and lasting cleanup owner |
 | 002.10 | `TestAutomationRunsPrunedNotification`; WS workspace scoping; sustained burst and `use-automation-runs-delete.test.ts` invalidation through manual deletes |
-| 002.11 | `TestAutomationRetention` restart and cutover: usage/cleanup ownership, joint commit, on-disk recovery and old-writer exclusion |
-| 002.12 | `TestPruneRunHistory` admission: replay, concurrent receipt transfer, delete-all reset, plugin TTL, retry first-attempt differences, PR re-request generation |
+| 002.11 | `TestAutomationRetention`: restart and cutover, committed cleanup custody, SSH-only dirty/unreachable preflight and late refusal recovery |
+| 002.12 | `TestPruneRunHistory`: replay, concurrent receipts, empty-All receipt reset and reset race, plugin TTL, retry identity; desktop and phone reset flows |
 | 001.6, 002.2 | `automation-editor-save.test.ts` and desktop Playwright: two baselines, repeated unrelated saves, conflict and divergent in-flight edit without rebasing |
 | 001.1, 001.3, 001.4, 001.5, 001.6 | `automation-editor-groups.test.tsx`, `automation-payload.test.ts` |
 
