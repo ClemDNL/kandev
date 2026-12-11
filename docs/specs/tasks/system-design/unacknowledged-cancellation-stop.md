@@ -175,10 +175,11 @@ The passive standalone idle sweep (`reapSingleIdleInstance`) must use
 `ReclaimIdleInstance`/`CloseAdmissionIfIdle`, revalidating the instance and
 pin atomically before closing admission, HTTP, or journal. A pin refuses
 idle, orphan and passive instance reclamation even after backend disconnect
-or process reap (not the survival-off parent-death path; see the scope design). The controller's passive unowned-shutdown latch must
-participate in the same admission decision for hosted pins: either it closes
-new pin admission before latching, or existing pins defer shutdown. Do not
-revoke pins by an elapsed idle or ownership lease alone. Explicit destructive
+or process reap (not the survival-off parent-death path; see the scope design). The controller's unowned-shutdown latch and the deadline, duplicate and
+survival-off reclaim stops never defer on a pin: they run the leaf-receipt
+path (`cgroup.kill`, `populated 0`, durable receipt, then exit), so the
+receipt carries exit proof and a pin never keeps an unowned agent running.
+Do not revoke pins by an elapsed idle or ownership lease alone. Explicit destructive
 Stop still needs the durable supersession rule below. If reclamation won
 before any pin, a draft
 cannot ever have notified ACP: a definitive authenticated exact-instance

@@ -130,7 +130,7 @@ returns the joined not-acknowledged error.
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
 | Protected-stream record (drained state), set at admission and cleared by the SQL drained record; a sibling of the keyed obligation table created by the same migration, with an epoch column | task repository (WO-02) | Same migration; drives the marker predicate |
-| Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation, admission and launch-time containment; off in prod and dev when merged, on in e2e (documented exception) |
+| Runtime toggle `features.exactAgentStop` / `KANDEV_FEATURES_EXACT_AGENT_STOP` for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation, admission and launch-time containment; off in prod and dev when merged, on in e2e (documented exception) |
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | `exact_cancel_store_epoch` key and an epoch column on intent, obligation and stream rows; `--no-running-backends` CLI flag; drain authority | WO-00 (key, generic advance, flag), WO-02 (columns, checks, drain) | Older binaries ignore the key; the epoch is advanced by restore and `accept-downgrade` |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
@@ -351,6 +351,8 @@ Round 35 (reviewed `03fef74244`, zero consecutive clean reviews): a distinct non
 Round 36 (reviewed `d1bd827717`, zero consecutive clean reviews): a forfeit-release handshake and token kind, the drain limited to protected-stream executions, the restore epoch written before verification, WO-02 selectors and anchors, AC-002.8 restart wording.
 
 Round 37 (reviewed `e56ba91652`, zero consecutive clean reviews): the flag gates launch-time containment, stream qualification from admission-time inputs, a leaf-vanished proof, an epoch-to-cause log, and parked messages during the prompt fence.
+
+Round 38 (reviewed `dab4739177`, zero consecutive clean reviews): pinned instances stop through the leaf-receipt path instead of deferring, messages during the fence are rejected not parked, projection inputs without the tuple never change cancellation fields, the flag has a name, a self-escaping-process limit, and a legacy shard. Layering: the single WO-01+WO-02 merge is delivered as four reviewable commit layers (lifecycle quarantine and exact-identity stop; durable intent and restart recovery; containment, receipts and pins; marker, epochs, restore, reset and updater). They cannot ship separately because a quarantine without the stop leaves a session stuck, and each layer carries its own regressions.
 
 ## Dependency order
 

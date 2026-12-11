@@ -35,7 +35,8 @@ When ACP v1 prompt RPCs do not acknowledge cancellation within the
 grace, or a fenced prompt or cancel write is irrecoverably broken, Kandev stops
 the exact agent process before settling, regardless of cancellation source.
 The first delivery qualifies standalone launches with verified launch-time
-containment (Linux delegated cgroup v2); other launches, wrapped launches and
+containment (Linux delegated cgroup v2) when the `features.exactAgentStop`
+runtime flag is on; other launches, wrapped launches and
 older peers keep the existing cancel and escalation, and the incident remains
 possible there. It does not tear down the workspace or stop siblings.
 The session settles as `WAITING_FOR_INPUT` with its conversation and resume
@@ -63,7 +64,7 @@ supersede an in-flight turn cancel and keeps its existing outcome.
 - Background workloads from earlier turns in the same leaf (dev servers, watchers, shells) also end, and their projection reconciles as terminated or unknown.
 - Earlier RPCs still open after a foreground handoff are covered; earlier
   turns keep separate delivery evidence. Independent workspace tools and
-  processes started outside the agent's cgroup are not stopped.
+  processes started outside the agent's cgroup, or that move themselves out of it, are not stopped.
 - Cancellation progress remains pending until the stop finishes, so a slow
   process stop extends the visible cancelling state.
 - A failed or unconfirmed stop fails the cancellation. Persisted exact intent

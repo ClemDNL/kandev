@@ -26,13 +26,17 @@ The external management `StopTaskSession` and MCP `stop_task_session_kandev` are
 
 The durable stream is admitted before ACP initialize, so its policy depends only on inputs known then: standalone runtime, agentctl capability, a contained process generation and the flag. Every such stream is proof-required, including ACP v2 and legacy-adapter launches (their ACK/release behavior changes and they hold the downgrade marker; their cancel stays unchanged). Exact-cancel admission requires the execution's current stream to be proof-required, otherwise cancel stays legacy with no intent. A later v2-to-v1 fallback never changes the stream policy. A WO-01 test covers a legacy-admitted stream followed by a v2-to-v1 fallback.
 
+## Projection inputs
+
+Summary DTO rows and any input without `cancellation_epoch` and `cancellation_retryable` never change cancellation fields in the web merge; only full-tuple inputs (boot, REST detail, session-subscription snapshots) do. `task_session_summary_projection.go` and `boot_state_task_detail.go` are in the WO-02 and WO-03 file lists.
+
 ## Leaf-vanished proof
 
 A typed leaf-vanished proof is accepted by survival-off recovery and the replacement sweep when the boot ID and delegated-root identity match and the persisted leaf path is absent or now names a different cgroup ID. A populated cgroup cannot be removed (`EBUSY`) and cgroup IDs are not reused within a boot, so this is sound after an unclean controller death where systemd pruned the empty leaf. `TestExactAgentStopSurvivalOffCheckpoints` covers a controller SIGKILL plus leaf pruning.
 
 ## Messages during the prompt fence
 
-While the prompt fence is closed (including the retryable `WAITING_FOR_INPUT` window), every direct dispatch path (`message.add` from another client, MCP `message_task_kandev`, the external API message send and workflow auto-start) treats the session as busy: the message is parked in the existing message queue and drained after the fence clears, and auto-start waits. A regression sends a peer and an API message during the barrier-held window.
+While the prompt fence is closed (including the retryable `WAITING_FOR_INPUT` window), every direct dispatch path (`message.add` from another client, MCP `message_task_kandev`, the external API message send) is rejected with the typed `cancellation_in_progress` conflict, matching today's rejection of sends to a running session (`checkSessionPromptable`), and workflow auto-start waits. Nothing is parked, so the explicit-cancel `PauseAutoRunIfPending` rule that keeps queued messages parked is untouched. A regression sends a peer and an API message during the barrier-held window.
 
 ## Epoch keys
 

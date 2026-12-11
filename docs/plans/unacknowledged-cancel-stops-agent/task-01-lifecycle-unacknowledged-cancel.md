@@ -115,7 +115,7 @@ unacknowledged work fenced against new dispatch and stale projection.
 - In `cancelAgentExecution`, the `finished==nil && !dispatchOnly` branch (wakeup-driven turns with no backend `promptFinished`) must consult the captured synthetic binding and route a committed timeout or `write_broken` to quarantine plus `ErrCancelNotAcknowledged`, not return nil.
 - Pass the effective flag value to agentctl in the launch config so flag-off launches create no leaf and spawn as today (test: flag-off launch asserts no leaf).
 - Qualify streams only from admission-time inputs and require a proof-required stream for exact-cancel admission (fences design; test: legacy-admitted stream then v2-to-v1 fallback).
-- Add the runtime flag (see the scope design; off in prod and dev when merged, on in e2e under the documented exception) consulted at capability negotiation and stream admission; off means legacy cancel and legacy streams for new bindings, and an existing stream re-admits as legacy after its harness ends. Test both states.
+- Add the runtime flag `features.exactAgentStop` (`KANDEV_FEATURES_EXACT_AGENT_STOP`; see the scope design; off in prod and dev when merged, on in e2e under the documented exception) consulted at capability negotiation and stream admission; off means legacy cancel and legacy streams for new bindings, and an existing stream re-admits as legacy after its harness ends. Test both states.
 - Provide the test-only fake containment leaf (see the scope design's test seam); only the cgroup probe and fork-race tests need a real delegated cgroup.
 - Advertise the exact-cancel capability only together with WO-02's `stop-exact` (one merge) and only for a contained process generation.
 - agentctl refuses reclaim, shutdown and destructive calls for a pinned

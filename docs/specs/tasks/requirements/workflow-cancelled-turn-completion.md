@@ -40,7 +40,7 @@ Delivery is tracked in the [queued-prompt pause fix package](../../../plans/queu
 For ACP v1, exact stop applies when a captured RPC exceeds the cancel grace
 or its prompt write is fenced as broken, not on lost completion alone. ACP v2
 and native no-RPC work keep existing cancellation. Criteria 002.1 to 002.8 and
-002.10 apply to qualified launches (standalone, verified process containment)
+002.10 apply to qualified launches (standalone, verified process containment, exact-stop flag on)
 and preserve the workspace and sibling executions.
 
 #### Acceptance criteria
@@ -77,14 +77,14 @@ and preserve the workspace and sibling executions.
   cancellation is unfinished, deleting, archiving, resetting, rebinding, internally
   restarting or restoring its session, task, workspace or installation shall be
   refused as cancellation in progress; UI session or task Stop lifts it; agent.stop and
-  the external API do not. Downgrade-type updates are refused while the downgrade
-  guard holds; upgrades proceed.
+  the external API do not.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.9:** Other launches and older
   peers keep the existing cancel and escalation without regression.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.10:** Exact stop also ends contained
   background work, reconciled as terminated or unknown.
 
-Passthrough and pre-send disconnect keep their behavior. Stop may supersede
+Downgrade-type updates are refused while any protected stream is live or
+undrained; upgrades proceed. Passthrough and pre-send disconnect keep their behavior. Stop may supersede
 cancellation without claiming it succeeded.
 See the [exact stop](../system-design/unacknowledged-cancellation-stop.md) and
 [scope](../system-design/unacknowledged-cancellation-scope.md) designs.

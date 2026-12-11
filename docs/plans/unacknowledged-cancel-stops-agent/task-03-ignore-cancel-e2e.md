@@ -113,7 +113,7 @@ that now take the stop path, and document the outcome.
   design, test seam) and are routed to every shard; a bare container has no
   delegation evidence and is not a CI option.
 - Exactly `tests/session/resilient-output-delivery.spec.ts` (desktop and mobile) and `tests/chat/queue-admission-reliability.spec.ts` gain a process-exited assertion (the exception to the rule against editing passing cancel-hold specs); the acknowledged guards gain a same-process-alive assertion. A fallback to legacy cancel fails. The fake leaf is global under the e2e environment.
-- Also re-run the journal and delivery specs (`tests/session/durable-stream-recovery`, `durable-record-recovery`, `delivery-retention`, `pruned-delivery-recovery`, `fresh-start-submission-recovery`, `history-continuation-recovery`, `session-stream-overload-isolation`, `delivery-storage-diagnostics`, their mobile variants and `tests/chat/send-now-not-delivered`) on the qualified profile, and once with the `forceUnqualified` switch in one extra shard so the legacy ACK path keeps browser coverage.
+- Also re-run the journal and delivery specs (`tests/session/durable-stream-recovery`, `durable-record-recovery`, `delivery-retention`, `pruned-delivery-recovery`, `fresh-start-submission-recovery`, `history-continuation-recovery`, `session-stream-overload-isolation`, `delivery-storage-diagnostics`, their mobile variants and `tests/chat/send-now-not-delivered`) on the qualified profile, and once with the `forceUnqualified` switch in one extra shard so the legacy ACK path keeps browser coverage; until the flag is promoted in prod, that shard re-runs every cancel-hold and delivery spec above, not a sample.
 - Public docs also say exact stop ends the agent's earlier background workloads.
 - The fake leaf kills by agentctl's spawn record for every launch; the mock writes a per-session PID file for every launch; a `forceUnqualified` switch (not fake-leaf off) gives legacy coverage and each spec asserts its qualification state at start.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
@@ -221,6 +221,7 @@ From the repository root:
 ## Likely files
 
 - `profiles.yaml` (`e2eTuning`), the CI workflow files, `apps/web/lib/state/slices/session/session-merge.ts`, the ws handlers and the gateway client, and the mock PID file
+- `apps/backend/internal/task/handlers/task_session_summary_projection.go`, `apps/backend/internal/backendapp/boot_state_task_detail.go`
 - `apps/backend/cmd/mock-agent/main.go`
 - `apps/backend/cmd/mock-agent/ignore_cancel.go` (new)
 - `apps/backend/cmd/mock-agent/ignore_cancel_test.go` (new)
