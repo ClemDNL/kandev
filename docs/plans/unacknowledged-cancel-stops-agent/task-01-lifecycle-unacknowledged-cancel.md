@@ -201,7 +201,7 @@ From `apps/backend`:
 
     go test -race ./internal/agent/runtime/lifecycle -run 'TestManager_CancelAgent|TestWakeup|TestUnacknowledgedCancel|TestDispatchCompletion|TestHandleStreamDisconnectPreservesExecutionAfterCancelEscalation|TestCancelAgentEscalation|TestCancelEscalation' -count=1
     go test ./internal/agent/runtime -count=1
-    go test ./internal/runtimeflags ./internal/common/config -count=1
+    go test ./internal/runtimeflags ./internal/common/config ./internal/profiles -count=1
     pnpm --dir ../web exec vitest run lib/state/slices/features
     go test -race ./internal/agentctl/server/adapter/transport/acp -run 'Test.*Cancel' -count=1
     go test -race ./internal/agentctl/server/api ./internal/agent/runtime/agentctl ./internal/agent/runtime/lifecycle ./internal/task/repository/sqlite -run 'TestExactCancel|TestUnacknowledgedCancelPersistsIntent' -count=1

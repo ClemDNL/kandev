@@ -132,7 +132,7 @@ returns the joined not-acknowledged error.
 | Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; off in prod and dev when merged, on in e2e (documented exception) |
 | Agentctl authority token on process-mutating routes, `CONFLICT`/`cancellation_in_progress` mapping | agentctl API and WS/HTTP handlers (WO-02) | Older peers ignore the field and never pin; a binary without the field never pins |
 | Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream that is live or not SQL-proven drained exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
-| E2E-only fake-leaf switch, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
+| E2E-only fake-leaf, `realLeaf` and `forceUnqualified` switches, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
 `go test -race ./internal/persistence/storeconformance -count=1`, PostgreSQL
@@ -196,7 +196,7 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Unacknowledged cancel, dispatch-only, successor took ownership | `ErrPromptActivityNotOwned` | Unchanged; successor neither marked nor stopped | WO-01 ownership test |
 | Native async turn without in-flight prompt RPC | Existing notification path | Unchanged; nil is not timeout evidence | WO-01 real adapter compatibility test |
 | Disconnected stream before cancel | Local escalation | Unchanged | WO-01 disconnected test |
-| Send now, peer, clarification | Shared seam | Stop, then the existing resume path for the replacement prompt | WO-02 silent-seam test; WO-03 cancel-hold reruns |
+| Send now, peer, clarification | Shared seam | Silent: stop, then the existing resume path for the replacement prompt or queued dispatch, no status message | WO-02 silent-seam test; WO-03 cancel-hold reruns |
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
@@ -337,6 +337,8 @@ Round 30 (reviewed `990d2f5c50`, zero consecutive clean reviews): an exact-cance
 
 Round 31 (reviewed `86b20dc59a`, zero consecutive clean reviews): the route-walk limited to process-mutating routes with a positive settlement-route test, controller replacement after verified owner death, restore and reset gated on intents and obligations only, the stall specs and message-queue guard, and the full refusal surface in AC-002.8.
 
+Round 32 (reviewed `83425b7fd1`, zero consecutive clean reviews): AC-002.2 split by eligibility, updater and restore predicates named, the stale shutdown token removed, the admission check moved after the maintenance lock, ACP session mutations fenced, test knobs inventoried, commands and risks.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -356,6 +358,7 @@ end-to-end assertions need both.
 - Agents that settle cancellation in more than 3 seconds now restart on their
   next prompt. This is the selected trade-off. Watch the WARN log for
   frequency.
+- Every cancel on a qualified launch, acknowledged or not, adds the intent draft, peer prepare-pin, arm CAS, outcome persistence and finalization round trips. An SQL intent-write failure makes that turn uncancellable (retryable cancel error, session Stop is the escape), while an unavailable proof store falls back to legacy cancel.
 - The Cancelling control lasts through process stop and guarded settlement.
   Forced stops took 3 to 21 seconds in the retained logs. The 15s UI request
   timeout does not override authoritative backend progress.
