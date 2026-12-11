@@ -230,159 +230,185 @@ turn, sets the execution to `Running`, and publishes `agent.running`; the
 orchestrator then projects the session as `RUNNING` and the task as
 `IN_PROGRESS`.
 
-### Lifecycle signal
+### Exact cancellation and authoritative peer outcome
 
-- Pass the captured execution ID and prompt generation through both lifecycle
-  cancellation seams, plus activity epoch where the caller already requires
-  it. The ordinary seam must not look up a different execution by session
-  after releasing the session guard. An empty capture cannot authorize a stop.
-- Use a short-lived cancellation reservation on the exact execution. Reserve
-  under `promptLifecycleMu` before calling agentctl, mutually exclusive with
-  final ordinary dispatch and bounded steer admission. Release the mutex
-  during cancel I/O so completion can drain. Revalidate the execution object,
-  generation and reservation under the same mutex after the RPC. Stale or
-  conflicting ownership returns `ErrPromptActivityNotOwned` without modifying
-  the successor. Apply this to dispatch-only, waiter and no-local-waiter forms.
-- On the peer's `ErrTurnCancelNotAcknowledged` for an in-flight prompt RPC,
-  install a sticky execution quarantine at that ownership boundary, before
-  releasing the reservation or unblocking the local waiter. Return
-  `ErrCancelNotAcknowledged` joined with the local cleanup result even when
-  cleanup returns nil or its context expires. A retry of that exact execution
-  reports the same outcome without sending a second provider cancel. Capture
-  can still identify a quarantined generation for cancellation retry; this
-  is distinct from `ActivePromptGeneration` for dispatch.
-- Unacknowledged escalation releases only the captured local waiter. Neither
-  escalation helper publishes `AgentReady`, requests background MCP
-  reconfiguration, or projects a synthetic terminal outcome. Acknowledged,
-  missing-completion and disconnected-stream paths stay unchanged. A nil
-  result with no in-flight ACP RPC is not timeout evidence; native async work
-  without a prompt RPC retains its existing cancellation contract. A locally
-  untracked ACP RPC is covered only when the adapter reports a timeout.
-- Fence activity and all terminal claims under the quarantine boundary:
-  generation zero, explicitly numbered, and submission-only recovered
-  completion and failure. Orchestrator consumers of already queued running,
-  ready and terminal events check the exact execution's quarantine and stop
-  ownership under the session guard, after waits and before applying state,
-  closing a turn or draining its queue. A failed stop never makes a queued
-  ready event authoritative. Keep ordered durable stream bookkeeping; process
-  exit does not prove that earlier tool effects did not occur or authorize replay.
-- Refuse quarantined execution in readiness, active-generation visibility,
-  direct prompt and steer, final `BeginPrompt`/dispatch and dispatch retry.
-  An entry check cannot fence attachments, MCP or journal prep in flight.
-  A rejected pre-wire prompt uses the existing unsent submission disposition.
-  Serialize final transport admission with the reservation without holding
-  `promptLifecycleMu` across callback-producing work. The marker never clears
-  on the abandoned execution object.
+Carry the captured session/turn, execution and prompt generation (plus
+activity epoch where already required) through both lifecycle seams. Do not
+reselect by session after releasing the session guard. At startup/verified
+adoption capture the authenticated agentctl instance, `ProcessManagerID`, and
+process generation as one immutable binding, including non-journal ACP.
+Extend the authenticated startup/attachment response where needed; a
+delivery descriptor alone is not a source for non-journal bindings. A changed
+manager or process is not proof the old process has exited.
 
-### Orchestrator stop
+Use an exact-only agentctl cancel operation (and outcome lookup), distinct
+from the legacy action whose nil payload selects the current adapter. Bind
+the operation ID to that process binding and the peer's admitted prompt.
+Register the peer prompt reservation before acknowledging async dispatch;
+under the peer admission lock, either cancel the accepted-but-unsent work
+with proof it never started, or pin the registered ACP prompt. Initial
+dispatch, steer/handoff, and synthetic wakeups cannot start an overlapping
+prompt after the cancellation owns the gate. If identity no longer matches,
+return conflict before selecting or notifying any adapter. An actual native
+async turn without an in-flight prompt RPC keeps its legacy behavior; the
+accepted-but-unsent window is not this case.
 
-Both shared cancellation seams use the same typed outcome and exact stop
-helper. `cancelAgentWhileUnlocked` serves explicit, silent, Send now, peer,
-and context reset cancellation. `cancelAgentWhileUnlockedForPrompt` serves
-coordinator `CancelTurn` and the step-completion watchdog. A confirmed stop
-proceeds whether the escalation included `ErrCancelEscalated`, `ctx.Err()`,
-or neither. A failed or unconfirmed stop returns an error before any
-source-specific settlement or action.
+Only one peer outcome owns the grace period. A genuine provider terminal
+response may win before timeout (including natural completion); a local SDK
+context return or the closing of `rpcDone` is not a provider acknowledgement.
+Commit timeout to the captured peer operation before abandoning the SDK wait.
+The prompt waiter and cancel response read this same committed outcome rather
+than racing two timers. Peer duplicates and exact outcome lookup return the
+retained outcome without a second `session/cancel`, even after the completion
+consumer released the local prompt. Keep one unresolved receipt per process,
+retired only after matching backend settlement; clearing a receipt must not
+let a delayed duplicate notify a later turn. If the manager disappears the
+backend still has the unresolved intent and cannot infer acknowledgement.
+Pre-wire `RequestNotSent`/disconnect uses the existing
+path. For a sent request with a lost response, use bounded exact lookup or
+idempotent retry of that same operation. Unknown stays blocked; never send an
+unbound cancel or replace the operation to turn an unknown into success.
 
-The cancel RPC retains its existing deadline. When it returns the typed
-outcome, use a fresh detached `cancellationOperationTTL` budget (30s) for the
-first relock and exact stop. On successful stop use a fresh bounded settlement
-budget for the second relock, captured-turn reconciliation and source-specific
-action admission. Thread that context through explicit, silent, Send now,
-coordinator, watchdog and reset owners; do not use the expired cancel-RPC
-context for DB writes or joined actions. Replacement dispatch retains its
-own existing deadline. Do not silently renew an expired phase.
+### Recoverable quarantine
 
-The helper performs these steps:
+Reserve cancellation on the lifecycle execution under `promptLifecycleMu`,
+mutually exclusive with final ordinary dispatch and bounded steer admission.
+Release the mutex around callback-producing work and the cancel RPC. Before
+the first exact request can be sent, persist one bounded pending intent as
+typed `executors_running` metadata: operation ID, captured session/turn,
+execution, prompt and peer process identity, plus durable submission/stream
+identity when present. Write and clear it by exact conditional update; normal
+inventory writers preserve it and cannot overwrite a rotated owner. If the
+write fails, do not send. Revalidate the execution object, generation and
+reservation before committing quarantine after the RPC. Ownership loss
+returns `ErrPromptActivityNotOwned`; never mark or stop the successor.
 
-1. Bind cancellation and stop to the exact execution and prompt generation
-   captured under the guard. Pass that identity through the lifecycle cancel
-   seam; never re-resolve by session after the RPC. A mismatch fails closed
-   without stopping or reconciling a successor. Check any outstanding teardown
-   claim for the captured execution before treating missing registration as
-   proof of process exit.
-2. Under the guard, claim exact teardown with
-   `claimExecutionTeardownWithTokenAndTurnPolicy(sessionID, executionID,
-   executionTeardownIntentForce, true)` and keep the returned token. Do not use
-   `claimForcedExecutionCleanup`; it waits for the cancellation that is calling
-   it. A completed existing claim counts as stopped. An incomplete claim held by
-   another owner fails closed: return `errExecutionTeardownInProgress` without
-   reconciling, so the cancellation fails, its progress clears, and the
-   lifecycle flag stays set. A retry proceeds once that owner completes the
-   claim, or claims the stop itself after the owner releases it. Settlement
-   never relies on an unconfirmed stop.
-3. Use a lifecycle agent-process stop, not `Executor.StopExecution`.
-   Reuse agentctl's `StopAgentProcess` and owned process-group reap behind
-   `POST /api/v1/agent/stop-exact`, separate from the legacy unbound POST so an
-   older peer cannot silently ignore the fence. Bind it to the authenticated
-   instance, `ProcessManagerID`, and the process generation captured at
-   start/initialization or verified adoption. Validate both process identities
-   under the process manager lock that serializes start and stop. Return
-   success only for confirmed reap or a previously confirmed stop of that
-   identity. Unsupported peer, mismatch, unknown and timeout fail closed
-   without generic runtime teardown.
-   Observe the RPC phase deadline at lock admission and before mutation; bound
-   any peer-side reap tail by the existing process-reap grace. A client timeout
-   is an unknown outcome, not license to start or stop another process.
-4. On confirmation, retire old event/stream ownership and persist the captured
-   `executors_running` row as terminal with PID cleared and its resume token
-   and attachment intact. Use existing conditional stopped-row repair
-   semantics and propagate failure before unregistering the captured execution.
-   Retry may finish bookkeeping after confirmed reap. Accept absence only when
-   the exact peer, completed claim or exact terminal record proves exit;
-   observer-side absence and generic not-found errors do not.
-5. Reacquire the guard with the settlement context. Revalidate the captured
-   turn and execution before state writes:
-   - Stopped: complete the claim with its token, mark the execution terminal,
-     settle its background work without waiting for the lifecycle lock, and
-     retire its activity. These steps match the owned-teardown branch of
-     `handleAgentStopped`, which ignores the resulting `agent.stopped` and
-     preserves the active turn for cancellation reconciliation.
-   - Not stopped: delete only this claim with
-     `executionTeardownClaims.CompareAndDelete(terminalExecutionKey(sessionID,
-     executionID), claim)`, as `reapPromptUnreadyExecution` does, and return the
-     stop error. `releaseExecutionTeardownClaim` is not used because it deletes
-     whatever claim is stored. The cancellation fails without reconciliation,
-     and the lifecycle flag stays set.
-   - Relock failure: still CAS-complete the claim if stop and runtime
-     retirement were confirmed, so a late `agent.stopped` stays owned;
-     otherwise token-delete only the caller's claim. Return the relock error.
-     Retry consults exact proof, not mere absence, and never reconciles a successor.
+An acknowledged or proven unsent result clears the matching intent through
+normal acknowledgement/unsent handling. On a committed peer timeout,
+quarantine is sticky for the abandoned execution; return
+`ErrCancelNotAcknowledged` even when local cleanup returns nil or a deadline.
+On an unresolved sent outcome retain the pending intent and both admission
+fences, but do not claim a timeout or run the stop without the peer result.
+While pending, hold state-changing terminal projection until the outcome is
+known, without blocking prompt waiter notification or ordered persistence.
+After acknowledged cancellation allow the legitimate ordered projection;
+after quarantine never reapply it.
 
-Existing reconciliation then writes `WAITING_FOR_INPUT`, closes the captured
-turn, records the status message, parks queued messages, and evaluates the
-cancellation workflow policy. One WARN log records the session ID, execution ID,
-and stop result.
+The intent remains through process proof, delivery confirmation, and guarded
+settlement. Startup and reconnect must inspect it before live adoption or
+prompt admission (including non-journal attach), block on malformed or
+unverifiable ownership, and reconcile only the captured operation against
+the authenticated peer. Reopen after timeout-before-stop by continuing exact
+stop; reopen after reap-before-SQL by reading the same peer's reap receipt,
+not issuing a second kill. If the peer is unreachable or replaced and no
+exact proof is available, retain recovery state and fail closed. Use existing
+recovery ownership, not a second retry scheduler. Recovery cannot replay
+ephemeral actions from an interrupted request, including its prompt; retain
+their queued inputs under existing claim recovery and require a new explicit
+action when they cannot be deduplicated.
 
-Workflow context reset uses the operation's confirmed stop disposition, not
-just the provider sentinel, to allow the normal no-live-execution reset path
-to clear the saved resume identity. Plain `ErrCancelEscalated`, unconfirmed
-stop and superseded ownership remain fail-closed.
+Both escalation helpers release only the captured local waiter. They do
+not publish `AgentReady`, request background MCP reconfiguration, or project a
+synthetic terminal outcome. Fence all revival and terminal paths: unnumbered,
+numbered and submission-only claims, queued lifecycle notifications,
+`handleAgentStreamEvent` raw complete/error and `handleAgentTurnFailed` retained
+failures. Recheck under the session guard after every wait/relock and before
+state, recovery, workflow, turn or queue mutations; do not retain a
+pre-guard check as authority. Preserve ordered journal/transport commits
+separately. Readiness, active generation for dispatch, prompt/steer entry
+points, final `BeginPrompt`/dispatch and transport retries refuse a
+quarantined or pending-unknown owner. A pre-wire rejection uses existing
+unsent delivery disposition. The cancellation retry lookup still identifies
+the quarantined execution.
 
-| Step | Session guard | Rule |
-| --- | --- | --- |
-| Lifecycle cancel | Released | Unchanged; the agentctl client lease ends when it returns |
-| Teardown claim | Held | Atomic with the live-execution check |
-| Process stop | Released | Exact agentctl process stop; no container, pod or sandbox teardown |
-| Relock | First after RPC and second after stop use their phase budgets | Claim completion/deletion also happens on relock failure |
-| Claim completion and bookkeeping | Held | Uses the exact claim token |
-| Session reconciliation | Held | Unchanged |
+### Exact stop and delivery settlement
 
-The cancellation projection stays pending through the stop, so desktop and
-phone composers show the existing cancelling state.
+Both `cancelAgentWhileUnlocked` and `cancelAgentWhileUnlockedForPrompt`
+consume the same captured outcome. They proceed on exact proof regardless of
+any local error joined to the peer timeout. Use the existing exact teardown
+claim for arbitration, with `preserveActiveTurn=true` and token-scoped
+completion/deletion. The generic `cleanupCompleted` bit, `NotFound`, a bare
+`STOPPED` row, and missing registration are not exit evidence. Check
+incomplete foreign ownership even when the registration disappeared. Accept
+only the authenticated receipt for this operation and process, or its
+conditional durable mirror. A foreign claim without proof never settles
+cancellation; retry exact stop or fail closed. A successor identity neither
+authorizes a stop nor receives the old cancellation's reconciliation.
 
-### Next prompt
+Send `POST /api/v1/agent/stop-exact` to the authenticated instance with the
+operation ID, manager and process generation. This route cannot degrade to
+legacy agent stop or runtime force. Check the identity, operation and deadline
+at context-aware peer start/stop admission before mutation. The client sends
+its remaining budget; the server clamps it to its own maximum and measures
+it on its monotonic clock. Honor disconnect before admission. After admission
+reserve the captured child against replacement independently of the HTTP
+request. Signal the exact owned process group before waiting for potentially
+blocking adapter/session cleanup. Reuse existing bounded TERM/KILL and
+process/wait verification, separating child/group exit from worker drainage;
+no unbounded `startMu`, `m.mu` or adapter `Close` wait on the reap path.
+Any post-response tail is single-owner, bounded by the existing reap grace
+and scoped to the captured child, not whatever is now current. Record an exit
+receipt only on verified process/group exit; lost reply or reap deadline
+requires exact lookup, not a new unbound stop. Retire/fence adapter callbacks
+before reusing the agentctl instance; a stuck cleanup must not allow starting
+in that manager. Unsupported peer or transport loss leaves work blocked,
+with no Docker, Kubernetes or other environment teardown fallback.
 
-`ensureSessionRunning` cold-resumes from the stopped row and its stored token.
-Reuse its runtime attachment as a workspace, not a live process. Allocate a
-fresh backend execution identity and initialize a fresh agent (even when it
-uses the same agentctl instance); a native-restore agent loads the same ACP
-conversation. Reject stale stream callbacks by old execution and process
-identity. Send now uses the same path for its replacement prompt.
-Standalone, local/remote Docker, shared/dedicated Kubernetes, SSH, Sprites
-and plugin runtimes use the same authenticated route when they provide that
-managed process boundary. Unsupported peers fail closed without stopping
-workspace tools, siblings or environment resources.
+For a durable submission, the exact cancellation owner verifies the captured
+submission, incarnation, harness generation and stream against peer journal
+and SQL. After reap, reuse `CancelDeliverySubmission` / journal
+`CancelSubmission` for a still-live captured submission: commit one
+cancelled terminal and ordered event on the peer, idempotent on retry. Do
+not overwrite a previously retained terminal with synthetic cancellation.
+Replay/commit the terminal and cursor through existing ordered SQL delivery
+reconciliation and confirm matching terminal proof before permitting native
+resume. A suppressed domain callback is not a delivery acknowledgement:
+preserve the SQL commit and confirm it before acknowledging or retiring the
+peer sequence. Preserve interrupted-unknown and existing recovery blocks
+when outcome, owner or history cannot be proven. Process exit is never
+evidence of no prior effects or permission to replay the old prompt.
+A lost journal reply or failed SQL write after reap leaves the intent and
+fence intact; re-read exact receipts and retry idempotently without re-kill,
+duplicate terminal or successor delivery. Non-journal sessions skip only
+the journal step, never process proof.
+
+Persist exact exit provenance with the terminal executor row (PID cleared,
+attachment and resume token preserved) before unregistering the captured
+execution. Keep enough retired ownership to reject late callbacks without
+claiming a foreign token. Reconciliation closes only the captured turn,
+parks or hands off queued messages according to the original source, and
+applies that source's workflow policy. Clear the intent only after required
+process, delivery and turn settlement is durable; failed/retried guarded
+settlement reuses that evidence. Workflow context reset may clear the resume
+identity only after confirmed stop and delivery settlement, not from the
+presence of the provider sentinel. Plain `ErrCancelEscalated` retains its
+existing reset refusal.
+
+### Deadlines and resume
+
+Keep the original cancel-RPC deadline and release the session guard for
+transport. For a typed timeout, use one detached 30s
+`cancellationOperationTTL` for first relock plus stop. Use a fresh bounded
+settlement budget for second relock, journal and SQL recovery, and
+source-specific state writes/action admission. An expired relock still CAS-
+completes or releases the exact owned token as evidence permits, without
+performing guarded state writes. Do not extend an expired phase implicitly.
+Thread the accepted operation context through explicit, silent, Send now,
+coordinator, and watchdog paths. In particular, workflow reset has an outer
+waiter and guard at `cancelAgentSilentWithGuardActionKindExclusiveConflict`;
+after authorized reset admission it must use the service-owned bounded
+operation/result for the wait, final relock and token write, not reuse the
+expired RPC context. Caller disconnect may stop waiting but does not stop
+owned cleanup; replacement prompt work keeps its existing separate deadline.
+
+`ensureSessionRunning` cold-resumes only after the terminal inventory and
+delivery proof. Reuse the workspace attachment, not the old process. A
+fresh execution and process load the same native conversation if supported;
+stale events cannot touch that execution. Standalone, Docker (local/remote),
+shared/dedicated Kubernetes, SSH, Sprites and plugin runtimes use the same
+qualified agentctl process boundary without altering workspace resources or
+siblings. A mixed-version peer that lacks exact cancellation is not allowed
+to perform unbound cancellation as a fallback for this managed prompt path.
 
 ## Compatibility and persistence
 
@@ -409,14 +435,15 @@ Existing [cancellation responsiveness](../../../plans/turn-cancellation-responsi
 [resumed-turn cancellation](../../../plans/resumed-turn-cancellation/plan.md), and
 [ceiling replay](../../../plans/ceiling-replay-cancellation-deadlock/plan.md) results remain historical evidence.
 
-Use real agentctl and repository integration to prove exact agent-process
-termination with workspace tools and siblings intact, a terminal inventory
-row that cannot be reattached as live, and native resume into a new process.
-Test a delayed stop for a prior process generation. Lifecycle tests use
-barriers around final prompt/steer admission and matching terminal claims;
-orchestration tests keep the turn open and queue parked on stop failure,
-including queued ready, stale ownership and deadline failures. Desktop and
-phone verify exact process exit before sending a follow-up.
+Use real ACP/WS and HTTP fixtures for authoritative timeout, acknowledgement,
+reply loss, accepted-but-not-started cancellation and delayed prior-process
+requests. Hold peer start admission and adapter cleanup independently and
+verify exact exit or unknown within the phase budget. Reopen the real
+repository with a retained peer at timeout-before-stop and reap-before-SQL;
+inject peer journal and SQL settlement failure and prove one terminal,
+no old replay and exactly one distinct successor. Use barriers for final
+prompt/steer and raw/lifecycle/retained terminal callbacks across failed stop
+and guard relock. Desktop and phone prove exit before follow-up.
 The [unacknowledged cancel package](../../../plans/unacknowledged-cancel-stops-agent/plan.md)
 defines the exact tests and commands.
 

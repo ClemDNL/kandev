@@ -71,7 +71,7 @@ An exact stop leaves the workspace and sibling executions intact.
   execution shall not return the session to `RUNNING` or the task to
   `IN_PROGRESS`, shall not complete the turn or settle the session, and the
   system shall not dispatch a prompt or steering message into that execution.
-  This holds whether or not the stop has succeeded yet.
+  This holds before confirmed stop, including after backend restart.
 - **AC-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002.5:** When a turn
   cancellation is acknowledged, the system shall keep the agent process running
   and settle the cancellation as before.

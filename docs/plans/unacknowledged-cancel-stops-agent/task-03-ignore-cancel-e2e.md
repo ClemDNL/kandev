@@ -103,9 +103,9 @@ Acknowledged-path guards, which override the join timeout to 12s:
 
 ## Acceptance
 
-1. Before Tasks 01 and 02, the new desktop spec fails at step 4 or 5: the
-   session returns to `RUNNING`, or the follow-up is rejected or queued. After
-   them, it passes.
+1. Before Tasks 01 and 02, the old exact process is still alive at step 5,
+   before any follow-up can trigger readiness recovery. After them it has
+   exited. Task 02 covers slow/inconclusive stop and recovery separately.
 2. Desktop and phone specs pass, and the re-run list passes or has documented
    contract-only assertion updates.
 3. Public docs validation passes.

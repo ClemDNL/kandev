@@ -56,11 +56,10 @@ passthrough, disconnected streams, session Stop and task Stop are unchanged.
   detached work are not implicitly stopped.
 - Cancellation progress remains pending until the stop finishes, so a slow
   process stop extends the visible cancelling state.
-- A failed stop fails the cancellation. The lifecycle state stays marked so a
-  retry stops the exact process. Prompts cannot fall back to generic runtime
-  teardown while the cancellation still owns that execution.
-- `lifecycle.Manager.CancelAgent` no longer guarantees that the process
-  survives cancellation; it guarantees that only for acknowledged cancels.
+- A failed or unconfirmed stop fails the cancellation. Persisted exact intent
+  and peer outcomes keep recovery fenced across backend restart. Resume needs
+  verified process exit and matching delivery settlement; it never replays
+  the old prompt or falls back to generic runtime teardown.
 
 ## Alternatives Considered
 

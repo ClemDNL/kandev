@@ -84,10 +84,10 @@ returns the joined not-acknowledged error.
 
 ### In scope
 
-- Sticky quarantine bound to exact cancellation ownership, with terminal
-  event and final prompt/steer admission fences.
-- Process-only termination via authenticated agentctl, exact teardown claims,
-  independent bounded stop/settlement phases and resumable terminal inventory.
+- Authenticated peer cancellation, authoritative outcome and durable intent.
+- Sticky admission/projection fences for the abandoned execution.
+- Exact agent-only reap, bounded cancellation/settlement, and recovery of
+  process and delivery evidence without workspace teardown.
 - A mock-agent scenario that ignores `session/cancel`, plus desktop and phone
   E2E coverage.
 - Re-running the existing E2E flows that cancel `/e2e:cancel-hold` past the
@@ -109,27 +109,24 @@ returns the joined not-acknowledged error.
 
 ## Technical approach
 
-### Work order 01: Lifecycle signal, ready suppression, and fences
+### Work order 01: Authoritative cancel outcome and quarantine
 
-Reserve cancellation against final ordinary/steer dispatch and carry captured
-execution and generation through the RPC. Revalidate under the lifecycle
-lock before installing sticky quarantine. Fence unnumbered, numbered and
-submission-bound completion, suppress synthetic ready/terminal projection, and
-reject all admissions into the abandoned execution.
+Reserve cancellation against final ordinary/steer dispatch. Bind the cancel
+itself to the authenticated process and peer-admitted prompt, including
+accepted-but-not-started work. Commit one peer timeout outcome before
+abandoning its local SDK wait. Persist exact intent before the RPC and query
+the same peer operation on loss. Fence new dispatch and stale terminal
+projection without stopping journal persistence.
 
 ### Work order 02: Exact process stop and cancellation settlement
 
-Use the existing agentctl process-only reap behind a new internal endpoint
-that verifies instance, process-manager ID and process generation. Do not
-force-stop the workspace runtime. Retain the exact inventory row as terminal
-with its saved resume token and attachment. Resume starts a fresh execution
-and process in the retained environment.
-
-Apply the exact stop in both orchestration seams, with detached, bounded first
-relock/stop and second relock/settlement phases. Fence already queued terminal
-events after their guard waits. Keep teardown claims token-scoped; no
-settlement on inconclusive stop or successor mismatch. Run workflow context
-reset only after a confirmed stop, and preserve plain escalation behavior.
+Use an exact authenticated agentctl route for bounded admission and process
+reap, not generic workspace teardown. Receipt provenance, not generic
+cleanup completion, controls settlement. Reconcile retained intent before
+startup/reconnect adoption and confirm peer journal plus SQL disposition
+after reap before unblocking the session. Carry bounded contexts through
+outer waiters, and gate all queued lifecycle, raw-stream and retained-failure
+projections. Resume into a fresh process in the retained environment.
 
 ### Work order 03: Ignore-cancel mock and E2E
 
@@ -155,6 +152,8 @@ answered in a fresh execution. Re-run the affected specs and update public docs.
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
 | Managed local and remote runtimes | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
 | Old or unavailable agentctl peer | No process exit proof | Refuse settlement without destructive fallback | WO-02 failed-stop test |
+| Sent response lost / backend restart | Local gate release may look like acknowledgement or permit adoption | Exact peer outcome plus durable backend intent; no success or dispatch without proof | WO-01 WS and WO-02 retained-peer tests |
+| Journal or SQL settlement fails after reap | Process cleanup cannot prove delivery | Keep intent and exact receipt, retry ordered settlement without replay | WO-02 real delivery test |
 | Passthrough (Ctrl-C) | Unchanged | Unchanged | Existing passthrough cancel tests |
 
 ## Design review
@@ -177,6 +176,14 @@ terminal forms and queued orchestration callbacks; reserved cancellation against
 final dispatch/steer; scoped native async work by actual in-flight RPC evidence;
 and required pre-follow-up process exit plus a message watermark in E2E.
 
+Round 2 (reviewed `d34a73411f`, zero consecutive clean reviews): consolidated
+peer acknowledgement, bound cancellation before adapter selection and handled
+accepted-before-RPC admission, required exit receipt provenance, fenced raw
+and retained terminal consumers, made quarantine recoverable across backend
+restart, specified peer/SQL delivery settlement, and bounded admission/reap
+and the outer reset waiter. E2E RED now targets the process still running
+before follow-up.
+
 ## Dependency order
 
 Run the work orders in order. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -184,7 +191,7 @@ end-to-end assertions need both.
 
 ## Work orders
 
-- [ ] [Task 01: Lifecycle signal, ready suppression, and fences](task-01-lifecycle-unacknowledged-cancel.md)
+- [ ] [Task 01: Authoritative cancel outcome and quarantine](task-01-lifecycle-unacknowledged-cancel.md)
 - [ ] [Task 02: Stop the agent after an unacknowledged cancel](task-02-orchestrator-stop.md)
 - [ ] [Task 03: Ignore-cancel mock, E2E, and public docs](task-03-ignore-cancel-e2e.md)
 
