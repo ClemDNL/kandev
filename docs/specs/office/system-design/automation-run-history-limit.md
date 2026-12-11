@@ -198,43 +198,11 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    status, determine whether an unresolved operation still needs that row.
    Unknown or unreadable state is not eligible.
 
-   For an identified ordinary dispatch, the launch consumer must acquire an
-   exact-run admission on the writer before task creation, continuation
-   selection/mutation, or provider work. Authorize the still-dispatchable
-   state and claim identity under the same automation row fence as pruning;
-   never rely on `WithRetryRunLock`'s pre-lock lookup. A live or ambiguous
-   dispatch claim protects the run until binding, terminal outcome, or
-   reconciled cancellation. Do not retain SQL locks across launch I/O.
-   Missing, terminal, or already-claimed IDs return a no-op before any
-   side effects. Keep the legacy ID-less path distinct: identified dispatch
-   failures update only their claimed exact run, never call `RecordRun`
-   to manufacture a replacement or reenter the automation mutex.
-
-   Persist ordinary dispatch ownership keyed by run ID, owner incarnation,
-   attempt token, and the exact operation identity before external calls.
-   Record preparation/bound task identity, queued start identity and
-   acceptance evidence before transferring authority. A ceiling-deferred
-   start hands off to the durable queued item with the exact run token;
-   consuming that item can continue the claim once, not start a parallel
-   dispatch. `ReconcileOpenRuns`, stop/cancel and launch settlement must
-   respect this owner and use token-checked updates. Startup does not
-   terminalize another live owner. Recovery after verified owner exit (or
-   a provider-fenced takeover) resumes the same operation or settles a
-   proven rejection. For unknown acceptance, keep the claim and dedup key
-   pending until reconciliation, including when a displayed failure exists;
-   never use an expired timer alone as proof that no task was created.
-
-   Managed delivery uses a separate exact-run operation. Persist the original
-   immutable destination and stable managed input occurrence ID before
-   enqueue. `DispatchManagedAutomationRun` claims that operation under the
-   same writer fence as pruning, then sends outside the lock. The managed
-   host's durable input/operation ledger, not the run display status, owns
-   delivery terminality. Look up by occurrence even if the acknowledgement
-   or input ID response was lost. Reconcile unresolved operations regardless
-   of run status; never redirect to a changed destination or discard unknown
-   acceptance at the retry limit. Only proved terminal input or a definitive
-   non-admission permits row-only pruning. Do not delete the managed
-   conversation or its input ledger.
+   Both before the first consumer claim and while a dispatch or managed input
+   remains unresolved, keep the run even if a display status is terminal.
+   [Dispatch and reset admission](automation-run-history-admission.md)
+   defines publish ownership, exact-run consumption, managed settlement and
+   their shared writer fence.
 3. Resolve the real associated task from the run binding or committed retry
    task-create operation. If external acceptance or the binding is ambiguous,
    keep the run until reconciliation resolves ownership. Under the task row
@@ -297,19 +265,10 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    retains that behavior. Cover every manual path that removes a reference,
    including delete-all, and share the reservation checks with new bindings.
 
-   Unscoped delete-all acquires a durable automation reset operation before
-   **any** stop, teardown or other destructive side effect. In one writer
-   transaction reauthorize retained runs and all receipts, persist the exact
-   run cohort and its references under a unique reset token, and fence
-   competing pruning, reset, new admission and new binding. A denied reset
-   has no side effects. An in-flight launch remains owned until its stop or
-   acceptance reconciles; the reset cannot cancel or remove an unrelated
-   later task from a stale inventory. Later protected and unprotected
-   firings defer without consuming their keys. Recheck task sharing when
-   removing an owner. End the fence only after the authorized cohort
-   and receipts are finalized or the operation safely aborts; committed
-   cleanup is recoverable under the same token. Keep locks short and do not
-   re-snapshot additional runs after preflight or hold SQL locks over I/O.
+   Unscoped delete-all uses the
+   [recoverable reset admission](automation-run-history-admission.md#unscoped-reset)
+   before destructive work. Its cohort and creator authority are frozen under
+   the writer fence; later admissions defer without success or key consumption.
 
 Task reservation, shared transaction, and cleanup recovery are specified in
 [automation run history: task cleanup](automation-run-history-task-cleanup.md).
@@ -417,15 +376,16 @@ a 300 ms coalescing window anchored to the first matching notification, not
 restarted by later events. Keep request-order guards in the Automations page,
 history page, and sidebar.
 
-Multi-backend retention uses a shared NATS transport for both scoped WS
-invalidation and peer legacy-reclaim wakes; an in-process bus is valid only
-for a standalone backend. Pin the deployment's transport identity and role
-configuration for the shared database, validate actual common transport
-connectivity before allowing retention or accepting a retention-participating
-peer gateway, and refuse mismatched or unconfigured transport in that mode.
-Each gateway must subscribe for fanout, not load-balance a single delivery.
-Reconnect or transport recovery reloads the authoritative list. With
-retention disabled, existing retry-only participation stays supported.
+Multi-backend retention uses a dedicated NATS coordination bridge for scoped
+prune invalidations and legacy-reclaim wakes only. Configure it independently
+of `events.Provide`; do not replace the ordinary execution bus or relay
+`AutomationTriggeredEvent` through the bridge. Standalone uses local
+notifications. Pin the deployment's bridge identity and verify peers share
+its fanout subjects before enabling retention on shared PostgreSQL. Reject a
+local-only or mismatched bridge in that mode. Each gateway fans out only to
+its own authorized workspace clients. Reconnect or transport recovery reloads
+authoritative history; a missed wake does not erase durable pruning work.
+With retention off, existing retry-only participation stays supported.
 
 The automation editor's `RunsSection` also subscribes through
 `useAutomationRuns` for its workspace and automation. Reuse the hook's

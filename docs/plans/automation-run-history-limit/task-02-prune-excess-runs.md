@@ -24,6 +24,7 @@ acceptance_criteria:
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
   - ../../specs/office/system-design/automation-run-history-task-cleanup.md
+  - ../../specs/office/system-design/automation-run-history-admission.md
 ---
 
 # Task 02: Prune excess runs
@@ -106,9 +107,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   row effects and a successful subsequent firing.
   Test live ordinary claims across peer startup, owner exit before and after
   acceptance, and ceiling-deferred handoff with stale-owner settlement.
+  Pause ordinary firing after commit but before event publication; test peer
+  startup while publisher lives and recovery after publisher exit. Verify
+  dedup and dispatch count, safe input projection, and a late stale offer.
   For managed delivery, lose the last enqueue response after the host commits;
   protect the failed-looking run until authoritative terminal evidence, and
   prune only the row without touching the original managed conversation.
+  Lose acknowledgement before destination/session replacement or approval
+  revocation; settle only against original host evidence, with no redirection.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
   Verify live and expired claim ownership on two stores. Restart after usage
   fence acquisition and after ready, assert resumed writes on intact tasks,
@@ -133,11 +139,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   a successor drains the job without another firing. Check a mismatched home.
   Verify real peer-local resource placement with separate homes on one DB;
   absence under the custodian's different root must not settle cleanup.
-  Run two compatible NATS-connected backend gateways over PostgreSQL:
-  peer-originated legacy wake arrives at the custodian, and an idle
-  peer-connected editor receives a scope-limited prune notification.
-  Use a disposable broker fixture and reject an unconfigured process-local bus
-  for shared retention. Include this production-transport case in backendapp.
+  Run two compatible gateways with the isolated NATS coordination bridge
+  and PostgreSQL. Fire real ordinary and retry-enabled automations, proving
+  one execution per occurrence and local execution bus semantics unchanged.
+  An idle peer receives pruning; a peer legacy wake reaches its custodian.
+  Reject mismatched coordination configuration and preserve a peer-private
+  aged-out checkout plus a same-path custodian checkout.
   Exercise SSH-only targets: clean with opt-in on/off or unknown, known
   absence, dirt/unreachable, clean replacement at the same path, late stash
   and unpublished commits, and crash after removal before persistence.
@@ -161,6 +168,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   admission and exercise late protected and unprotected firings from a peer.
   No post-snapshot task is swallowed. Mix a foreign receipt with an active
   unprotected task; on denial assert zero stop/delete calls.
+  Exercise authenticated HTTP webhook backpressure at reset and successful
+  same-key retry after it; manual Run reports busy and polling keeps eligibility.
+  Restart before the first reset effect, after one deletion, and after the
+  final transaction before reply. Resume only the original cohort, reject stale
+  owner effects and replay of the completed reset, and reopen admission.
   Exercise the real prior dispatcher when a new client sends the dedicated
   reset action against nonempty history; assert no run, task or pointer is
   touched, and keep the legacy run-array and delete-all contracts unchanged.

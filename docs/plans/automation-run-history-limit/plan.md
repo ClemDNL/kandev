@@ -7,6 +7,7 @@ requirements:
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
   - ../../specs/office/system-design/automation-run-history-task-cleanup.md
+  - ../../specs/office/system-design/automation-run-history-admission.md
 legacy_specs: []
 ---
 

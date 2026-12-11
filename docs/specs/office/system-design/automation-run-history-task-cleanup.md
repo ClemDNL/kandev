@@ -70,6 +70,13 @@ It uses the task system's existing cleanup queue without adding a second queue.
   shared transport to that owner rather than running removal locally.
   The owner re-reads current selection, liveness and ownership. No in-memory
   observation from the peer transfers custody.
+  Before any script, removal, or inventory finalization, verify the original
+  placement here as for full deletion. Shared, verified storage is required
+  for forwarded physical reclaim. An aged-out checkout on a peer-private
+  volume remains in place and in inventory; no same-path or missing-path
+  result on the custodian may settle it. Report the placement block without
+  attempting cleanup there. Outside shared retention, keep the previous
+  legacy placement contract.
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.

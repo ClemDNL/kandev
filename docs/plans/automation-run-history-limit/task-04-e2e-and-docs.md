@@ -60,8 +60,9 @@ document the setting in the public automation guide.
   revision precondition and policy conflict payload.
   Cover current-version backup verification without an active worker and
   offline custody rebind after fencing the source backend.
-  Document the shared NATS prerequisite and that inaccessible peer-private
-  artifacts are retained, not treated as removed.
+  Document the separate NATS coordination bridge for shared retention and
+  authenticated webhook backpressure during a manual reset. Explain that
+  peer-private artifacts are retained rather than treated as removed.
 
 ## Out of scope
 
