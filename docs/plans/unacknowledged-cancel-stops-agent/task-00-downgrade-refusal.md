@@ -26,8 +26,9 @@ before intent allocation is enabled.
 - A `kandev_meta` key holding a required enforcement level. Startup refuses,
   with an operator message, when the level exceeds what the binary supports.
   This binary supports level 0 and so refuses level 1.
-- The level constant, reader and refusal, read inside `provideSQLite` and
-  `providePostgres` right after `ensureMetaTable`, before staging sweeps,
+- The level constant, reader and one shared refusal helper, called inside
+  `provideSQLite` and `providePostgres` right after `ensureMetaTable`, and from
+  `maintenance.Run` (before `NewWithDB`) and `inventoryrepair.Apply`, before staging sweeps,
   the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
   real predicate (intents, obligations, protected streams with unreleased
   frames) and factory-reset clearing come from WO-01 and WO-02.
@@ -48,13 +49,13 @@ before intent allocation is enabled.
 
 1. A binary supporting the level starts normally with and without the marker.
 2. A binary simulated at a lower supported level refuses a higher marker.
-3. The refusal runs before any sweep, snapshot, prune, migration or launcher mutation (a refused boot leaves `backups/` byte-identical), and the writer follows an injected predicate globally.
+3. A downgraded binary running offline maintenance or worktree repair refuses a marked store. The marker clears after a session with an unsealed protected stream is deleted and retired. The refusal runs before any sweep, snapshot, prune, migration or launcher mutation (a refused boot leaves `backups/` byte-identical), and the writer follows an injected predicate globally.
 
 ## Verification
 
 From `apps/backend`:
 
-    go test -race ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker' -count=1
+    go test -race ./internal/persistence ./internal/maintenance ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
 
@@ -64,7 +65,7 @@ From the repository root:
 
 ## Likely files
 
-- `apps/backend/internal/persistence/provider.go`
+- `apps/backend/internal/persistence/provider.go`, `apps/backend/internal/maintenance/run.go`, `apps/backend/cmd/worktree-inventory-repair` (`inventoryrepair/apply.go`)
 - `apps/backend/internal/task/repository/sqlite/`
 
 ## Results

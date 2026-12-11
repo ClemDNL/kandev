@@ -55,8 +55,9 @@ supersede an in-flight turn cancel and keeps its existing outcome.
 - A cancel that times out costs a process restart on the next prompt. Agents
   with native session restore resume their conversation; other agents use
   Kandev's existing resume behavior for that agent type.
-- The agent's descendant process tree is frozen, enumerated and killed,
-  including detached tool children such as `setsid` commands.
+- The agent's launch-time cgroup is killed and proven empty, including
+  detached tool children such as `setsid` commands. Launches without that
+  containment keep the legacy cancel.
 - Agent-owned process groups are reaped, including earlier RPCs still open
   after a foreground handoff. Earlier turns keep separate delivery evidence.
   Independent workspace tools and work already detached from the agent tree

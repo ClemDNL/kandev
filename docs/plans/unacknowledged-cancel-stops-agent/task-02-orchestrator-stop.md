@@ -48,18 +48,15 @@ every cancellation source.
   drainage. Bound the reap tail and forbid replacement in that manager
   before old callbacks are fenced. Do not call generic `StopExecution` or
   `StopInstance`, including through a prompt-readiness fallback.
-- Fence and reap `terminal/create` process groups for the captured ACP
-  binding. Today `TerminalManager.Create` uses plain `exec.Command` in
-  agentctl's own group and Kill/Release signal only the leader. Start each
-  ACP terminal in its own group (Setpgid), record
-  birth identity, and prove exit with `processidentity.OwnedGroupTerminated`.
-  Platforms returning `ErrUnverifiableIdentity` (Windows) are unqualified and
-  keep legacy cancel. Include concurrent creates; preserve unrelated
-  user terminals.
+- Fence and reap the agent's launch-time cgroup v2 leaf, including ACP
+  `terminal/create` commands placed in it. Stop-exact uses `cgroup.kill` (or
+  freeze then kill until empty) and proves exit with `cgroup.events
+  populated 0`. Launches without a leaf (no delegation, placement failure,
+  adopted agent without one), macOS and Windows are unqualified and keep
+  legacy cancel. Include concurrent creates; preserve unrelated user terminals.
   Run the bounded capture-only [cancelled-turn change checkpoint](../../specs/tasks/requirements/turn-changed-files.md)
   after reap and before successor admission; no second ACP cancel.
-  Keep released or killed groups owned until their descendants are proven
-  gone; output-handle disposal is not tree exit.
+  Output-handle disposal is not tree exit; only the empty cgroup is.
 - Use exact teardown claim tokens with `preserveActiveTurn=true`. Generic
   completed claims (including wrapped `NotFound`), missing registration and
   bare stopped inventory are not exit receipts. Mirror the exact peer reap
@@ -172,7 +169,6 @@ every cancellation source.
   conflict, including office workspace deletion, `DeleteTask`, `ArchiveTask`
   and `DeleteWorkspace`; session Stop supersedes and releases it.
 
-- Stop-exact captures and kills the descendant tree (freeze, enumerate to a fixed point, kill, verify identities) per the scope design; darwin and Windows lacking enumeration are unqualified.
 - Own the real marker predicate and its transactional set and clear (with WO-01 for the intent store).
 - Pin the `ResetAgentContext` refusal to the user entry only; the workflow-reset continuation is exempt.
 
@@ -230,8 +226,9 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedUnqualifiedRuntimeKeepsLegacy` | Orchestrator + runtime seam: Docker/Kubernetes/SSH/Sprites/plugin runtimes and older peers allocate no intent or pin and keep legacy escalation |
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
-| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller listed in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
-| `TestExactCancelWindowsUnqualified` | A platform returning `ErrUnverifiableIdentity` allocates no intent and keeps legacy cancel |
+| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller listed in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`, never a mint point): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
+| `TestExactCancelUnqualifiedContainment` | macOS, Windows, Linux without cgroup delegation and an adopted agent without a leaf allocate no intent and keep legacy cancel |
+| `TestExactAgentStopCgroupForkRace` | Linux cgroup fixture: a member double-forks `setsid` children in a loop while stop runs; the leaf is empty before receipt and no member survives |
 | `TestSessionSubscribeCancellationSnapshot` | Gateway: duplicate subscribe, failure-marked reply and marked snapshot carry epoch and `subscription_generation` |
 | `TestCancelAgent_UnacknowledgedProofStoreUnavailable` | Qualified runtime with an unwritable store fails admission before any intent and uses legacy cancel and escalation |
 | `TestCancellationProjectionRetryableBumpsRevision` | Orchestrator: each retryable transition bumps the revision; the intentional-stop disposition is set by `stop-exact` |
@@ -311,7 +308,7 @@ From the repository root:
 - `apps/backend/internal/orchestrator/event_handlers_workflow.go`
 - `apps/backend/internal/orchestrator/event_handlers_workflow_reset_quiescence_test.go`
 
-- `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
+- `apps/backend/internal/agentctl/server/process/` (cgroup leaf creation at launch), `apps/backend/internal/agentctl/server/acp/terminal.go`, `apps/backend/internal/agent/runtime/lifecycle/manager_lifecycle.go`
 - `apps/backend/internal/backendapp/agentctl.go`, `apps/backend/internal/backendapp/helpers.go`
 - `apps/backend/internal/gateway/websocket/client.go`, `apps/backend/internal/task/dto/cancellation_pending.go`
 - `apps/backend/internal/task/service/service_tasks.go`, `apps/backend/internal/task/service/service_resources.go`, `apps/backend/internal/office/service/workspace_deletion.go`

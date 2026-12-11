@@ -196,6 +196,7 @@ real server checkpoint, reload, and disabled-control checks in both projects.
 | Workflow context reset | Fails on any escalation | Stop, then the no-live-execution reset path; plain escalation still fails | WO-02 reset test; existing reset tests |
 | Coordinator `CancelTurn`, step-completion watchdog | `ForPrompt` seam; escalation counts as confirmed | Stop, then confirmed | WO-02 ForPrompt-seam test |
 | Stop failure or concurrent teardown in progress | Not applicable | Cancellation fails; no `agent.ready`; session stays `RUNNING`; flag kept; retry stops; prompts refused | WO-01 ready and retry tests; WO-02 failure and concurrent-owner tests |
+| Ordinary standalone delivery, no cancellation | Cumulative ACK | Proof-required: release stops at unproven terminals; submissionless terminals write evidence | WO-02 delivery tests |
 | Standalone runtime | Generic stop may affect the environment | Authenticated agent-only reap; retain environment and sibling processes | WO-02 real process, runtime seam and inventory tests |
 | Docker, Kubernetes, SSH, Sprites, plugin runtimes | Existing escalation | Unchanged; no intent, pin or exact stop | WO-02 unqualified-runtime test |
 | Old ACP v1 agentctl peer or unqualified runtime | Legacy cancel and local escalation | Unchanged: legacy cancel, no intent; the incident remains possible there but nothing regresses | WO-01 legacy WS guard, WO-02 unqualified-runtime test |
@@ -303,6 +304,8 @@ Round 16 (reviewed `e3759083ac`, zero consecutive clean reviews): typed stop aut
 
 Round 17 (reviewed `5b80056c21`, zero consecutive clean reviews): descendant-tree capture for detached tool children, a single keyed obligation table, authority minted at the user handlers, a mutation-free refusal point, marker maintenance transactions and the stale UI data model.
 
+Round 18 (reviewed `afcb21d26f`, zero consecutive clean reviews): replaced the racy descendant walk with launch-time cgroup v2 containment (other platforms unqualified), shared the downgrade check across offline writers, recomputed the marker on every retirement path, and fixed names and wording.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release (stable or nightly) before WO-01 and WO-02 merge (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
@@ -317,6 +320,7 @@ end-to-end assertions need both.
 
 ## Risks
 
+- Every standalone exact-capable stream becomes proof-required at admission, even without a cancellation. Release stops at unproven terminals and every submissionless terminal adds an SQL evidence write; watch journal capacity and ACK latency.
 - Agents that settle cancellation in more than 3 seconds now restart on their
   next prompt. This is the selected trade-off. Watch the WARN log for
   frequency.

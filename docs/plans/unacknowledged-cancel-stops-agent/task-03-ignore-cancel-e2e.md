@@ -103,7 +103,7 @@ that now take the stop path, and document the outcome.
   duplicate `session.subscribe` and a failed or empty snapshot read: the
   marked snapshot or bounded REST fallback establishes the epoch, and the
   composer is never stuck in Cancelling.
-- Add an `/e2e:ignore-cancel` variant whose tool spawns a `setsid` child; assert it exits after exact stop.
+- Add an `/e2e:ignore-cancel` variant whose tool double-forks a `setsid` child; assert it exits after exact stop (Linux with cgroup delegation; otherwise assert legacy cancel).
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
   or prod): a settlement-hold file barrier, a post-idle settlement failure
   injector, and a mock-agent PID file written next to the marker. Add them to

@@ -329,15 +329,10 @@ its remaining budget; the server clamps it to its own maximum and measures
 it on its monotonic clock. Honor disconnect before admission. After admission
 reserve the captured child against replacement independently of the HTTP
 request. Fence ACP `terminal/create` for the captured binding under the same
-admission boundary as stop, including creates in flight. Track actual
-agent-requested terminal groups and register starts before releasing
-admission; they may be agentctl children outside the provider's PGID. Keep
-tree ownership separate from the ACP output handle. Kill, release and adapter
-cleanup may close handles or request signals, but must retain the exact
-group/job and process identity until exit is verified. Include released
-groups with live descendants in the stop snapshot even after their leader
-exits. Signal owned groups before blocking adapter close. Use bounded
-TERM/KILL plus tree-exit proof, not a `killed` bit or `ReleaseAll`.
+admission boundary as stop, including creates in flight. Terminal commands are placed in the agent's launch-time cgroup leaf and
+exit proof is that leaf empty ([scope design](unacknowledged-cancellation-scope.md)).
+Kill, release and adapter cleanup may close handles but never count as exit.
+Signal before blocking adapter close; bounded kill, not `ReleaseAll`.
 Independent workspace/user terminals and siblings are
 untouched. No unbounded lock/worker wait precedes reap. The bounded tail owns
 only those captured groups; incomplete reap reports unknown, no receipt.
