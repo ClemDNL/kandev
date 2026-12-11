@@ -272,7 +272,7 @@ The action is workspace-scoped: the caller must be authorized for `workspace_id`
 | Several runs share one session | Each row shows the agent output for its own turn. Selecting another row moves to that turn even though `session_id` is unchanged. |
 | A user replies between scheduled firings | The reply remains in the shared transcript but does not create or finalize an AutomationRun. |
 | One run is deleted from a shared thread | Only the run row is removed. The task/session/worktree remain while another run or the automation continuation pointer references them. |
-| Delete-all is confirmed | The continuation pointer is cleared first, run rows are deleted, and each distinct associated task is deleted once through normal task cleanup. |
+| Delete-all is confirmed | Three operations differ. Per-run delete removes one row and its hidden task if unreferenced. The versioned history reset removes only the confirmed cohort, deletes hidden run tasks once, keeps visible Kanban tasks, and settles the cohort, continuation and admission gate together; see [reset admission](automation-run-history-admission.md#unscoped-reset). The receipt-only reset clears dedup receipts only. |
 | The list request fails | Surface the failure and offer a retry. A transient failure MUST NOT leave a permanently empty feed |
 | A slow first load resolves after a later refresh | The later response wins; a stale response MUST NOT overwrite fresher data |
 | An automation is enabled but cannot fire | The list row states why in place of a next-run time, rather than showing a time that will not happen |

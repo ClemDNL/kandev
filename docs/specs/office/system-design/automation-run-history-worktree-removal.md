@@ -52,9 +52,13 @@ footprint root as one unit; phase 4 removes each checkout's admin directory.
 Enumerate every recursive removal root on its own: the original parent
 root, each checkout needed for the Git checks, and each admin directory.
 Identity, mount confinement and incarnation apply to every root that is
-renamed or removed, including the parent. Scan the whole footprint for
-independent repositories: any `.git` file or directory outside the known
-checkouts fails closed, while ordinary task-owned root files stay allowed.
+renamed or removed, including the parent. Scan the whole footprint, without
+following links and without running Git, for independent repositories: any
+`.git` file or directory outside the known checkouts, and any directory that
+looks like a bare or separate Git directory (a `HEAD` file next to
+`objects/` and `refs/`), fail closed unless the job already attested that
+exact Git directory. An unreadable candidate also fails closed, while
+ordinary task-owned root files stay allowed.
 Record the footprint's canonical paths, and both names of every pending
 rename, on the reservation and the committed cleanup job. Later path
 admissions are checked against them after the task row is gone until
@@ -147,6 +151,12 @@ verdict. It is separate from the preservation status projection:
   the staged blob from `git ls-files -s`, without writing the index. A
   mismatch, an unreadable file or a conversion Git cannot apply without a
   filter fails closed. This runs at preflight and at the final recheck.
+  Also compare each indexed entry's type and mode with no-follow metadata,
+  independent of `core.filemode`. A regular file must still be regular with
+  the indexed executable bit where the filesystem represents one, and a
+  symbolic link must still be a link whose target bytes match its blob. On
+  Windows, where the executable bit is not represented, compare type only.
+  An ambiguous or unreadable mode fails closed.
 - **Submodules and nested repositories.** Any populated submodule makes the
   checkout ineligible: keep the task and run and log the reason. In a
   linked worktree its Git directory lies under the admin directory, so its

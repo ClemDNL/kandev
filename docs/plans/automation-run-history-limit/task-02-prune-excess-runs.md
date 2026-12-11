@@ -115,6 +115,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   even for the matching creator. In the inverse order, the revocation waits
   and then observes the committed prune. A workspace owner without a direct
   membership row remains authorized.
+  For the versioned history reset, the receipt-only reset and the legacy
+  delete-all, commit a workspace revocation (direct or inherited) between
+  the caller's initial service check and durable admission on a second
+  connection: no cancellation, teardown or receipt clearing happens, even for
+  a matching creator.
   Pause ordinary identified dispatch after its initial lookup and attempt to
   prune its exact run: pruning refuses while publication or dispatch is
   unresolved. Separately fence a proven non-launch (or use a duplicate of an
@@ -257,7 +262,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   losing attachment is rejected. A clean parent-root workspace with a
   root-level artifact is removed as one footprint. A sibling repository
   under that root, registered to the workspace but not attached, and an
-  unregistered sibling repository both keep task, run and files. Race a
+  unregistered sibling repository both keep task, run and files, as does a
+  sibling bare repository holding a unique commit, at preflight and when it
+  appears before the committed-removal recheck. Race a
   real local repository initialization under the root against reservation
   in both orders: a winning initialization keeps the footprint; a losing one
   fails before writing. Bind-mount the candidate checkout, and separately one
@@ -276,7 +283,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   A sparse checkout with unmaterialized skip-worktree paths stays eligible.
   On Windows with native handles, a clean Worktree is removed, while a
   junction in the footprint and a replacement directory at the original
-  name both refuse.
+  name both refuse. Run the Windows cases on a native Windows host and the
+  macOS no-replace rename, mount and crash-before-checkpoint cases on a
+  native macOS host; cross-compilation does not count.
   Add an unrelated stale registration in the same repository: retention
   removal leaves it. A reference-transaction hook canary never runs, and
   the branch and its OID are unchanged after retention and after
@@ -316,7 +325,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   With a Kandev-managed writer, change a tracked file's bytes without
   changing the size, mtime or other metadata Git checks
   (`core.trustctime=false`): preparation and the final audit both refuse,
-  and the live index is unchanged.
+  and the live index is unchanged. With `core.filemode=false`, change only a
+  tracked file's executable bit, and separately replace a tracked regular
+  file with a symbolic link to identical content: preparation and the final
+  audit refuse; a clean control is removed.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -404,6 +416,15 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
+
+Native gate: add `AutomationRetention` runs for `./internal/worktree` and
+`./internal/system/storage/workspaces` to the native Windows suite in
+`.github/workflows/backend-tests.yml` and to a macOS job (for example next
+to `.github/workflows/pty-compatibility.yml`). Each host covers a clean
+success, a replacement, a foreign reparse point or mount, and a crash
+between rename and checkpoint. Record native results here before Task 04
+documents support. Workflow edits need the user's confirmation before they
+are committed.
 
 ## Files likely touched
 

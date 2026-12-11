@@ -288,6 +288,16 @@ check, and defers on contention. A revocation that commits first prevents
 deletion, including for the matching creator. One that waits observes the
 committed prune. Rows that need no protected authority are unaffected.
 
+Manual resets use the same fence. First admission of the versioned history
+reset, of the receipt-only reset and of the legacy unkeyed delete-all
+resolves the caller's current workspace access and creator authority on
+the writer. Take the automation row, then `access_generation` `FOR SHARE
+NOWAIT` as the last lock, and hold it through the durable claim or the
+receipt-reset commit. Contention returns a retryable busy result without
+any effect. The earlier service-level access check stays, but it never
+authorizes a destructive claim on its own. A claim admitted before a
+revocation may still reconcile; a request admitted after it starts none.
+
 ## Parent deletion
 
 Ordinary automation deletion, managed-schedule deletion and workspace

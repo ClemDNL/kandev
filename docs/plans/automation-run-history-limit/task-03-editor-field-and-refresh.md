@@ -101,7 +101,11 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   accepted refresh disables confirm and asks to reopen; confirmation never
   deletes a run or retry attempt that appeared after opening. Test a new
   matching run and a new attempt in a shown retry group arriving between
-  open and confirm.
+  open and confirm. In the retry timeline, a status-filtered row stands for
+  its whole retry group: the dialog states the full count, including
+  other-status attempts, before freezing those IDs. Test a group whose
+  Failed attempt is hidden behind a Scheduled row through the real dialog
+  and the per-run delete requests.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.

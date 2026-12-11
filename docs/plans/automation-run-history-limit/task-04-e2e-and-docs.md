@@ -68,8 +68,8 @@ document the setting in the public automation guide.
   tasks stay. Describe the delete-all preview, stale-confirmation
   rejection, pending status, and webhook `503` responses during a reset.
   State that pruning removes checkouts but keeps automation branches, works
-  for Worktrees on Linux, macOS and Windows, and keeps Worktrees that have
-  populated submodules.
+  for Worktrees on Linux, macOS and Windows only after Task 02 records native
+  results for each, and keeps Worktrees that have populated submodules.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
   backup-based downgrade. In `docs/public/websocket-api.md`, document the
   revision precondition and policy conflict payload.
