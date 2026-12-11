@@ -215,5 +215,10 @@ Pending.
 - The first recorded run after enabling a low limit on a long history deletes
   many tasks in one background pass; the pass is per run and cancellable, but
   task deletion is the slow step.
+- Out-of-band host or SSH writes made after the final destructive check can
+  be lost; the guarantee covers Kandev-managed writers only (maintainer
+  decision, issue #5804). Public docs state this.
+- Automations on Docker, Kubernetes, Sprites or plugin executors keep
+  excess runs whose tasks own data-bearing resources; each pass logs them.
 - The storeconformance upgrade fixtures may need the new column; run the
   conformance suite in Task 01.

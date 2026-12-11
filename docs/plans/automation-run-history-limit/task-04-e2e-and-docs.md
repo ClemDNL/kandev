@@ -88,6 +88,9 @@ document the setting in the public automation guide.
 - Document singleton cleanup custody, separate opt-in for SSH reclaim,
   and that dirty or unverifiable SSH workspaces delay cleanup rather than
   granting discard consent.
+- Document that pruning covers Worktree, Local, SSH and workspace-free tasks,
+  keeps tasks on other executors, and protects Kandev-managed writers only;
+  writes from outside Kandev after the final check can be lost.
 
 ## ASCII UI preview
 

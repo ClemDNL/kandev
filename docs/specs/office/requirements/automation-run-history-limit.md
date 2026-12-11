@@ -169,6 +169,11 @@ still in progress.
   For a present SSH directory, require the executor's recorded reclaim
   opt-in and verified original ownership. A replacement at the same path
   is never eligible for removal.
+  Worktree, Local, SSH and workspace-free tasks are eligible. Tasks with
+  data-bearing Docker, Kubernetes, Sprites or plugin resources are kept with
+  their run and logged; no provider destroy operation is invoked.
+  Kandev-managed writers are excluded until removal. Writes by processes
+  outside Kandev after the final check are not covered and may be lost.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
   not allow an already processed delivery to launch again or change how the
   automation matches retry groups or assigns new PR review-request generations.
@@ -199,3 +204,9 @@ still in progress.
 - **The worktree reclaim of older runs.** The existing per-automation workspace
   reclaim, which keeps the newest ten checkouts and never deletes runs, is
   unchanged and runs whether the limit is on or off.
+- **Writes from outside Kandev.** Editors, terminals, or other host or SSH
+  processes that Kandev does not manage are not fenced. Write isolation and
+  isolated workspace provisioning are out of scope (maintainer decision on
+  issue #5804).
+- **Container and remote-provider workspaces.** Docker, Kubernetes, Sprites
+  and plugin environments are kept rather than destroyed by pruning.

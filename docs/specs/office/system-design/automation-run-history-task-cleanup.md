@@ -46,21 +46,21 @@ It uses the task system's existing cleanup queue without adding a second queue.
   its working directory. Replaced paths, late changes and unverified handles
   cannot authorize removal or success. This is a retention-only disposition:
   ordinary manual task deletion keeps its hooks.
-  Directory identity does not exclude writes to the original inode. Before
-  admitting automatic deletion of a present local workspace, require a
-  provider with enforceable exclusive write custody. Reservation, process
-  shutdown, an application mutex, or a fresh Git status alone do not prove
-  it: unmanaged writers may hold open descriptors. The provider must fence
-  new writers and positively drain/revoke existing writable handles, using
-  its isolation boundary, before the final clean verdict. Hold that custody
-  from the final check through pinned removal. This is feasible for storage
-  with controlled writer access, not an ordinary same-user checkout accessible
-  to arbitrary host processes. If custody cannot be proved in preflight, keep
-  the task and run. If it is lost after commit, preserve original bytes and the
-  recoverable cleanup job until custody and cleanliness are verified again.
-  The standard Worktree executor materializes an ordinary host checkout via
-  `gitAddWorktreeLocked`, not isolated storage. Eligibility must be established
-  through an actual shipped provider; a test double is not rollout evidence.
+  Host Worktree workspaces are supported under the maintainer decision on
+  issue #5804 (option 1). The guarantee covers Kandev-managed writers only.
+  The idle predicate and task-row admission barrier exclude live turns,
+  pending interactions, admitted or running shells (including script
+  shells), and new launches from the final check through removal. Removal
+  reuses the existing fail-closed audited worktree path without discard
+  consent: pinned directory identity, worktree registration and HEAD
+  verification, refusal of dirty or unverifiable state, and the existing
+  safe branch disposition that never force-deletes a branch carrying commits
+  not reachable elsewhere. A refusal before commit keeps the task and run;
+  after commit it keeps the bytes and the recoverable cleanup job.
+  Processes outside Kandev (an editor, terminal, or other host program)
+  are not fenced; an out-of-band write after the final destructive recheck
+  can be lost. Public docs and the plan state this boundary. Write isolation
+  and isolated workspace provisioning are out of scope.
   Before deleting an SSH-backed task, verify each SSH task directory in the
   prepared inventory with a read-only ownership and cleanliness probe,
   including SSH-only tasks without a local worktree row. A present directory
@@ -70,14 +70,10 @@ It uses the task system's existing cleanup queue without adding a second queue.
   Disabled/unknown consent for a present directory, dirt, safety refusal,
   or unverifiable evidence keeps both records. Automation retention does
   not grant SSH reclaim permission.
-  For a present SSH directory, the provider must also exclude new writers
-  and drain or revoke existing writable handles on the original incarnation,
-  including writers to related shared Git registrations. Hold that proof
-  from the final clean verdict through removal. Host/path identity and an
-  SSH probe do not fence external shells or an already-open descriptor.
-  Refuse before commit if exclusion is unavailable. If it is lost after
-  commit, preserve original bytes and the recoverable job; no removal until
-  custody and cleanliness are verified again.
+  The same boundary applies to a present SSH directory: Kandev-managed SSH
+  sessions and shells are fenced, and existing reclaim checks verify the
+  directory incarnation and cleanliness immediately before removal. Shells
+  or processes started on that host outside Kandev are not fenced.
 - Preserve the ten-checkout worktree-only policy. For worktrees (including
   candidates already selected) that can overlap an enabled history policy,
   order reservation publication and legacy reclaim under the existing
@@ -210,21 +206,22 @@ It uses the task system's existing cleanup queue without adding a second queue.
 
 ## Physical provider admission
 
-The retention-specific worker uses an explicit capability allowlist, not
-the normal `performTaskCleanup` provider fallback. An allowlisted provider
-must prove the original resource incarnation, exclusive write custody,
-no-discard eligibility and identity-bound removal before the joint commit;
-check them again before each destructive step. A running or addressable
-environment is not proof of workspace consent or eligibility.
+The retention worker uses an explicit provider allowlist, not the normal
+`performTaskCleanup` provider fallback:
 
-For a data-bearing Kubernetes volume, plugin environment, Sprites sandbox,
-Docker writable layer, or other executor resource, no ordinary teardown
-method is implicitly eligible. Without the provider-specific retention proof,
-keep the task and its last cleanup-owning run and invoke no provider destroy
-operation. The normal manual delete route keeps its existing behavior. The
-supported production-provider scope must be decided before implementation;
-do not ship an apparently active policy that silently cannot reduce history
-for supported default workspaces.
+- Host Worktree, through the audited removal above.
+- Local executor tasks. The retention job never removes the selected
+  checkout or folder, which the task does not own. If the inventory shows any
+  other task-owned data-bearing resource, refuse before commit.
+- SSH, under recorded reclaim opt-in and the checks above.
+- Tasks without a materialized workspace or executor resource.
+
+Data-bearing Local Docker or Remote Docker writable layers, Kubernetes
+volumes, Sprites sandboxes, plugin environments and any other provider are
+not admitted in this capability. Before the joint commit, such a task and
+its last cleanup-owning run are kept, logged with their identifiers and
+provider, and invoke no provider destroy operation. The normal manual delete
+route keeps its existing behavior. Public docs list the supported executors.
 
 ## Committed cleanup custody and SSH retries
 

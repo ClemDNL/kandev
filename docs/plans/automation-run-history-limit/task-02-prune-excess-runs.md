@@ -165,21 +165,22 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Use the real SSH materialization, tracked/persisted stop and removal paths:
   pause after preflight, replace or dirty the directory, and verify neither
   scripts nor deletion touch it. Include a clean successful removal.
-  Keep an existing SSH writer open against the original inode at the final
-  probe barrier. Require enforceable custody, or retain the bytes and job
-  if it cannot be held; exercise linked Git-registration safety.
+  Admit a Kandev-managed SSH shell after preflight and before removal:
+  the task, run and bytes stay. An out-of-band write before the final
+  reclaim recheck keeps the bytes and the recoverable job.
   Pause real local worktree cleanup after audit, substitute the path, and
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
   manual cleanup still invokes its ordinary hook.
-  At a barrier after the last cleanliness check, exercise a writer to the
-  original inode. Provider custody must prevent it or report loss and keep
-  changed bytes and the recoverable job without unlinking. Include a clean
-  isolated-workspace success and reject unmanaged writable checkouts.
-  For a real provider environment with data but without retention-specific
-  proof, assert the task/run stay and no provider destroy is called, with a
-  manual-delete control. Acceptance requires a named production provider
-  and real visible-task, transcript, and workspace deletion in Task 04.
+  At a barrier after preflight, attempt a session launch and a shell
+  admission on a real host Worktree: both are refused or keep the task.
+  Dirty the worktree before the destructive recheck: bytes and the job
+  survive. Give the branch an unpublished commit: the worktree may go, the
+  branch stays. Include a clean real Worktree success.
+  For Docker, Kubernetes, Sprites and plugin environments with data, assert
+  the task and run stay, a log names the provider, and no destroy is
+  called, with a manual-delete control. For a Local task, assert the
+  selected folder survives deletion.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
