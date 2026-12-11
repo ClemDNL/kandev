@@ -115,7 +115,7 @@ returns the joined not-acknowledged error.
 - Stale output emitted by an agent right after native restore. This was seen
   once on 2026-12-07 at 15:55:04 with execution `765d3de0-...` and needs its
   own investigation if it recurs.
-- New UI controls, copy, runtime flags, or schemas beyond the inventory below.
+- New UI controls, copy or schemas beyond the inventory below; the one runtime toggle (scope design) is in the inventory.
 
 ### Persistence and contract inventory
 
@@ -129,7 +129,8 @@ returns the joined not-acknowledged error.
 | `cancellation_epoch`, `cancellation_retryable` projection fields, `snapshot`, `subscription_generation`, failure-marked and duplicate subscribe replies | orchestrator, gateway and web (WO-02/03) | Optional wire fields; old clients ignore them |
 | systemd unit `Delegate=yes`, per-generation cgroup leaf and its ID in the receipt, delegated CI job | launcher, agentctl and CI (WO-02/03) | Unit regenerates on install and update; uncontained launches keep legacy cancel |
 | Protected-stream record (retired state), set at admission and cleared at SQL final seal and retirement | task repository (WO-02) | Part of the keyed obligation migration; drives the marker predicate |
-| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or protected stream with unreleased frames exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
+| Runtime toggle for exact cancel and proof-required admission | runtime flags registry (WO-01) | Consulted at negotiation and admission only; default on |
+| Durable downgrade-refusal marker (`kandev_meta`) | startup (WO-00) | Value is a required enforcement level, set while any intent, obligation or admitted protected stream not yet finally sealed and retired in SQL exists; refused at startup by releases containing WO-00; agentctl refuses destructive calls from non-negotiated backends |
 | E2E-only fake-leaf switch, settlement hold, failure injector and mock PID file | `profiles.yaml` `e2eTuning` (WO-03) | Test profile only; absent in dev and prod |
 
 Persistence verification adds `go run ./cmd/sqlguard ./internal`,
@@ -322,6 +323,8 @@ Round 23 (reviewed `d4feb39797`, zero consecutive clean reviews): one survival-o
 Round 24 (reviewed `350b5d36e9`, zero consecutive clean reviews): ACP SDK fork cancellation producers and the RPC-ID seam, background-work consequence, a global e2e fake leaf with exit assertions, and unpinned generic stop unchanged.
 
 Round 25 (reviewed `d52a6a47b6`, zero consecutive clean reviews): typed shutdown authority, the synthetic wakeup quarantine branch, a SQL-computable marker predicate, a background-work criterion and weighed ADR cost, E2E delivery coverage on both profiles, UI Restart, traceability and gating.
+
+Round 26 (reviewed `44319f0537`, zero consecutive clean reviews): a mechanical stop-caller inventory with dispositions, a vacuous cgroup gate fixed, a runtime toggle, marker wording, WO-03 commands and spec assignments, the shutdown wording and a database-scoped override lock.
 
 ## Dependency order
 

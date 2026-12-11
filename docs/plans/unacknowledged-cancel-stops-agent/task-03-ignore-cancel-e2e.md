@@ -111,7 +111,7 @@ that now take the stop path, and document the outcome.
   main desktop and phone specs run against the fake-leaf E2E profile (scope
   design, test seam) and are routed to every shard; a bare container has no
   delegation evidence and is not a CI option.
-- Every stop-path re-run (resilient-output-delivery desktop and mobile, queue-admission-reliability and the listed cancel-hold specs) asserts the captured process exited, so a fallback to legacy cancel fails. The fake leaf is global under the e2e environment.
+- Exactly `tests/session/resilient-output-delivery.spec.ts` (desktop and mobile) and `tests/chat/queue-admission-reliability.spec.ts` gain a process-exited assertion (the exception to the rule against editing passing cancel-hold specs); the acknowledged guards gain a same-process-alive assertion. A fallback to legacy cancel fails. The fake leaf is global under the e2e environment.
 - Also re-run the journal and delivery specs (`tests/session/durable-stream-recovery`, `durable-record-recovery`, `delivery-retention`, `pruned-delivery-recovery`, `fresh-start-submission-recovery`, `history-continuation-recovery`, `session-stream-overload-isolation`, `delivery-storage-diagnostics`, their mobile variants and `tests/chat/send-now-not-delivered`) on the qualified profile, and once on an unqualified profile (fake leaf off) in one extra shard so the legacy ACK path keeps browser coverage.
 - Public docs also say exact stop ends the agent's earlier background workloads.
 - Test mechanisms live in the `e2eTuning` block of `profiles.yaml` (never dev
@@ -189,6 +189,10 @@ From `apps/backend`:
 
     go test ./cmd/mock-agent -run 'TestIgnoreCancel' -count=1
 
+From `apps/backend`:
+
+    go test -race ./internal/gateway/websocket ./internal/orchestrator -run 'TestSessionSubscribeCancellationSnapshot|TestCancellationProjection' -count=1
+
 From the repository root:
 
     pnpm --dir apps/web exec vitest run components/task/chat/chat-input-container.test.tsx components/task/chat/chat-input-toolbar.test.tsx lib/state/slices/session/session-slice.upsert.test.ts lib/state/slices/session/session-merge-cancellation.test.ts
@@ -197,7 +201,8 @@ From the repository root:
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-unacknowledged-cancel-stop.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/chat/mcp-pending-changes.spec.ts tests/chat/mcp-session-exclusions.spec.ts tests/session/resilient-output-delivery.spec.ts tests/chat/queue-admission-reliability.spec.ts tests/chat/cancel-progress-task-switch.spec.ts tests/chat/queued-prompt-cancel.spec.ts tests/chat/quick-chat-cancel-palette.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/chat/mobile-mcp-pending-changes.spec.ts tests/chat/mobile-mcp-session-exclusions.spec.ts tests/session/mobile-resilient-output-delivery.spec.ts tests/chat/mobile-cancel-progress-reload.spec.ts tests/chat/mobile-queued-prompt-cancel.spec.ts
-    go test -race ./internal/gateway/websocket ./internal/orchestrator -run 'TestSessionSubscribeCancellationSnapshot|TestCancellationProjection' -count=1
+    KANDEV_E2E_FAKE_LEAF=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
+    KANDEV_E2E_FAKE_LEAF=0 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
     node scripts/validate-public-docs.mjs
     pnpm --dir apps/web e2e:sleep-ratchet
     bash scripts/lint-go-changed <changed .go files>

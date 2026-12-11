@@ -246,8 +246,8 @@ action can determine the correct disposition.
 Graceful backend shutdown participates before generic cleanup. Close new
 arm/dispatch admission, then checkpoint exact settlement within the shutdown
 budget. With agent survival on, an outstanding pin/intent fences against
-generic runtime stop in `StopAllAgents` and
-`StopAgentWithReason(StopReasonBackendShutdown)`: preserve inventory and
+generic runtime stop when the typed shutdown authority is present (scope
+design; the reason string keeps only its unqualified-runtime meaning): preserve inventory and
 controller instance, never dispose of the controller, peer or journal, and
 reuse authenticated detach/adoption. With survival on, persist the controller locator, identity
 and secret reference before qualifying standalone capability. With survival off the controller dies with the backend (`Pdeathsig`,

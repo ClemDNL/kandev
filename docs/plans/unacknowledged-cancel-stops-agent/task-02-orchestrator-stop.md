@@ -242,7 +242,7 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestCancelAgent_UnacknowledgedPluginSourceIsExplicit` | Plugin `CancelTurn` after restart keeps one status message and eligible workflow evaluation from the persisted eligibility |
 | `TestCancelAgent_UnacknowledgedContinuationSourceIsSilent` | Retry/provider-interruption cancels, and a composer cancel re-owned as a confirmed continuation, settle silently after restart: no status message, no resurrected continuation entry |
 | `TestExactCancelMarkerClearsAfterStreamRetirement` | Delete a session that has an unsealed protected stream and no intent, let retirement run: the marker clears |
-| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller listed in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`, never a mint point): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
+| `TestExactAgentStopAuthorityDispositions` | Iterate the authority values and every in-tree stop caller found by the mechanical inventory in the scope design (including `StopSessionSynchronously`, `StopTaskForCoordinator`, `CancelTaskExecutionSynchronously`, config chat restart and the external management `StopSession`, never a mint point): only user Stop supersedes, a client-chosen reason string cannot; each other reason defers or is refused; rebind, reset, restart and row deletion refuse |
 | `TestCgroupProbe` | Probe matrix: missing mount, undelegated scope, read-only cgroupfs, unwritable `cgroup.procs` and a failing `UseCgroupFD` spawn each report unqualified |
 | `TestRenderSystemdUnitDelegates` | The unit emits `Delegate=yes` and regenerates on update |
 | `TestExactCancelUnqualifiedContainment` | macOS, Windows, Linux without cgroup delegation, an adopted agent without a leaf and a `LaunchWrapper` launch allocate no intent and keep legacy cancel |
@@ -279,7 +279,7 @@ From `apps/backend`:
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
     go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket ./internal/system/database -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot|TestFactoryResetRefusesWithCancellation' -count=1
     go test -c -race -o /tmp/process.test ./internal/agentctl/server/process   # real-cgroup tests skip unless KANDEV_REQUIRE_CGROUP_TESTS=1, where they fail without delegation
-    sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) /tmp/process.test -test.run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -test.count=1
+    sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) env KANDEV_REQUIRE_CGROUP_TESTS=1 /tmp/process.test -test.v -test.run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -test.count=1   # CI also fails on any SKIP line
     go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1

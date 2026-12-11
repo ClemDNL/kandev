@@ -31,11 +31,11 @@ before intent allocation is enabled.
   `maintenance.Run` (after opening its raw or read-only connection, before
   `createVerifiedBackup` and `openMaintenanceRepository`; dry run also refuses) and `inventoryrepair`'s shared `runRepair` (`Apply` and `Rollback`), before staging sweeps,
   the mismatch snapshot, backup pruning, migrations and launcher work. Writer API with an injectable predicate; the
-  real predicate (intents, obligations, protected streams with unreleased
-  frames) come from WO-01 and WO-02; factory reset is WO-02.
+  real predicate (intents, obligations, admitted protected streams not yet
+  finally sealed and retired in SQL) come from WO-01 and WO-02; factory reset is WO-02.
 - No intent allocation, agentctl change or UI in this work order.
 
-- `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
+- `kandev maintenance accept-downgrade`: driver-agnostic, outside `maintenance.Run` and exempt from the refusal; under the ownership lock (plus a database-scoped advisory lock on PostgreSQL) record forfeited intents and streams (generic summary from a WO-00 binary) and clear the marker.
 
 ## Out of scope
 
