@@ -356,6 +356,8 @@ Round 38 (reviewed `dab4739177`, zero consecutive clean reviews): pinned instanc
 
 Round 39 (reviewed `98a1a2084b`, zero consecutive clean reviews): fence-time queue admission kept for MCP and external sends, stall specs split by qualification, one rule for token-less generic stop of a pinned generation, the epoch log in `kandev_meta` rows, a renamed test.
 
+Round 40 (reviewed `64992c11ad`, zero consecutive clean reviews): duplicate fences sections removed, idle-window MCP and external sends re-queued, WO-02 MCP files and package, restore and reset contract alignment, a requirement cross-reference.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
