@@ -178,6 +178,8 @@ every cancellation source.
 - Factory reset (`runFactoryReset`) refuses with `cancellation_in_progress` while any intent or obligation exists; otherwise it clears the intent store, marker and control-state receipts together and leaves no pinned peer.
 - Leaf-exit receipts: pin-aware `instance.Manager.Shutdown`, stop-exact and generic stop `cgroup.kill`, prove and write the typed receipt before removing the leaf; owner identity, orphan rules and the phase settlement table follow the scope design.
 - Stop supersession is a state of the keyed obligation entry; generic and superseding teardown of a generation bound to a pin or intent (including a superseded one) also `cgroup.kill` the leaf; unpinned contained generations keep the existing generic stop.
+- Make agentctl refuse `DELETE` instance and legacy agent stop on a pinned instance without the matching authority token; give the lifecycle-internal primitives, idle suspension, survival `RecoverInstances`, `cleanupTrackedExecution`, restart cleanup, run-owner persistence and launch rollback the scope design's dispositions.
+- Refuse in-app backup restore and non-strict-upgrade in-app updates while the marker predicate holds; recompute the marker after restore.
 - Take the typed `StopAuthority` as a parameter of `StopAgentWithReason`/`StopAgent` and `executor.StopExecution`; refuse the client-reachable `agent.stop` while an intent or obligation is unfinished.
 - Mint the typed shutdown authority only in `StopAllAgents` and the shutdown coordinator; reject or normalize reserved reason strings at WS/REST stop; the UI Restart Stop leg supersedes (handler test).
 - Reconcile the background-work projection after exact stop as terminated or unknown, never live (scope design).
@@ -211,6 +213,9 @@ not prove either. Test typed outcome with and without `ErrCancelEscalated`.
 | `TestExactAgentStopRejectsStaleProcessIdentity` | A delayed request with old manager or process generation cannot stop a replacement in the same logical environment |
 | `TestExactAgentStopDeadlineThroughHTTP` | Stall start admission and adapter close separately over real HTTP; expired admission never mutates; cleanup stall cannot precede process signal/reap or authorize replacement |
 | `TestExactAgentStopConvergesAfterBackendRestart` | Bootstrap real repository/retained peer at timeout-before-stop, reap-before-SQL, and STOPPED-before-turn closure; also start with peer unavailable. No idle publication, closure, cleanup or launch without exact settlement |
+| `TestBackupRestoreRefusesWithCancellation` | Restore refuses while an intent, obligation or undrained stream exists; marker recomputed after a restore |
+| `TestUpdaterRefusesDowngradeWithMarker` | Channel return or non-strict-upgrade target refused with the marker set; strict upgrade allowed |
+| `TestExactAgentStopInternalPrimitivesDeferOnPinnedInstance` | Idle suspension, survival recovery orphan/duplicate stops, tracked-execution cleanup and launch rollback never stop or delete a pinned instance; agentctl refuses a `DELETE` without the token |
 | `TestFactoryResetRefusesWithCancellation` | Refuses while an intent exists; otherwise clears intent store, marker and receipts |
 | `TestExactAgentStopAgentStopActionRefused` | WS `agent.stop` on an execution with an unfinished intent returns `cancellation_in_progress` and does not stop or supersede |
 | `TestExactCancelMarkerClearsAfterDrain` | Stop all agents and drain with no session deletion: the SQL drained record clears the marker and a WO-00 binary boots |
@@ -280,7 +285,7 @@ From `apps/backend`:
     go test -race ./internal/orchestrator -run 'TestCancelAgent_Unacknowledged|TestSendNow_Unacknowledged|TestCancelTurn|TestReclaimStuckSignalSessionIfDue|TestResetAgentContext|TestHandleAgentStopped_Owned|TestOwnedTeardown|TestCancellationProjection' -count=1
     go test -race ./internal/agent/runtime/lifecycle ./internal/agent/runtime/agentctl ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/agentctl/server/instance -run 'TestExactAgentStop|TestExactCancelUnqualifiedContainment|Test.*StopAgentProcess' -count=1
     go test -race ./internal/orchestrator -run 'TestExactAgentStop' -count=1
-    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket ./internal/system/database -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot|TestFactoryResetRefusesWithCancellation' -count=1
+    go test -race ./internal/backendapp ./internal/agentctl/journal ./internal/agentctl/server/acp ./internal/task/service ./internal/office/service ./internal/gateway/websocket ./internal/system/database ./internal/system/backups ./internal/system/updates -run 'TestExactAgentStop|TestExactCancel|TestTerminal|TestSessionSubscribeCancellationSnapshot|TestFactoryResetRefusesWithCancellation' -count=1
     go test -c -race -o /tmp/process.test ./internal/agentctl/server/process   # real-cgroup tests skip unless KANDEV_REQUIRE_CGROUP_TESTS=1, where they fail without delegation
     sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) env KANDEV_REQUIRE_CGROUP_TESTS=1 /tmp/process.test -test.v -test.run 'TestCgroupProbe|TestExactAgentStopCgroupForkRace' -test.count=1   # CI also fails on any SKIP line
     go test ./internal/launcher -run TestRenderSystemdUnitDelegates -count=1

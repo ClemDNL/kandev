@@ -40,7 +40,7 @@ the [cancelled-turn design](../../specs/tasks/system-design/workflow-cancelled-t
 The intended behavior was missing from requirements. Criterion 001.1 says that
 a cancelled turn stops, but the failure modes allowed escalation to reconcile
 locally without stopping a working agent. This package adds
-REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.9) and
+REQ-TASKS-WORKFLOW-CANCELLED-TURN-COMPLETION-002 (criteria 002.1 to 002.10) and
 amends the escalation failure mode to reference it. The
 [exact stop design](../../specs/tasks/system-design/unacknowledged-cancellation-stop.md)
 extends the shared cancellation coordinator.
@@ -327,6 +327,8 @@ Round 25 (reviewed `d52a6a47b6`, zero consecutive clean reviews): typed shutdown
 Round 26 (reviewed `44319f0537`, zero consecutive clean reviews): a mechanical stop-caller inventory with dispositions, a vacuous cgroup gate fixed, a runtime toggle, marker wording, WO-03 commands and spec assignments, the shutdown wording and a database-scoped override lock.
 
 Round 27 (reviewed `47f2a76177`, zero consecutive clean reviews): a drained-stream marker predicate that clears without deletion, a flag that follows the repo invariant, the authority at the stop choke point with `agent.stop` refused, a pinned-connection advisory lock, a spawn-record fake leaf, a force-unqualified switch and AC-002.10 scoping.
+
+Round 28 (reviewed `47fd382d4f`, zero consecutive clean reviews): agentctl as the real stop choke point with lifecycle-internal dispositions, backup restore and in-app updater guarded by the marker predicate, WO-00 and WO-03 verification alignment, criteria range.
 
 ## Dependency order
 

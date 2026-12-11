@@ -61,7 +61,8 @@ before intent allocation is enabled.
 
 From `apps/backend`:
 
-    go test -race ./internal/launcher ./internal/persistence ./internal/maintenance ./internal/task/inventoryrepair ./cmd/worktree-inventory-repair ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker|TestAcceptDowngradeOverride' -count=1
+    go test -race ./internal/launcher ./internal/persistence ./internal/maintenance ./internal/task/inventoryrepair ./cmd/worktree-inventory-repair ./internal/backendapp ./internal/task/repository/sqlite -run 'TestStartupRefusesWithExactCancelMarker|TestExactCancelMarker|TestAcceptDowngrade' -count=1
+    KANDEV_TEST_POSTGRES_DSN=<dsn> go test -race ./internal/launcher ./internal/persistence ./internal/maintenance -run 'TestStartupRefusesWithExactCancelMarker|TestAcceptDowngrade' -count=1
     go run ./cmd/sqlguard ./internal
     go test -race ./internal/persistence/storeconformance -count=1
 
