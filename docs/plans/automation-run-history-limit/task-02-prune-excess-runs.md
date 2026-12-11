@@ -109,10 +109,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Race manual last-owner removal against row-only pruning, in both orders
   on independent stores and for cross-automation references. Require a
   surviving discoverable owner or durable cleanup obligation.
-  On two connections, revoke or downgrade the policy setter's membership
-  before the protected prune commit: nothing is deleted, even for the
-  matching creator. In the inverse order, the revocation waits and then
-  observes the committed prune.
+  On two PostgreSQL connections, revoke the policy setter's direct
+  membership, and separately an inherited-only unit grant or the workspace's
+  unit placement, before the protected prune commit: nothing is deleted,
+  even for the matching creator. In the inverse order, the revocation waits
+  and then observes the committed prune. A workspace owner without a direct
+  membership row remains authorized.
   Pause ordinary identified dispatch after its initial lookup and attempt to
   prune its exact run: pruning refuses while publication or dispatch is
   unresolved. Separately fence a proven non-launch (or use a duplicate of an
@@ -307,6 +309,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   embedded code-server start (and an already running instance) against
   reservation in both orders: the winner keeps the task and files, the loser
   never starts, and an ambiguous start stays protective across restart.
+  Pause a real language-server bridge after the agentctl WebSocket upgrade
+  but before `StartPipedProcess`, and race it with reservation in both
+  orders; repeat with a detached live lease. A losing bridge never starts
+  the process; a winner keeps the task until the process is proved stopped.
+  With a Kandev-managed writer, change a tracked file's bytes without
+  changing the size, mtime or other metadata Git checks
+  (`core.trustctime=false`): preparation and the final audit both refuse,
+  and the live index is unchanged.
   Race legacy reclaim (paused after its final check) and prune reservation in
   both directions, including active shells/interactions; rollback whichever
   prune preparation owns the target and check original files and inventory.
@@ -365,6 +375,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Restart before the first reset effect, after one deletion, and after the
   final transaction before reply. Resume only the original cohort, reject stale
   owner effects and replay of the completed reset, and reopen admission.
+  After one task deletion commits, make the next one a definitive refusal:
+  the reset settles as terminal `partial`, the refused and unattempted rows
+  keep their dedup keys and cleanup references, replay after restart
+  repeats no deletion, and a new firing is admitted once the gate opens.
   Use the production WS dispatcher: lose the versioned reset reply, admit a
   new run, reconnect and replay the logical ID with a fresh correlation ID.
   The new run survives; a new confirmed logical ID can reset it.
@@ -386,7 +400,7 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 (cd apps/backend && go test ./internal/automation/ ./internal/github ./internal/orchestrator/messagequeue -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded|AutomationRetention' -race -count=1)
 (cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/github ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
-(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/orchestrator ./internal/worktree ./internal/task/changes -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/agentctl/server/api ./internal/gateway/websocket ./internal/orgunit ./internal/orchestrator ./internal/worktree ./internal/task/changes -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```

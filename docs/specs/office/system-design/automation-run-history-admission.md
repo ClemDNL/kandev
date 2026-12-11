@@ -215,6 +215,15 @@ firings. Before effects, an owned operation may safely abort after draining
 admitted work; after any irreversible effect, resume/reconcile instead of
 unfencing an incomplete reset. Do not hold SQL locks across I/O.
 
+A definitive refusal of a later task deletion after an earlier effect
+committed is not an unknown outcome. Once every issued effect has settled,
+finalize the reset as terminal `partial`. Rows already deleted stay
+deleted. Refused and unattempted rows keep their dedup keys, authority and
+cleanup references. Persist that result and reopen admission in one
+transaction. Only genuinely unknown provider outcomes keep the gate
+fenced. A replayed logical ID returns the stored `partial` result and
+repeats no deletion.
+
 The final transaction removes only the admitted cohort and authorized
 receipts, settles the reset operation, and releases the gate together.
 The new client uses the versioned unscoped `automation.runs.reset_history`
@@ -247,7 +256,9 @@ When ownership is ambiguous, block competing mutation until reconciliation
 rather than reporting false success.
 
 The versioned action returns `{operation_id, state}` with `pending` distinct
-from terminal `succeeded` or `aborted` (safe error details). A status read
+from terminal `succeeded`, `partial` or `aborted` (safe error details). The
+editor treats `partial` like a failed delete-all: an error toast, then the
+authoritative history. A status read
 cannot start another reset. If the ID is unknown after an uncertain send,
 resolve by recording a scoped `not_admitted` tombstone under the same writer
 fence, or returning the already-admitted operation if it won. The tombstone
@@ -263,13 +274,17 @@ events to show completion.
 
 Persisting the policy setter's ID proves who enabled the limit, not that
 they still have delete authority. The joint prune commit is the
-authorization linearization point. After the task and automation rows, and
-as its last lock, the transaction re-reads the setter's live workspace
-membership and role with `FOR SHARE NOWAIT` (SQLite: inside the reserved
-writer) and applies the same rule as the ordinary access check. Contention
-defers the candidate. `UpsertWorkspaceMember` and `RemoveWorkspaceMember`
-in `service_members.go` take that member row `FOR UPDATE` in the
-transaction that changes it. A revocation that commits first prevents
+authorization linearization point. The setter's decision can come from
+direct membership, workspace ownership or unit-inherited reach, so locking
+one membership row is not enough. Use a single durable `access_generation`
+row. Every writer that can change a resolved workspace access decision
+takes it `FOR UPDATE` and bumps it in its own transaction. That covers
+`UpsertWorkspaceMember`, `RemoveWorkspaceMember`, `unit_members` changes in
+`orgunit/store.go`, workspace unit placement and ownership changes; inventory
+every other input of `service_access.go`. As its last lock, the prune
+transaction takes the row `FOR SHARE NOWAIT` (SQLite: inside the reserved
+writer), resolves the full decision with the same rule as the ordinary
+check, and defers on contention. A revocation that commits first prevents
 deletion, including for the matching creator. One that waits observes the
 committed prune. Rows that need no protected authority are unaffected.
 

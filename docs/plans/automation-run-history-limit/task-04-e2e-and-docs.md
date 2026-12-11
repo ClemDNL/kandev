@@ -37,10 +37,13 @@ document the setting in the public automation guide.
   pages and the editor's Recent Runs table with only terminal rows. Hold
   pruning before its first destructive claim. Seed another terminal run and
   wait for the real `automation.run.created` refresh and response to settle
-  everywhere with the older row still present. Release the worker and assert
-  that row disappears without navigation or reload. Ensure there's no
-  polling or unrelated refresh; the test must fail if the prune notification
-  is dropped.
+  everywhere with the older row still present. Hold the durable notice
+  reader so it cannot emit. Release the worker and assert that each surface
+  starts its matching read within two seconds of receiving the fast
+  notification, and that the row then disappears without navigation or
+  reload. Ensure there's no polling or unrelated refresh. In a separate case,
+  drop the fast message, then release or tick the durable reader and assert
+  convergence through it.
 - Phone: save and reload the enabled limit, check control order, actual 44 px
   hit targets and wrapping without horizontal overflow. Both viewports assert
   the explicit visible Kanban-task warning when on and its absence when off.

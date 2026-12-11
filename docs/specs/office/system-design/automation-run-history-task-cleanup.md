@@ -191,6 +191,14 @@ It uses the task system's existing cleanup queue without adding a second queue.
   disconnected browser, a launch response, or unknown/incomplete inventory
   is not quiescence; reuse the runtime-reclaim process checks in
   `manager_lifecycle.go`. An ambiguous start stays protective across restart.
+  The language-server bridge is the same kind of writer. Gateway lease
+  creation (`lsp_handler.go`, `lsp_lease.go`) records admission against the
+  task, environment and execution before dialing agentctl, and agentctl's
+  launch and restart (`agentctl/server/api/lsp.go`, `StartPipedProcess`)
+  refuse without it. The admission is carried through delayed install and
+  start and through detached or resumed leases until the exact process and
+  its descendants are proved stopped. A client or lease pin is not
+  admission; a losing bridge never starts a process on the task host.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction

@@ -96,6 +96,12 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   notification disables confirm and asks to reopen; it never updates the
   frozen revision, and no destructive request takes a revision from a list or
   timeline. Test a refresh while the dialog is open, including timeline mode.
+- A status-filtered delete-all dialog freezes its status scope and the exact
+  expanded run IDs (`expandRetryGroupRunIDs`) when it opens. A relevant
+  accepted refresh disables confirm and asks to reopen; confirmation never
+  deletes a run or retry attempt that appeared after opening. Test a new
+  matching run and a new attempt in a shown retry group arriving between
+  open and confirm.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.

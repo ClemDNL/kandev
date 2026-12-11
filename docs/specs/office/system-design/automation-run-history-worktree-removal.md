@@ -139,6 +139,14 @@ verdict. It is separate from the preservation status projection:
   entry is accepted only when sparse checkout is enabled, the path is outside
   the sparse patterns and the path is not materialized. A materialized
   skip-worktree file fails closed.
+- **Tracked content.** Status can accept cached stat data as proof that a
+  file is unchanged, and `core.trustctime` or `core.checkStat` can narrow
+  what it compares. For every materialized tracked path, hash the working
+  file with Git's built-in conversion for that path (`git hash-object
+  --stdin-paths`; external filters are already refused) and compare it with
+  the staged blob from `git ls-files -s`, without writing the index. A
+  mismatch, an unreadable file or a conversion Git cannot apply without a
+  filter fails closed. This runs at preflight and at the final recheck.
 - **Submodules and nested repositories.** Any populated submodule makes the
   checkout ineligible: keep the task and run and log the reason. In a
   linked worktree its Git directory lies under the admin directory, so its
