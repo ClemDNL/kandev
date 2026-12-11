@@ -104,7 +104,7 @@ that now take the stop path, and document the outcome.
   duplicate `session.subscribe` and a failed or empty snapshot read: the
   marked snapshot or bounded REST fallback establishes the epoch, and the
   composer is never stuck in Cancelling.
-- Add an `/e2e:ignore-cancel` variant whose tool double-forks a `setsid` child; assert it exits after exact stop (Linux with cgroup delegation; otherwise assert legacy cancel).
+- Add `tests/session/unacknowledged-cancel-stop-containment.spec.ts` (an `/e2e:ignore-cancel` variant whose tool double-forks a `setsid` child; assert it exits after exact stop). It runs only with the `realLeaf` e2eTuning switch (fake leaf off, real probe) on a delegated Linux host, and fails rather than skips there; elsewhere it asserts legacy cancel.
 - Add a CI job on `ubuntu-24.04` that runs the setsid variant and the real
   cgroup tests through `sudo systemd-run --scope -p Delegate=yes --uid=$(id -u)
   --gid=$(id -g)` (binaries built as the user); there they fail rather than skip. The
@@ -205,6 +205,7 @@ From the repository root:
     pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/session/pruned-delivery-recovery.spec.ts tests/session/fresh-start-submission-recovery.spec.ts tests/session/history-continuation-recovery.spec.ts tests/session/session-stream-overload-isolation.spec.ts tests/session/delivery-storage-diagnostics.spec.ts tests/chat/send-now-not-delivered.spec.ts
     pnpm --dir apps/web e2e:run --host --shards 1 --project mobile-chrome tests/session/mobile-durable-stream-recovery.spec.ts tests/session/mobile-durable-record-recovery.spec.ts tests/session/mobile-delivery-retention.spec.ts tests/session/mobile-pruned-delivery-recovery.spec.ts tests/session/mobile-fresh-start-submission-recovery.spec.ts tests/session/mobile-history-continuation-recovery.spec.ts tests/session/mobile-session-stream-overload-isolation.spec.ts tests/session/mobile-delivery-storage-diagnostics.spec.ts tests/chat/mobile-send-now-not-delivered.spec.ts
     KANDEV_E2E_FORCE_UNQUALIFIED=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/durable-stream-recovery.spec.ts tests/session/durable-record-recovery.spec.ts tests/session/delivery-retention.spec.ts tests/chat/send-now-not-delivered.spec.ts
+    sudo systemd-run --scope -p Delegate=yes --uid=$(id -u) --gid=$(id -g) env KANDEV_REQUIRE_CGROUP_TESTS=1 KANDEV_E2E_REAL_LEAF=1 pnpm --dir apps/web e2e:run --host --shards 1 --project chromium tests/session/unacknowledged-cancel-stop-containment.spec.ts   # CI fails on any skip
     node scripts/validate-public-docs.mjs
     pnpm --dir apps/web e2e:sleep-ratchet
     bash scripts/lint-go-changed <changed .go files>

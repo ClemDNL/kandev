@@ -333,6 +333,8 @@ Round 28 (reviewed `47fd382d4f`, zero consecutive clean reviews): agentctl as th
 
 Round 29 (reviewed `7935030aea`, zero consecutive clean reviews): every process-mutating agentctl route gated, a defined authority token, job-time restore and reset checks with one predicate, the conflict code mapped at boundaries, the runtime flag's tests and files, traceability, systemd leaf pruning.
 
+Round 30 (reviewed `990d2f5c50`, zero consecutive clean reviews): an exact-cancel admission latch for restore and reset, retained-owner resume through a bounded finalize-then-dispose handshake, ownership shutdown dispositions, the shutdown token dropped, WO-02 and WO-03 verification commands and the containment spec.
+
 ## Dependency order
 
 Run the work orders in order. WO-00 must ship in a published release before WO-01 and WO-02 merge, and in a stable release before any stable release with them (release gate). WO-01 and WO-02 land in one merge behind the capability advertised only when both exist. WO-02 consumes WO-01's sentinel, and WO-03's
