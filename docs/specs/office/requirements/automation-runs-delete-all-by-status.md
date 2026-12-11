@@ -67,10 +67,13 @@ per-row delete buttons, so its scope is easy to misread.
     `automation.runs.reset_history`. The editor tracks pending status with
     the same logical operation until terminal.
   - Any status filter → exactly the runs shown in that view are deleted;
-    runs of every other status are untouched.
+    runs of every other status are untouched, except that a retry-timeline
+    row stands for its whole retry group, so its other-status attempts are
+    deleted with it.
 - The confirmation dialog names the scope: the existing copy when the filter
   is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when
-  a status filter is active.
+  a status filter is active, with the full count including any other-status
+  retry attempts. It freezes exactly those run IDs when it opens.
 - Deleting runs also deletes their eligible hidden automation-run tasks,
   identical to the per-run delete and the existing delete-all today. Visible
   Kanban tasks and their workspaces survive; only automatic pruning deletes
@@ -92,6 +95,10 @@ per-row delete buttons, so its scope is easy to misread.
   switching the filter back to "All" still shows the succeeded run.
 - **GIVEN** the "Archived" filter active, **WHEN** the user deletes all,
   **THEN** only runs whose displayed status is Archived are removed.
+- **GIVEN** the retry timeline with the "Scheduled" filter active and a
+  retry group whose earlier attempt Failed, **WHEN** the user opens
+  delete-all, **THEN** the dialog counts both attempts, and confirming
+  deletes exactly those two runs and no run recorded after the dialog opened.
 - **GIVEN** a filter whose view is empty ("No runs match this filter"),
   **WHEN** the user looks at the table header, **THEN** no delete-all control
   is shown.
