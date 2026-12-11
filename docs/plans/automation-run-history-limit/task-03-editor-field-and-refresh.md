@@ -51,6 +51,11 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   deletion owns the store. On an idle terminal-only list, deliver one
   notice, fail or supersede its first read with the socket connected and no
   later event: the bounded retry converges on the next successful read.
+  Apply the same pending-until-accepted contract to the automation history
+  page (`use-automation-activity.ts`) and the workspace Automations page
+  (`use-workspace-runs.ts`). Test both idle pages with exactly one prune
+  notice and a failed first read: they converge without another event,
+  navigation or reconnect; leaving the page stops the retry.
 - Project the confirmed receipt-only reset in `RunsSection` from the
   authorized empty-All page envelope. Use the dedicated reset action with no
   delete-all fallback, and refresh after success or a raced-history conflict.

@@ -431,11 +431,12 @@ The automation editor's `RunsSection` also subscribes through
 history mode, request-order and mutation-epoch checks. While manual delete
 or another guarded read owns the run store, retain one invalidation and
 refresh after it settles; never overwrite its optimistic reconciliation or
-restore. Carry a pending invalidation in the per-automation store until an
-authoritative read covering it is accepted, so unmount/remount during
-deletion does not lose it. A failed or superseded read keeps it pending and
-retries with bounded backoff while the surface is active; a newer
-invalidation stays pending after an older read lands.
+restore. Every run surface (Recent Runs, the automation history page and
+the workspace Automations page) keeps a pending invalidation in its scoped
+store until an authoritative read covering it is accepted, so remount does
+not lose it. A failed or superseded read keeps it pending and retries with
+bounded backoff while that scope is shown; leaving the scope drops it, and
+a newer invalidation stays pending after an older read lands.
 After successful individual deletion (including status-filtered deletion),
 invalidate reset availability. When optimistic deletion empties the local
 view, fetch the authoritative page envelope even if no notification arrived.

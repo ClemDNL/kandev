@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Physical exclusivity; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Physical exclusivity; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -54,6 +54,19 @@ row fence. A source overlapping a checkout with a live retention reservation
 or committed cleanup job is rejected. A source that wins first protects the
 checkout. Managed writes through such a source are admitted against the
 source's task and also against every overlapping checkout's task.
+
+## Mount confinement
+
+Pinned descent with `O_NOFOLLOW` does not stop at a mount point, and a mount
+under a Git-ignored directory passes the Git verdict. The preflight and the
+committed-removal recheck read the mount table (`/proc/self/mountinfo` on
+Linux, `getmntinfo` on macOS) and refuse if any mount point lies at or
+below the checkout or the moved directory, including same-device bind
+mounts. An unreadable mount table fails closed. Recursive removal also
+compares each opened directory's mount identity (Linux `statx` mount ID,
+otherwise device) with the root's and stops at any difference. A mount
+found after commit blocks the job before further traversal, keeping its
+inventory. Ordinary cleanup keeps its existing behavior.
 
 ## Cleanliness verdict
 
@@ -99,16 +112,17 @@ verdict. It is separate from the preservation status projection:
 At reservation, persist the incarnation of the checkout and of its admin
 directory with the cleanup job: device and inode, birth time where the
 filesystem reports it, and a random generation token. Store the token as a
-user extended attribute on the checkout directory, which Git status does not
-see, and as a file in the admin directory. Device and inode alone can be
-reused after a removal and are never sufficient. If neither a birth time nor
-the extended attribute is available for the checkout, refuse before commit
-and keep the task and run. Every physical effect, including the first audit
-after restart and every step on the moved directory, compares a freshly
-pinned handle with that evidence. Path, branch/HEAD, registration and the
-task-root marker are insufficient. A mismatch or missing evidence keeps a
-blocked job and never finalizes inventory. Abort removes the token on a
-best-effort basis; a leftover token never authorizes another operation.
+user extended attribute on each directory itself, not as a file inside it,
+so it stays readable until that directory's own root unlink and Git status
+does not see it. Device and inode alone can be reused after a removal and
+are never sufficient. If either directory has neither a birth time nor
+extended-attribute support, refuse before commit and keep the task and run.
+Every physical effect, including the first audit after restart and every
+step on a moved directory, compares a freshly pinned handle with that
+evidence. Path, branch/HEAD, registration and the task-root marker are
+insufficient. A mismatch or missing evidence keeps a blocked job and never
+finalizes inventory. Abort removes the tokens on a best-effort basis; a
+leftover token never authorizes another operation.
 
 ## Shared Git directory
 
@@ -117,11 +131,14 @@ not fenced by the task or path checks. Take a fence keyed by verified
 placement and the canonical common Git directory for phases 1–2 and 4–5
 below, but not across recursive removal. The same fence must also be taken by
 repository refresh (`repository_fetch.go` `fetch --all --prune`), worktree
-add and recovery, every Kandev `git worktree prune` caller, and ordinary
-cleanup. Before the move, lock the registration with
+add and recovery, every Kandev `git worktree prune` caller, every Kandev
+path that attaches a branch to a checkout (worktree add, branch switch in
+`manager_workspace_branch.go`), and ordinary cleanup. Before the move,
+lock the registration with
 `git worktree lock --reason kandev-retention:<operation-id>` so that a
 sibling's prune cannot retire the pending admin directory across the
-phase gap or a restart. Phase 4 removes the lock with that admin directory.
+phase gap or a restart. Phase 4 then moves the admin directory out of the
+registration area, which ends the registration atomically.
 
 ## Removal effects
 
@@ -137,19 +154,28 @@ on the cleanup job with separate checkout and admin-directory identities:
 3. **Contents removed.** Recursively remove the moved directory. Restart in
    this phase resumes on the moved directory by its incarnation, without a
    new cleanliness audit: partial removal is Kandev's own work.
-4. **Registration removed.** Delete only the exact admin directory whose
-   recorded identity and generation match, found by that identity rather
-   than through a checkout handle. Never run repository-wide
-   `git worktree prune`; unrelated stale or temporarily unavailable
-   registrations stay.
-5. **Refs settled.** Ref mutations, including branch deletion and
-   `compactManagedBranch`, run with hooks disabled (as `submodule.go`
-   already does) in one `update-ref --stdin` transaction. That transaction
-   verifies the target's expected old value and the proof ref's observed
-   value together, so a moved or deleted proof ref aborts the mutation.
-   Ancestry proofs for branch redundancy use actual objects, with
-   replacement objects disabled as in `workspace_adoption.go`. Without proved
-   redundancy the branch is kept, with no ref mutation and no compaction.
+4. **Registration removed.** Under the fence, verify the exact admin
+   directory by recorded identity and generation, found by that identity
+   rather than through a checkout handle, and rename it to an
+   operation-specific directory under the common Git directory (for example
+   `kandev-retention/<operation-id>`). Git no longer sees it as a
+   registration, so no prune can act on it. Then recursively remove it;
+   restart resumes on the moved directory by its generation. Never run
+   repository-wide `git worktree prune`; unrelated stale or temporarily
+   unavailable registrations stay.
+5. **Refs settled.** Under the fence, first recheck branch ownership and
+   every surviving checkout binding: the primary checkout's HEAD and every
+   registered worktree's HEAD, read callback-free. Keep the ref if any
+   surviving checkout uses it or the bindings cannot be read; a branch
+   reattached after a crash at the same OID stays valid. Ref mutations,
+   including branch deletion and `compactManagedBranch`, run with hooks
+   disabled (as `submodule.go` already does) in one `update-ref --stdin`
+   transaction. That transaction verifies the target's expected old value
+   and the proof ref's observed value together, so a moved or deleted proof
+   ref aborts the mutation. Ancestry proofs for branch redundancy use actual
+   objects, with replacement objects disabled as in `workspace_adoption.go`.
+   Without proved redundancy the branch is kept, with no ref mutation and no
+   compaction.
 
 A failure before phase 2 keeps the original and the job. If the rename
 cannot be verified, the job stays blocked. Absence of the moved directory

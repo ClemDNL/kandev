@@ -217,6 +217,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   after the moved directory is gone but before the admin directory is
   removed: restart completes the original without a firing, while a new
   checkout at the original path and an unrelated registration survive.
+  Stop after the admin directory's children are removed but before its root
+  unlink: restart identifies the moved admin directory by its extended
+  attribute and completes; a replacement at that boundary is refused.
+  Bind-mount a directory with a sentinel file under a Git-ignored path in
+  the checkout: preflight refuses with task, run and sentinel intact; a
+  mount that appears after commit blocks the job before traversal and the
+  sentinel survives.
   Attach a folder source from an independent task to the candidate checkout
   and to a child directory of it: pruning keeps task, run and bytes. Race
   that attachment, and a managed write through it, against reservation in
@@ -238,7 +245,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   stays. With two sibling worktrees on one repository, delete or move the
   only proof ref between audit and ref settlement: the branch stays. Run a
   real sibling recovery `git worktree prune` after the checkout move: the
-  locked pending registration survives until the job removes it.
+  locked pending registration survives until the job removes it. Crash
+  after registration removal, reattach the branch at the same OID through
+  Kandev, and recover: the job settles while the new checkout's HEAD and
+  branch stay valid.
   At a barrier after preflight, attempt a session launch and a shell
   admission on a real host Worktree: both are refused or keep the task.
   Dirty the worktree before the destructive recheck: bytes and the job
