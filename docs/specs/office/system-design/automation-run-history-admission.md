@@ -58,6 +58,17 @@ fencing and authoritative reconciliation. Preserve its dedup key while
 acceptance is unknown. A timeout alone is not proof of no side effect. Do not
 hold SQL locks across launch I/O.
 
+The old `releaseStaleFailedWebhookDedupKeys` repair runs only as a recorded
+pre-protocol migration, not on store opening. Before marking migration
+complete, release only proved legacy taskless non-launches; an old failed
+managed occurrence without a receipt is not proved absent. After migration,
+no schema repair, startup reconciliation or steady-state terminal writer
+(`MarkRunTerminal` included) may clear a webhook key from `failed` plus
+empty `task_id` alone. Only the exact token-checked proven non-launch
+transition can clear it under the automation row fence, and only before any
+accepted operation. A proven legacy taskless non-launch keeps its historic
+redelivery behavior. Unknown acceptance stays deduplicated.
+
 ## Managed delivery settlement
 
 Before enqueue, persist an exact-run claim and the immutable original managed
@@ -77,6 +88,19 @@ retry limit was reached. Unknown or evicted evidence cannot prove absence.
 Only definitive non-admission under the original identity or a proven
 terminal input permits row-only pruning. Never redirect, launch a replacement
 input, or delete the conversation or its input ledger during settlement.
+
+An empty host lookup is not a negative acknowledgement. For an abandoned,
+cancelled or exhausted occurrence, the private host settlement path can
+**settle or close** that exact original destination/installation and occurrence.
+Take the same writer fence as managed input admission. If it finds no accepted
+operation, durably close the occurrence before returning definitive
+non-admission; every subsequent admission must reject that closure, even
+from an old in-flight sender. If admission won, return its existing input
+identity and pinned queue incarnation without closing it, then use terminal
+settlement evidence. Keep the closure as a replay guard independent of
+prunable history. Passive status queries do not close a dispatchable
+occurrence. No provider permission or conversation state is changed by
+settling a receipt.
 
 ## Unscoped reset
 
@@ -98,6 +122,29 @@ pollers defer without advancing the occurrence past the gate; already
 accepted plugin deliveries stay in their durable queue for retry. The reset
 receipt-only action keeps its separate empty-history precondition.
 
+GitHub App push and completed check-run deliveries are acknowledged by a
+different ingress and are not poller-backed. Before marking the verified
+delivery processed, use an execution-side admission sink (not a best-effort
+bus publish) to retain normalized occurrences for all matching automations,
+with original workspace, event/trigger cohort, delivery ID and existing
+dedup identity. Use the existing normalized push/check-run projection; do
+not persist raw request bodies. Atomically persist the frozen delivery cohort
+and its occurrence rows before a worker can consume any. Make this commit
+idempotent by delivery and automation/occurrence. After commit, retrying the
+same delivery reuses the admitted cohort without rematching. If intake is
+incomplete, report a retryable failure rather than marking it processed.
+Keep bus notification separate from execution-side intake and never dispatch
+the same durable occurrence through both paths.
+
+Drain normalized occurrences on the execution-capable side after commit and
+on restart. A reset-busy result leaves its per-automation entry pending
+without changing keys or blocking another automation's entry. A completed
+admission consumes that entry atomically with the run or a definitive
+duplicate, no-match, or documented terminal outcome; recovery must not
+replay an already admitted execution even when the run itself was pruned.
+Recheck existing GitHub installation/workspace authorization at dispatch
+without re-matching an acknowledged delivery to a different cohort.
+
 Reset phases are `admitted`, `executing`, and `finalized`. While executing,
 persist the outcome for each exact cancellation and task cleanup, or reconcile
 it against its durable operation and resource-cleanup record before trying
@@ -112,7 +159,19 @@ unfencing an incomplete reset. Do not hold SQL locks across I/O.
 
 The final transaction removes only the admitted cohort and authorized
 receipts, settles the reset operation, and releases the gate together.
-Retain a terminal acknowledgement keyed by logical reset request ID; a retry
-of that request after a lost reply observes the original result, never resets
-later history. When ownership is ambiguous, block competing mutation until
-reconciliation rather than reporting false success.
+The new client uses a dedicated versioned unscoped history-reset action
+`automation.runs.reset_history` with a client-generated logical operation ID.
+Bind it to automation, workspace and authorized caller; reject reuse against
+another scope or purpose. The UI allocates it once on explicit confirmation,
+preserves it across uncertain replies/reconnect, and reuses it with a new
+transport correlation ID. Reauthorize retrieval and return the existing
+operation's status or terminal result, never capture a new cohort under a
+replayed ID. Keep the terminal acknowledgement until deletion of its
+automation, so expiry does not turn a replay into a new delete. A new
+logical ID requires a fresh confirmation. Unknown action on an older backend
+fails closed; no automatic fallback to `automation.runs.delete_all`.
+Existing unkeyed callers retain one-shot delete-all behavior, not safe retry:
+on uncertain delivery, read fresh history and obtain explicit confirmation
+before a new destructive request. The receipt-only reset remains distinct.
+When ownership is ambiguous, block competing mutation until reconciliation
+rather than reporting false success.

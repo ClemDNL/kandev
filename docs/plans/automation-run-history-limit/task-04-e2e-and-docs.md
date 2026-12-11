@@ -58,6 +58,8 @@ document the setting in the public automation guide.
 - `docs/public/operations.md`: coordinated cutover, old-writer exclusion, and
   backup-based downgrade. In `docs/public/websocket-api.md`, document the
   revision precondition and policy conflict payload.
+  Document receipt-only and versioned unscoped reset separately, including
+  logical retry scope and unkeyed callers' uncertain-outcome rule.
   Cover current-version backup verification without an active worker and
   offline custody rebind after fencing the source backend.
   Document the separate NATS coordination bridge for shared retention and

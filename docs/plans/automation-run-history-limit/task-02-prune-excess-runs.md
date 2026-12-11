@@ -110,11 +110,18 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Pause ordinary firing after commit but before event publication; test peer
   startup while publisher lives and recovery after publisher exit. Verify
   dedup and dispatch count, safe input projection, and a late stale offer.
+  Open a second real store with a failed-looking keyed webhook whose
+  terminal/protocol state is still live or ambiguous; verify the key survives
+  schema initialization and same-key delivery is still deduplicated.
+  Exercise the one-time legacy proven taskless repair and terminal release.
   For managed delivery, lose the last enqueue response after the host commits;
   protect the failed-looking run until authoritative terminal evidence, and
   prune only the row without touching the original managed conversation.
   Lose acknowledgement before destination/session replacement or approval
   revocation; settle only against original host evidence, with no redirection.
+  Race host admission against settle-or-close in both orders. Pause before
+  host commit; after closure a stale sender cannot enqueue, while an admission
+  winner is reconciled from its pinned queue without deleting its input.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
   Verify live and expired claim ownership on two stores. Restart after usage
   fence acquisition and after ready, assert resumed writes on intact tasks,
@@ -139,6 +146,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   a successor drains the job without another firing. Check a mismatched home.
   Verify real peer-local resource placement with separate homes on one DB;
   absence under the custodian's different root must not settle cleanup.
+  With every limit off, perform ordinary deletion on the private peer;
+  restart that placement worker and drain its job only. Verify its original
+  files disappear, a same-path custodian file survives, and the custodian
+  never resets or settles the peer's job.
   Run two compatible gateways with the isolated NATS coordination bridge
   and PostgreSQL. Fire real ordinary and retry-enabled automations, proving
   one execution per occurrence and local execution bus semantics unchanged.
@@ -170,9 +181,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   unprotected task; on denial assert zero stop/delete calls.
   Exercise authenticated HTTP webhook backpressure at reset and successful
   same-key retry after it; manual Run reports busy and polling keeps eligibility.
+  Exercise real signed GitHub App push and completed check-run ingress with
+  two matching automations, one reset-blocked. After restart and reset release
+  assert exactly one execution per intended automation, including redelivery
+  of the same GitHub delivery ID and durable acknowledgement before reply.
   Restart before the first reset effect, after one deletion, and after the
   final transaction before reply. Resume only the original cohort, reject stale
   owner effects and replay of the completed reset, and reopen admission.
+  Use the production WS dispatcher: lose the versioned reset reply, admit a
+  new run, reconnect and replay the logical ID with a fresh correlation ID.
+  The new run survives; a new confirmed logical ID can reset it.
   Exercise the real prior dispatcher when a new client sends the dedicated
   reset action against nonempty history; assert no run, task or pointer is
   touched, and keep the legacy run-array and delete-all contracts unchanged.
@@ -180,8 +198,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 ## Verification
 
 ```bash
-(cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded' -race -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
+(cd apps/backend && go test ./internal/automation/ ./internal/github ./internal/orchestrator/messagequeue -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded|AutomationRetention' -race -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/github ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/agent/runtime/lifecycle ./internal/orchestrator ./internal/worktree -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
@@ -195,6 +213,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/automation/service.go`
 - `apps/backend/internal/automation/provider.go`
 - `apps/backend/internal/automation/run_recorded.go`
+- `apps/backend/internal/github/webhook_service.go`, the automation subscriber,
+  managed input host admission and their paired transport/lifecycle tests
 - `apps/backend/internal/automation/store.go`, `retry_admission.go`,
   `retry_lifecycle.go`, `plugin_webhook_worker.go`, and continuation/binding
   writers identified in the transaction inventory

@@ -48,6 +48,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   a notification. Test filters, failed reads, and concurrent replacement.
   Keep the All control reachable after the final row is removed while another
   filter remains selected. Cover switching to All without remounting.
+- Send confirmed unscoped history deletion via the versioned action with
+  a logical operation ID retained through an uncertain WS outcome. A repeat
+  reuses that ID; never retry as a fresh delete or fall back to the legacy
+  action. Bind it to the current workspace, automation and caller.
 - Copy in every supported locale.
 
 ## Out of scope

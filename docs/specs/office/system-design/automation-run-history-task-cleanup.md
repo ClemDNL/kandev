@@ -179,20 +179,27 @@ It uses the task system's existing cleanup queue without adding a second queue.
 
 ## Committed cleanup custody and SSH retries
 
-The resource worker's startup reset can only run under exclusive, process-
-lifetime cleanup custody. Reuse backend `ownershiplock` on the canonical
-runtime-state home, acquired before `ResumeTaskResourceCleanupJobs` or any
-inline activation/processing and held until every cleanup path has stopped
-and joined. Pin a persistent custody identity to the database/volume and
-require the same lock inode to resume as its physical cleanup owner.
-A different runtime home must not reset or process those jobs. Scope this
-restriction to physical cleanup, not to starting a compatible backend or
-participating in PostgreSQL retry admission and recovery. Compatible peers,
-including when all limits are off, may record runs and enqueue logical
-cleanup; they cannot claim/reset shared physical jobs or run their inline
-teardown. Only the cleanup custodian runs the pruning worker and drains
-committed jobs. Cross-host physical takeover without storage-backed single
-custody is unsupported; fence and drain the original owner first.
+Retention cleanup's startup reset requires exclusive process-lifetime custody.
+Reuse backend `ownershiplock` before starting or activating the physical
+worker and hold it until every owned cleanup call has stopped and joined.
+Pruning has a designated custodian for the database and verified shared
+storage, but **ordinary cleanup is not globally assigned to it**. Partition
+the existing cleanup queue's claims, startup resets and inline activation by
+recorded storage placement; each placement has its own exclusive home lock
+and persistent identity. With all limits off, a private peer may still run
+its regular cleanup. The same-path file in a different home is not its
+target. A mixed-placement ordinary job has per-placement cleanup obligations
+under its original operation and cannot settle until each owner verifies its
+portion; do not let the first worker claim, reset, or complete another
+placement's portion. Unknown placement remains pending rather than being
+silently assigned to the caller. Retain the existing verified local-home
+behavior for standalone legacy jobs.
+
+Compatible peers can record runs and participate in retries. Only the
+designated retention custodian prunes and executes retention work for its
+verified scope. A different lock directory must not claim or reset that
+custody. Cross-host physical takeover without storage-backed single custody
+is unsupported; fence and drain the original owner first.
 No database connection timeout or expired *pruning* lease can transfer
 committed physical cleanup custody.
 
