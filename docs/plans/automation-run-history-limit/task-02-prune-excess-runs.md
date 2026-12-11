@@ -20,6 +20,7 @@ acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.9
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.11
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
 ---
@@ -35,43 +36,44 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 
 ## In scope
 
-- `Store.ListPrunableRuns` with ranking over all runs, the shared open-run
-  predicate, terminal retry states, and the live-session check.
-- `Service.PruneRunHistory`, per-run locking and re-checks, task deletion rule
-  for `automation_run` and `automation_task` origins with the existing
-  reference checks.
-- Origin-string method on the task origin lookup port and its backendapp
-  adapter.
-- Observer composition in `NewService`, coalescing worker, start and join in
-  `Components`.
-- Event, WS action, and gateway subscription.
+- Shared run-insert request helper, policy epoch and actor, durable pass
+  ownership and generation-fenced acknowledgement, observer wake, lifecycle
+  startup/shutdown, and stable keyset batches.
+- Writer-side final rank, work, retry, authority and ownership checks. Keep
+  protected rows when necessary for creator access. Distinguish active tasks
+  from referenced tasks, including operation-backed and PR references.
+- Existing task lifecycle cleanup barrier, idle-only delete and shared
+  run/task transaction wired through backend assembly. Serialize against
+  every start/resume and task binding path; reuse existing cleanup recovery.
+- Dedup receipts, atomic delete-all reset, durable retry group identity and
+  migration, prune event and workspace-scoped gateway subscription.
 
 ## Out of scope
 
 - Frontend handling of the notification (Task 03).
-- Changes to `DeleteRun`, `DeleteAllRuns`, or the worktree reclaim.
+- Changes to manual run deletion outcomes or worktree-only reclaim.
 
 ## Acceptance
 
-- With limit 3 and 5 finished runs, a recorded run leaves the 3 newest; open,
-  retry-pending, and live-session runs beyond the limit remain; another
-  automation's runs are untouched; limit `0` and saving delete nothing.
-- Hidden and visible run tasks are deleted through `TaskDeleter`; tasks still
-  referenced (retained run, continuation, PR continuation, other automation) or
-  of a non-automation origin are kept; a task delete error keeps that run, logs
-  it, and the pass continues.
-- The observer returns without database work; the worker coalesces requests,
-  stops on `Components.Stop`, and a pass that deleted runs publishes one
-  `automation.runs.pruned` with `workspace_id` and `automation_id` forwarded to
-  the workspace only.
+- A committed firing under the current enabled epoch prunes excess eligible
+  runs only. Stale epochs and ranks cannot authorize deletion; 100 refused
+  rows do not prevent later deletions. Pruning never reopens a deduplicated
+  delivery, and retry group matching survives first-attempt removal.
+- Only an idle, authorized, exclusively owned automation task can be jointly
+  deleted with its run. A late start or task binding cannot cross the
+  reservation. Prove concurrent firing still works while teardown is stalled;
+  protect visible shared tasks and creator-restricted transcripts.
+- Task/run deletion is atomic and committed cleanup is recoverable on restart.
+  Prune notifications are emitted after commits and forwarded only to
+  the owning workspace.
 
 ## Verification
 
 ```bash
-(cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecordedObserver' -race -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="$KANDEV_TEST_POSTGRES_DSN" go test ./internal/automation/ -run 'ListPrunableRuns' -count=1)
+(cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded' -race -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
+(cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/backendapp -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
-(cd apps/backend && go test ./internal/backendapp/ -run 'AutomationTaskOrigin' -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
 
@@ -82,6 +84,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/automation/service.go`
 - `apps/backend/internal/automation/provider.go`
 - `apps/backend/internal/automation/run_recorded.go`
+- `apps/backend/internal/automation/store.go`, `retry_admission.go`,
+  `retry_lifecycle.go`, `plugin_webhook_worker.go`, and continuation/binding
+  writers identified in the transaction inventory
+- `apps/backend/internal/task/service/handoff_cascade.go`,
+  `resource_cleanup_jobs.go`, and paired service tests
+- `apps/backend/internal/task/repository/sqlite/task.go`,
+  `task_cleanup_barrier.go`, `managed_deletion_session.go`, admission and
+  resource cleanup writers and their paired tests
 - `apps/backend/internal/backendapp/turn_adapters.go`
 - `apps/backend/internal/events/types.go`
 - `apps/backend/pkg/websocket/actions.go`
@@ -95,10 +105,11 @@ Task 01.
 
 ## Risks
 
-- The observer runs while callers hold `automationRunLock`; any synchronous
-  database or lock work in it deadlocks or slows firings.
-- `ROW_NUMBER()` with `openRunPredicateSQL` binds arguments in a fixed order;
-  argument drift between engines must be caught by the PostgreSQL run.
+- Admission updates, pruning commits and binding writers that need both
+  automation and task locks must use a consistent cross-package lock order;
+  exercise contested transactions on both engines.
+- Do not substitute `DeleteTaskWithLifecycle` success for proof of cleanup:
+  teardown follows the durable task/run commit, including after restart.
 - Deleting a visible task emits the normal task-deleted events; an open task
   view of that task closes.
 
@@ -108,10 +119,11 @@ Task 01.
 
 ## Inputs
 
-- System design: Pruning, Failure and recovery, Events.
-- Patterns: `Service.DeleteRun`, `runTaskHasReferences`,
-  `Store.RunWorkspaceInUse`, `openRunPredicateSQL`, `subscribeAutomationRunCreated`,
-  `Components.Start`/`Stop` worker shape.
+- System design: Trigger and worker, Candidate traversal and final admission,
+  Idle task deletion and recovery, Preserve admission evidence, Events.
+- Patterns: `openRunPredicateSQL`, `lockRetryAutomation`,
+  `taskCleanupBarrierLocked`, `deleteTaskWithVacatedStep`,
+  `reconcilePreparedTaskResourceCleanupJobs`, `subscribeAutomationRunCreated`.
 
 ## Results
 

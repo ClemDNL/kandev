@@ -66,16 +66,15 @@ and disk with runs nobody will open again.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.3:** Turning the switch on shall
   fill **Runs to keep** with 50 when the automation has no saved limit, and with
   the saved limit otherwise.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.4:** The system shall accept a
-  limit only as a whole number from 1 to 10,000. When the user enters another
-  value, the editor shall show a field-level validation message and shall not
-  save. When an API client sends another value, the system shall reject the
-  request with a validation error and shall leave the saved automation
-  unchanged.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.4:** When enabled, the limit
+  shall be a whole number from 1 to 10,000. The editor shall show a field-level
+  validation message and block save for invalid input. The API shall reject
+  invalid values without changing saved settings; `0` explicitly turns the
+  limit off.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.5:** While the switch is on,
-  help text visible without hover shall state that older runs are permanently
-  deleted together with their tasks, transcripts, and workspace files, and that
-  deletion happens when new runs are recorded.
+  localized help text visible without hover shall state that recording new
+  runs permanently deletes older eligible runs and their automation-created
+  tasks, including visible Kanban tasks, transcripts, and workspace files.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.6:** Saving shall persist the
   switch and the number. Reopening the automation shall show the saved state.
   A change to either control shall mark **Repeat runs** as changed until it is
@@ -99,46 +98,57 @@ still in progress.
 
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.1:** When a run is recorded for
   an automation whose limit is on, the system shall delete that automation's
-  excess runs without user action, subject to
-  AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.3. Every recorded run counts toward
-  the limit, whatever its trigger or status, including skipped runs.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.2:** Saving a limit shall not
-  delete a run. Runs that already exceed a newly saved or lowered limit shall be
-  deleted when the automation next records a run.
+  excess runs without user action, subject to the safety rules below. Every
+  recorded run counts toward the limit, whatever its trigger or status,
+  including skipped runs.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.2:** Saving or changing the
+  limit shall not authorize pruning. A new run must be recorded under the
+  new limit before it can authorize deletions. A pending pass under an older
+  limit shall not authorize new deletions after the change.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.3:** The system shall not delete
-  an excess run that is open, that awaits an automatic retry, or whose task has
-  an agent session starting or running. Such a run shall remain and be
-  reconsidered when the automation next records a run, so the history can
-  briefly hold more runs than the limit.
+  an excess run that is open, still needed by retry or delivery, or whose task
+  has admitted or active work. A concurrent start or resume that wins admission
+  shall not be cancelled by pruning; if deletion wins, no work shall start
+  using that task. Protected or refused runs can leave history over the limit.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.4:** When the system deletes an
   excess run, it shall also delete that run's task, including a visible Kanban
   task, with the task's sessions, transcript, and workspace files, through the
   same task deletion that a user's task delete performs.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.5:** The system shall keep a run
-  task, and delete only the run, while a retained run of the same automation,
-  the automation's shared continuation task, a pull request follow-up, or
-  another automation still references that task.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.6:** Pruning shall never delete
-  a task that was not created by an automation run, and shall never delete or
-  change another automation's runs.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.7:** When deleting a run's task
-  fails, the system shall keep that run and its task, log the failure with the
-  automation, run, and task identifiers, continue with the remaining excess
-  runs, and retry the run when the automation next records a run.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.5:** A run task shall survive
+  pruning when another run, a shared continuation, a pull request follow-up,
+  or another automation still uses it. Only the excess run is removed if its
+  removal preserves the task's effective access restrictions.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.6:** Pruning shall not delete a
+  task without proven automation-run ownership in the same workspace, change
+  another automation's history, or broaden access to any surviving transcript
+  or task. Workspace-level configuration permission alone does not grant
+  authority to delete creator-protected runs.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.7:** A cleanup refusal before
+  deletion shall leave the task and run intact. Failures shall be logged with
+  the automation, run, and task identifiers; later eligible runs shall still
+  be considered. A refused run can be retried on a subsequent firing.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.8:** Pruning shall not delay,
   fail, or change the outcome of the firing that recorded the run. A pruning
   failure shall not stop later firings.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.9:** While the limit is off, the
-  system shall not delete a run automatically. Manual per-run delete and delete
-  all keep their existing behavior whether the limit is on or off.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.9:** No new deletion shall
+  commit with the limit off or for a run within the newest N at the point of
+  deletion. Ordinary deletion continues to have its existing semantics.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.10:** While the Automations page
   or the automation's history page is open in a client with access to the
-  automation's workspace, runs deleted by pruning shall disappear without
-  navigation or reload. The page shall request current runs within two seconds
-  of the pruning pass that deleted them.
-- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.11:** When the backend stops
-  during pruning, every run already deleted shall have been deleted completely
-  with its task, and every other run shall remain intact for the next pass.
+  automation's workspace, pruned runs shall disappear without navigation or
+  reload. With a healthy connection the client shall start a history refresh
+  within two seconds of receiving a matching prune notification, including
+  during bursts of events.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.11:** When a run and its
+  exclusively owned task are pruned, their deletion commits together. If the
+  backend stops afterward, any unfinished resource cleanup shall resume on
+  restart without waiting for another run. An interrupted, uncommitted delete
+  shall not remove either record or activate irreversible resource cleanup.
+- **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12:** Automatic pruning shall
+  not allow an already processed delivery to launch again or change how the
+  automation matches retry groups. An explicit delete-all shall still reset
+  trigger deduplication; deleting an individual retained run shall keep its
+  existing effect.
 
 ## Out of scope
 

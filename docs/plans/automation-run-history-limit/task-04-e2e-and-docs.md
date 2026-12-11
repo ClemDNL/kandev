@@ -13,6 +13,7 @@ requirements:
 acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.1
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.4
+  - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.5
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.6
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-001.7
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.1
@@ -30,23 +31,30 @@ document the setting in the public automation guide.
 
 ## In scope
 
-- Desktop spec: enable, save, reload, invalid value blocks save; with limit 2,
-  three seeded runs leave the two newest on the open history page without
-  reload.
-- Phone spec: controls in order, 44 px targets, no horizontal overflow.
+- Desktop: enable, save, reload, invalid value blocks save. On the history
+  and workspace Automations pages, use a test-only pruning barrier before its
+  first destructive claim. Seed terminal runs and wait for the real
+  `automation.run.created` refresh and response to settle on both pages with
+  the older row still present. Release the worker and assert the older row
+  disappears without navigation or reload. Ensure there's no open-run poll or
+  unrelated refresh; the test must fail with the prune notification dropped.
+- Phone: save and reload the enabled limit, check control order, actual 44 px
+  hit targets and wrapping without horizontal overflow. Both viewports assert
+  the explicit visible Kanban-task warning when on and its absence when off.
 - `docs/public/automation-and-mcp.md`: the setting, its consequence, and when
   deletion happens.
 
 ## Out of scope
 
-- New backend or frontend behavior. Fix defects in the owning task's files and
-  record them in that task's results.
+- New production behavior. Put the synchronization seam in test support and
+  fix any defects in the owning work order, recording them there.
 
 ## Acceptance
 
 - Both specs pass on their projects.
-- The public guide describes the switch, the 1 to 10,000 range, what is
-  deleted, and that deletion happens when new runs are recorded.
+- The public guide describes the switch, range, the permanent deletion of
+  visible automation-created Kanban tasks and artifacts, and the distinction
+  between saving the setting and recording a new run.
 
 ## ASCII UI preview
 
@@ -73,8 +81,9 @@ Tasks 02 and 03.
 
 ## Risks
 
-- `seedAutomationRun` records through `RecordRun`, so pruning runs in the
-  background; assertions must wait on the page, not on a fixed sleep.
+- `seedAutomationRun` records through `RecordRun`. Use the explicit test
+  barrier in the existing E2E runtime and page observations, never fixed
+  sleeps or substituted production events.
 - The editor screenshot in the public guide may need a recapture if the guide
   references the card's contents.
 

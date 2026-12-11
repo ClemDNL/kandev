@@ -47,8 +47,9 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   turning off hides both; the payload sends `0` when off.
 - Values outside 1 to 10,000 or non-integers show the inline message and keep
   save disabled; changes mark **Repeat runs** as changed.
-- A pruned notification for the active workspace triggers the same debounced
-  refresh as a recorded run; other workspaces are ignored.
+- The active workspace gets a coalesced refresh during a sustained burst
+  within the fixed 300 ms window; foreign workspace events are ignored.
+  Verify with fake timers and the existing request-order boundaries.
 
 ## ASCII UI preview
 
@@ -59,8 +60,8 @@ From [plan.md](plan.md#ascii-ui-preview), desktop limit on (AC-001.1, .3, .5):
 |                                                                    |
 | Limit run history                                          [ (o) ] |
 | Runs to keep                                               [ 50  ] |
-| Older runs are permanently deleted with their tasks,               |
-| transcripts, and workspace files when new runs are recorded.       |
+| New runs permanently delete older eligible runs and their tasks,    |
+| including visible Kanban tasks, transcripts, and workspace files.  |
 ```
 
 Phone (AC-001.7): same order, 44 px targets, wrapped help text. See the plan's
@@ -82,6 +83,7 @@ phone view.
 - `apps/web/lib/automation-run-recorded.ts`
 - `apps/web/lib/ws/handlers/automation-runs.ts`
 - `apps/web/lib/ws/handlers/automation-runs.test.ts`
+- `apps/web/components/runs/use-automation-run-recorded.ts` and its paired test
 - `apps/web/components/automations/automation-payload.ts`
 - `apps/web/components/automations/automation-payload.test.ts`
 - `apps/web/components/automations/automation-editor.tsx`
