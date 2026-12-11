@@ -120,9 +120,20 @@ block dispatch of the new run. Rollback leaves no evidence. The run-recorded
 observer wakes the worker only after commit; its delivery is best-effort.
 Never infer the recording epoch from today's policy after the insert.
 
+If a manual per-run delete (including a status-filtered bulk deletion) would
+remove an unconsumed signal for the current enabled epoch, move that signal
+to one pending carry record per automation and epoch in the same delete
+transaction under the automation row fence. The worker claims and clears
+that record under the same fence as pending run rows. A later manual deletion
+can recreate the carry after consumption; it cannot be overwritten by the
+old claimant. An already claimed signal needs no transfer. Policy changes
+invalidate stale carries; explicit delete-all clears all signals and carries
+without transferring them. This preserves the firing across restart without
+adding any worker bookkeeping to run admission.
+
 `Components.Start` owns one coalescing worker, joined by `Stop`. Scan a
-partial index of non-null request epochs joined to the current enabled revision
-on wake, after restart, or on a bounded periodic missed-wake check. Only the
+partial index of non-null request epochs and pending carry records, joined
+to the current enabled revision, on wake, restart, or a missed-wake check. Only the
 worker writes claim and consumer state. In a short transaction it selects a
 bounded cohort of pending run IDs and binds them to an automation/epoch
 claim with a durable cursor and an expiring ownership token. Claiming
@@ -177,13 +188,17 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    accepted or ambiguous records (even detached ones) protect the candidate
    until reconciliation. An idle task with a
    retained reference results in row-only pruning, not task deletion; a
-   running task causes both records to be kept. Preserve all authority-bearing
-   references: at the same locked snapshot, compare effective creator access
-   and the set of owners seen by `GetAutomationMCPBinding` before and after the
-   proposed delete. If either changes, keep the row. A PR pointer alone does
-   not provide an MCP binding today; keep its last authority-bearing run.
-   Never promote an ambiguous binding to a grant. A known non-automation task
-   is never deleted; unreadable or conflicting ownership fails closed.
+   running task causes both records to be kept. Preserve its authority at the
+   same locked snapshot: compare effective creator access and the owner set
+   used by `GetAutomationMCPBinding` before and after the delete. Also retain
+   any row used as the surviving task's exact automation-run binding (including
+   `MetaKeyAutomationRunID` used for recovery and terminal credentials), and
+   the row selected by `ProtectedRunForTask` for prompt/exec authorization.
+   Never assume same creator means same credential snapshot; this feature
+   does not rewrite task metadata or credential selection. Keep the row if
+   it is an authority dependency or if the owner set changes. A PR pointer
+   alone does not provide an MCP binding today. Never promote an ambiguous
+   binding to a grant. Unreadable or conflicting ownership fails closed.
    In the prune transaction retire candidate-owned terminal operation records
    before their terminal intents when no replay or recovery still needs them;
    preserve separate launch/receipt tombstones and pending work. If a necessary
@@ -191,6 +206,12 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
    Never rely on a terminal record that becomes `run_id = NULL` as the retained
    task's only cleanup reference. Test that the final real owner still routes
    to task cleanup after row-only pruning.
+   Shared-thread and per-PR continuation pointers are replaceable and protect
+   the task from deletion, but do not count as its only lasting cleanup owner.
+   Row-only pruning needs another surviving run with a discoverable binding
+   to this task, directly or through that run's operation. Otherwise keep the
+   candidate until the reference goes away and the task becomes eligible for
+   full deletion. Pointer replacement must not orphan the previous task.
 
 ### Idle task deletion and recovery
 
@@ -209,6 +230,19 @@ candidate with a fresh cursor. No transaction spans a pass or teardown.
   transaction. No incoming blockers of surviving tasks are removed. Defer
   normal task change notifications until commit. Use existing workspace
   preflight without discard consent.
+- Treat any task-scoped canvas lifecycle row, including a draft or an active
+  release, as a nonexclusive resource that prevents retention from deleting
+  the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
+  Workspace-scoped canvases with only `origin_task_id` do not participate and
+  must remain unchanged. Do not call destructive canvas deletion before the
+  joint commit or assume the resource cleanup job handles canvases.
+  Task-scoped creation and installation must take that same task-row fence
+  and validate the task and reservation in the transaction that admits
+  canvas metadata/authority. A concurrent admission that wins protects the
+  task; one that loses cannot persist a canvas for a missing/reserved task.
+  Follow the existing canvas admission lock before taking the task row; the
+  prune transaction does not take a canvas lifecycle lock or perform canvas
+  mutations. Use same-database writer admission, not a read-replica check.
 - Use a typed **retention** reservation in the prepared cleanup job, not a
   `managed_delete` marker or an ordinary age-cancelled preparation. It carries
   task identity, run ID and the owning prune claim token. Treat reserve and
@@ -376,9 +410,14 @@ matching read starts so unmount/remount during deletion does not lose it.
   off with `50` as the initial enabled draft.
   Carry its baseline policy revision at submit time. On update, omit both
   policy fields if the limit did not change; explicit disable is a changed
-  value of `0`. Merge the returned policy into the baseline without replacing
-  edits made while saving. On conflict display the returned current value and
-  require a fresh deliberate edit; never retry the stale mutation automatically.
+  value of `0`. Three-way reconcile the complete switch/count pair:
+  if live controls still equal the submitted pair, update them to the
+  accepted server pair as well as updating the saved baseline and revision,
+  even on an unrelated save. Otherwise update the baseline/revision but keep
+  the deliberate in-flight edit. On conflict, show the current server policy
+  beside the unsaved draft and require an explicit new policy edit before
+  resubmitting policy fields; never turn a stale attempted value into an
+  implicit write on the next unrelated save.
 - `automation-editor-groups.tsx`: `RunHistoryLimitField` renders after
   `MaxConcurrentRunsField` inside `RepeatRunsSection`, which adds both form keys
   to its dirty check. It uses the existing `Switch`, `Input type="number"`, and

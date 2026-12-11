@@ -104,6 +104,8 @@ still in progress.
   excess runs without user action, subject to the safety rules below. Every
   recorded run counts toward the limit, whatever its trigger or status,
   including skipped runs.
+  Removing an individual run after recording shall not cancel pruning already
+  authorized by that firing. Explicit delete-all can cancel that pending work.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.2:** Saving or changing the
   limit shall not authorize pruning. A new run must be recorded under the
   new limit before it can authorize deletions. A pending pass under an older
@@ -124,16 +126,18 @@ still in progress.
   pruning when another run, a shared continuation, a pull request follow-up,
   or another automation still uses it. Only the excess run is removed if its
   removal preserves the task's effective access restrictions.
-  Keep the row if removing it would revoke a surviving task's existing
-  automation binding or make an ambiguous binding authoritative.
+  Keep the row if removing it would revoke a surviving task's automation
+  binding, change which run authorizes its credentials, or make an ambiguous
+  binding authoritative.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.6:** Pruning shall not delete a
   task without proven automation-run ownership in the same workspace, change
   another automation's history, or broaden access to any surviving transcript
   or task. Workspace-level configuration permission alone does not grant
   authority to delete creator-protected runs.
-  Keep the task when deletion would change ownership, hierarchy, or another
-  task's blockers. Keep the run as well if removing it would change surviving
-  task authority or remove the only ownership record for later cleanup.
+  Keep the task when deletion would affect task-scoped canvases, ownership,
+  hierarchy, or another task's blockers. Workspace-scoped canvases shall
+  remain unchanged. Keep the run as well if removing it would change surviving
+  task authority or remove the only lasting ownership record for later cleanup.
 - **AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.7:** A cleanup refusal before
   deletion shall leave the task and run intact. Failures shall be logged with
   the automation, run, and task identifiers; later eligible runs shall still

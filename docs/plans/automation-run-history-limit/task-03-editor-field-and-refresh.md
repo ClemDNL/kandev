@@ -50,9 +50,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
 
 - Off by default; enabling shows the saved value or 50 and the warning.
   Untouched policy fields are omitted on update; explicit disable sends `0`
-  with the baseline revision. Use two editor baselines to prove an unrelated
-  save cannot re-enable a disabled policy, and a stale deliberate policy edit
-  is rejected without losing the draft.
+  with the baseline revision. Two unrelated saves from a stale editor must
+  both omit policy fields; adopt the returned policy in unchanged controls
+  and preserve deliberate in-flight edits. On a stale policy conflict, show
+  current policy and keep the draft without arming a future implicit write.
 - Values outside 1 to 10,000 or non-integers show the inline message and keep
   save disabled; changes mark **Repeat runs** as changed.
 - The active workspace gets a coalesced refresh during a sustained burst

@@ -40,6 +40,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   exact cohorts from the worker only; verify worker claim failure does not
   abort admission or dispatch. Keep later signals unconsumed and recover
   missed wakes, interrupted leases, and policy changes.
+  Preserve an unclaimed signal on manual single-run deletion. Pause the
+  worker, record then delete the sole signal row, restart without another
+  firing and verify eligible older rows are pruned. Delete-all cancels work.
 - Writer-side final rank, work, retry, authority and ownership checks. Keep
   protected rows when necessary for creator access. Distinguish active tasks
   from referenced tasks, including operation-backed and PR references.
@@ -77,6 +80,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   replacement against pruning and require no dangling edge.
   Row-only pruning leaves a discoverable retry-task owner; after its last
   real reference is removed, exercise cleanup and stale delivery fencing.
+  Test a lone shared continuation pointer later replaced: the old task must
+  remain discoverable for cleanup. Use same-creator runs with different
+  credential snapshots; exercise recovery and terminal plus prompt/exec
+  authorization after an attempted row-only prune.
 - Task/run deletion is atomic and committed cleanup is recoverable on restart.
   Verify live and expired claim ownership on two stores. Restart after usage
   fence acquisition and after ready, assert resumed writes on intact tasks,
@@ -85,14 +92,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   archive reclaim on separate PostgreSQL connections in both directions.
   Assert that uncommitted activation/cancel/restore attempts cannot start
   cleanup or change the reservation and that the workspace survives.
+  Race task-scoped canvas admission and pruning; test an active task canvas,
+  a separately promoted workspace canvas, and interrupted/rolled-back
+  deletion. Verify release authority and workspace bytes survive where required.
   Prune events follow commits and are forwarded only to the owning workspace.
 
 ## Verification
 
 ```bash
 (cd apps/backend && go test ./internal/automation/ -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded' -race -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
-(cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/backendapp -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
+(cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
@@ -117,6 +127,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - `apps/backend/internal/office/repository/sqlite/blockers.go` and paired tests
 - `apps/backend/internal/analytics/repository/sqlite/usage_history_preservation.go`,
   `usage_history_lifecycle.go`, migrations and paired tests
+- `apps/backend/internal/canvas/repository.go` and task-scoped create/install
+  admission, and the paired integration tests
 - `apps/backend/internal/backendapp/turn_adapters.go`
 - `apps/backend/internal/events/types.go`
 - `apps/backend/pkg/websocket/actions.go`
