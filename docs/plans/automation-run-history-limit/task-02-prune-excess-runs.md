@@ -236,7 +236,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   directory) and before its `moved` checkpoint: recovery retries from the
   verified original, adopts only a matching destination, blocks on
   ambiguity, never settles inventory from absence after intent alone, and
-  never adopts a foreign registration lock. Crash after `move_intent` but
+  never adopts a foreign registration lock. Crash after the phase-4 intent
+  but before the admin rename, with the checkout already removed: recovery
+  uses the phase-4 verdict without checkout status and completes, while a
+  replacement admin directory at that name refuses. On Linux, swap the
+  footprint source name after the last identity check: the destination
+  mismatch is renamed back and the job blocks without deleting anything.
+  Crash after `move_intent` but
   before the rename, then dirty the still-original checkout while the
   backend is down: recovery reruns the full audit and keeps the bytes and a
   blocked job; a clean original control completes. With a parent-root
@@ -283,13 +289,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   A sparse checkout with unmaterialized skip-worktree paths stays eligible.
   On Windows with native handles, a clean Worktree is removed, while a
   junction in the footprint and a replacement directory at the original
-  name both refuse. Run the Windows cases on a native Windows host and the
+  name both refuse, and a source swapped after the last identity check stays
+  at its original path with the destination unchanged. Run the Windows cases on a native Windows host and the
   macOS no-replace rename, mount and crash-before-checkpoint cases on a
   native macOS host; cross-compilation does not count.
   Add an unrelated stale registration in the same repository: retention
   removal leaves it. A reference-transaction hook canary never runs, and
   the branch and its OID are unchanged after retention and after
-  overlapping checkout-only legacy reclaim, including after restart. Run a
+  overlapping checkout-only legacy reclaim, including after restart. Archive
+  that task and run real archived branch maintenance: the keep-ref branch
+  stays, while an ordinary archived branch remains eligible for compaction.
+  Run a
   real sibling recovery `git worktree prune` after the checkout move: the
   locked pending registration survives until the job removes it.
   At a barrier after preflight, attempt a session launch and a shell

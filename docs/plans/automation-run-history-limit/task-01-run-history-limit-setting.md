@@ -36,6 +36,12 @@ deleted by this task.
   a stale explicit `0`, alongside an unrelated edit that must not commit.
 - Export DTO, `buildExportAutomation`, AC-22 field disposition, and AC-40
   key-order/omission amendment.
+- `automation.retention_preflight`: an authorized, read-only read on the
+  writer database (not `s.ro`) that takes a proposed limit and expected
+  revision and returns `ok`, `stale` or `busy` through the same predicate
+  function as the update, with no effect. Task 02 adds the legacy
+  reservation branch to that shared predicate, so both return `busy` the
+  same way. Test a stale revision against the real read.
 
 ## Out of scope
 

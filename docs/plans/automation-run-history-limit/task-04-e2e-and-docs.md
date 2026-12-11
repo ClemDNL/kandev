@@ -99,7 +99,9 @@ document the setting in the public automation guide.
   granting discard consent.
 - Document that pruning covers Worktree, Local, SSH and workspace-free tasks,
   keeps tasks on other executors, and protects Kandev-managed writers only;
-  writes from outside Kandev after the final check can be lost.
+  writes from outside Kandev after the final check can be lost. A process
+  launched for another task that writes into this checkout without a
+  declared source counts as such a write.
 - Document that, with shared retention on PostgreSQL, Worktrees created
   before the upgrade are kept rather than pruned; that pruned Kanban cards
   and open task views close; and that a folder another task attached inside

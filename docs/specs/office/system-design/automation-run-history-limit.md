@@ -108,6 +108,9 @@ instead of weakening the live owner check.
   with `run_history_limit` and its expected revision alone, and only that
   request is auto-retried, with backoff for up to 30 s. A mixed save is not
   retried: keep its draft and show the error until the user resubmits.
+- `automation.retention_preflight` is an authorized, read-only writer read.
+  Given a proposed limit and expected revision, it returns `ok`, `stale` or
+  `busy` using the update's own predicate, with no effect.
 - Validation in the service, shared by create and update:
   `limit == 0 || 1 <= limit <= MaxRunHistoryLimit` with
   `MaxRunHistoryLimit = 10000`. Any other value returns a validation error
@@ -156,8 +159,10 @@ or actor, and do not add an import path.
   `automation_retention`; only that exact authorized event shows the
   retention notice. Because the event can be process-local or lost, the
   `automation.runs.pruned` handler also refetches the workspace's Kanban
-  membership (coalesced per workspace) and reconciles an open task route
-  through `reconcileTaskMembership`. That fallback promises convergence only:
+  membership (coalesced per workspace, kept pending until an authoritative
+  board read applies, with bounded retry while shown) and reconciles an
+  open task route through `reconcileTaskMembership`. That fallback promises
+  convergence only:
   an unavailable task leaves its route through generic membership handling
   and claims no cause. The workspace event carries no task or run IDs.
 - `ws.ActionAutomationRunsPruned = "automation.runs.pruned"`, forwarded by a

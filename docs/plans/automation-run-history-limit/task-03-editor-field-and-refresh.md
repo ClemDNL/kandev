@@ -43,14 +43,15 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   release: assert the exact wire keys, policy success and the peer's prompt.
   A dirty trigger draft plus a policy change never auto-retries.
   Before promoting a discovered local repository (`createRepositoryAction`),
-  Save re-reads the automation's policy revision and busy state and stops
-  with no repository, trigger or automation mutation if either would reject
-  the update. Promotion is an existing, idempotent, user-chosen workspace
-  action and is not rolled back. If a race rejects the update after it,
-  only that registration remains, and the retained draft references it by
-  ID. Test a stale-policy and a busy mixed Save that include a discovered
-  repository and a dirty trigger draft: nothing changes before the check,
-  and the draft submits after the conflict is resolved.
+  Save calls `automation.retention_preflight` (Task 01) for the proposed
+  limit and revision and stops with no repository, trigger or automation
+  mutation on `stale` or `busy`. Promotion is an existing, idempotent,
+  user-chosen workspace action and is not rolled back. If a race rejects
+  the update after a successful preflight, only that registration remains,
+  and the retained draft references it by ID. Test a reservation committed
+  before the preflight and a stale policy with a discovered repository and a
+  dirty trigger draft: nothing changes, and the draft submits after the
+  conflict is resolved. Test the documented race after the preflight too.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type. The same handler refetches Kanban
@@ -101,11 +102,19 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   accepted refresh disables confirm and asks to reopen; confirmation never
   deletes a run or retry attempt that appeared after opening. Test a new
   matching run and a new attempt in a shown retry group arriving between
-  open and confirm. In the retry timeline, a status-filtered row stands for
-  its whole retry group: the dialog states the full count, including
-  other-status attempts, before freezing those IDs. Test a group whose
-  Failed attempt is hidden behind a Scheduled row through the real dialog
-  and the per-run delete requests.
+  open and confirm. The frozen set depends on the view: in Attempts, it is
+  the visible attempt IDs only; in the retry timeline, a status-filtered row
+  stands for its whole retry group, and the dialog states the full count,
+  including other-status attempts, before freezing those IDs. Test the same
+  mixed-status group (a Failed attempt next to a Scheduled one) in both views
+  through the real dialog, asserting the exact per-run delete requests and
+  the surviving attempts.
+- The prune handler keeps a workspace-scoped Kanban invalidation pending
+  until an authoritative current board read for that workspace applies, with
+  bounded retry while it is shown and scope/generation checks on completion
+  (`use-workflow-snapshot.ts`). Test one notice, a lost `task.deleted`, one
+  failed or superseded board read, and a successful retry without
+  navigation, reconnect or another notice.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.
@@ -167,7 +176,7 @@ the user switches to it.
 ```bash
 (cd apps && pnpm install --frozen-lockfile)
 (cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
-(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts)
+(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts hooks/use-workflow-snapshot.test.ts)
 (cd apps/web && pnpm run typecheck)
 (cd apps/web && pnpm run i18n:check)
 (cd apps/web && pnpm run lint)

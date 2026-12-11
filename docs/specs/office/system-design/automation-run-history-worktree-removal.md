@@ -40,6 +40,18 @@ not fenced; an out-of-band write after the final destructive recheck can be
 lost. Public docs and the plan state this boundary. Write isolation and
 isolated workspace provisioning are out of scope.
 
+A Kandev-managed writer, for this guarantee, is an operation Kandev
+attributes to the candidate footprint: the candidate task's own sessions,
+turns, shells, processes and direct mutations, and other tasks' operations
+through a declared source, repository registration or the named Git
+maintenance paths below. Host commands and agents run without a write
+boundary, so a process launched for another task can reach any path the
+user can. An undeclared write from such a process into this footprint, or
+into the shared Git directory outside the named paths, is outside the
+guarantee like any other out-of-band write. Retention writes no refs, so
+the shared Git directory risk is limited to the footprint's own locked
+registration. Public docs state this.
+
 ## Removal footprint
 
 The removal target is each provider-owned recursive removal root, not only
@@ -226,8 +238,11 @@ on the cleanup job with separate checkout and admin-directory identities:
    its pinned parent, with no-replace semantics (`renameat2` with
    `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS) to
    an operation-specific directory on the same volume (for example
-   `.kandev-retention/<operation-id>` under the worktree base). Verify the
-   destination's incarnation, then persist `moved`. Recovery from
+   `.kandev-retention/<operation-id>` under the worktree base). These calls
+   resolve the source by name, so verify the destination's incarnation
+   before anything else. On a mismatch, rename it back with the same
+   no-replace call and block the job; nothing is deleted. Then persist
+   `moved`. Recovery from
    `move_intent` pins both names. If the original still has the recorded
    incarnation and the destination is absent, repeat the complete
    no-discard audit and mount check under the current fences before
@@ -242,13 +257,17 @@ on the cleanup job with separate checkout and admin-directory identities:
    directory by recorded identity and generation, found by that identity
    rather than through a checkout handle. Move it out of the registration
    area to an operation-specific directory under the common Git directory
-   (for example `kandev-retention/<operation-id>`) with the same intent,
-   no-replace rename and recovery as phase 2. Git no longer sees it as a
-   registration, so no prune can act on it. Then recursively remove it.
-   Recovery replays the registration lock only when the existing lock
-   carries the same operation ID and never adopts a foreign lock. Never run
-   repository-wide `git worktree prune`; unrelated stale or temporarily
-   unavailable registrations stay.
+   (for example `kandev-retention/<operation-id>`) with the same intent and
+   no-replace rename as phase 2. Git no longer sees it as a registration,
+   so no prune can act on it. Then recursively remove it. Phase-4 recovery
+   has its own verdict, because no checkout remains to audit: require the
+   durable checkout-removal checkpoint, then, under the common Git fence,
+   verify the original admin incarnation, a lock carrying this operation ID,
+   no unfinished-operation state and mount confinement before retrying the
+   rename. Otherwise accept only an already-moved admin directory of the
+   same incarnation. Never adopt a foreign lock, never query checkout
+   status in this phase, and never run repository-wide `git worktree prune`;
+   unrelated stale or temporarily unavailable registrations stay.
 5. **Refs untouched.** Retention writes no refs: no branch deletion and no
    `compactManagedBranch`. The branch stays in the common Git directory and
    keeps its commits, so no ref race with sibling checkouts, Local
@@ -272,9 +291,13 @@ junction, symbolic link or volume mount point in the footprint; that
 replaces the mount-table check. Incarnation is the volume serial number and
 128-bit file ID plus the generation token in an NTFS alternate data stream
 on each directory; a volume without alternate streams refuses before commit.
-Moves use `MoveFileEx` without `MOVEFILE_REPLACE_EXISTING`, with the same
-intent and recovery. Tests cover a clean success, a junction, and a
-replacement directory at the original name.
+Moves rename through the verified source handle opened with `DELETE`
+access (`SetFileInformationByHandle` with `FileRenameInfo`, `ReplaceIfExists`
+false, and the pinned destination parent as `RootDirectory`), never by
+name, with the same intent and recovery. Tests cover a clean success, a
+junction, a replacement directory at the original name, and a source
+swapped after the last identity check: the replacement stays at its
+original path and the destination is unchanged.
 
 ## Overlapping legacy removal
 
@@ -285,8 +308,12 @@ verdict including dirt checks even with `removeBranch=false`, the removal
 effects above, no configured cleanup hook, and inventory retained on
 refusal. Its job records a checkout-only disposition: the footprint is the
 checkout alone, the task root, run and task stay, and no ref is written,
-on the first attempt and after restart. Count and ranking are unchanged;
-non-overlapping legacy removal keeps its current behavior.
+on the first attempt and after restart. The surviving checkout inventory
+row also records a keep-ref disposition. Archived maintenance selection
+(`worktree/store.go`), final eligibility and compaction recovery
+(`branch_cleanup.go`) honor it, so a later maintenance tick never deletes
+or compacts that branch. Count and ranking are unchanged; non-overlapping
+legacy removal keeps its current behavior.
 
 ## Legacy reclaim ordering
 
