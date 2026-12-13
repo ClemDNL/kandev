@@ -121,7 +121,12 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   live Scheduled attempt is skipped and counted; the sibling's status,
   launch, outbox entry and later dispatch are unchanged. Test a timeline
   selection spanning more than 50 loaded runs next to the Attempts control,
-  asserting the dialog count and the exact requested IDs.
+  asserting the dialog count and the exact requested IDs. In one filter,
+  combine a row without a retry group and a retry group: the groupless row
+  gets a per-run request and the group one group request carrying the
+  preview's IDs and generation. In Attempts, put a live sibling outside the
+  loaded page: the preview's skip count includes it and the surviving work
+  is unchanged.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending
   until an authoritative current board read for that workspace applies, with
   bounded retry while it is shown and scope/generation checks on completion
@@ -150,9 +155,13 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   on the next save, and requires a fresh deliberate edit against Off.
 - Values outside 1 to 10,000 or non-integers show the inline message and keep
   save disabled; changes mark **Repeat runs** as changed.
-- The active workspace gets a coalesced refresh during a sustained burst
-  within the fixed 300 ms window; foreign workspace events are ignored.
-  Verify with fake timers and the existing request-order boundaries.
+- A prune hint refreshes every mounted matching history scope, including an
+  automation editor for a workspace other than the active board one; it is
+  coalesced within the fixed 300 ms window during a sustained burst. With
+  workspace A active and B's editor open on terminal-only runs, a real B
+  hint refreshes only B's matching history, with no switch, poll or reload,
+  and an unrelated hint refreshes nothing. Verify with fake timers and the
+  existing request-order boundaries.
 
 ## ASCII UI preview
 
@@ -188,7 +197,7 @@ the user switches to it.
 
 ```bash
 (cd apps && pnpm install --frozen-lockfile)
-(cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
+(cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts components/automations/runs-section.test.tsx lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
 (cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts hooks/use-workflow-snapshot.test.ts)
 (cd apps/web && pnpm run typecheck)
 (cd apps/web && pnpm run i18n:check)

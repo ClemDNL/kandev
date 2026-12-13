@@ -57,7 +57,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 - Dedup receipts, atomic delete-all reset, prune-only first-attempt retry
   fallback, prune event and workspace-scoped gateway subscription, the
   durable `automation_prune_notices` gateway reconciliation, and the
-  purpose-scoped `reset_preview` read.
+  purpose-scoped `reset_preview` read, including the `filtered` purpose for
+  exact displayed IDs with skip dispositions and timeline group snapshots.
 - Direct workspace mutation admission (file editor, Git handlers, branch,
   changes coordinator, provider PR helpers, canvas authoring) under the task
   fence, and callback-safe Git inspection for retention and overlapping
@@ -498,6 +499,22 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   race manual Stop Run and Disable against a reset and a single-run delete
   in both orders: one effective cancellation per run and no retry or plugin
   ledger change outside the owner token.
+  Run these races separately for the dedicated disable action and for an
+  update with `enabled: false`, in both acquisition orders; an update that
+  also carries a stale policy revision persists no cancellation obligation
+  and issues no stop or receipt change.
+  Through the production host repository status route and fresh-branch
+  preparation, race an unregistered selected candidate path, with a blocked
+  status callback, against reservation in both orders: a losing request
+  starts no Git command, and an admitted callback keeps the checkout until
+  it exits.
+  With the limit off, let the real ten-checkout sweep remove a checkout,
+  then enable the limit and fire: the `already_reclaimed` candidate and its
+  run are pruned. Repeat after an enabled checkout-only reclaim. A `deleted`
+  inventory row whose directory still exists, and one in a foreign home,
+  keep task and run.
+  For the `filtered` preview, assert skip dispositions for a live sibling
+  outside the displayed IDs and the group snapshot's IDs and generation.
 
 ## Verification
 

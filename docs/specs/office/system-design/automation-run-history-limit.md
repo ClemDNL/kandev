@@ -416,9 +416,10 @@ cursor encoding for retained groups.
 
 ## Refresh
 
-`lib/ws/handlers/automation-runs.ts` handles `automation.runs.pruned` for the
-active workspace and emits `{ workspace_id, automation_id }` on the existing
-channel in `lib/automation-run-recorded.ts`. The channel listener type narrows
+`lib/ws/handlers/automation-runs.ts` handles `automation.runs.pruned` for any
+workspace with a mounted matching history scope, active board or not, and
+emits `{ workspace_id, automation_id }` on the existing channel in
+`lib/automation-run-recorded.ts`. The channel listener type narrows
 to those two fields, which is all that `useAutomationRunRecorded` reads. Use
 a 300 ms coalescing window anchored to the first matching notification, not
 restarted by later events. Keep request-order guards in the Automations page,

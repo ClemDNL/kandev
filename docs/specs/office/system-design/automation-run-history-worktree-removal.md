@@ -146,6 +146,17 @@ publication and any compensation. Its config writes also take the common
 Git fence. A losing adoption changes no include, exclude, config or
 inventory.
 
+Host Git inspection by path counts too. The repository status route
+(`repository_handlers.go`, `repository_discovery.go`) runs plain
+`git status` on a selected path, which may be an unregistered linked
+checkout, and fresh-branch preparation (`fresh_branch.go`) calls it before
+its Git effects. Both take the reciprocal physical-footprint and
+admin-entry admission for the resolved path before the first `git status`
+and hold it until the command and its descendants settle. Fresh-branch
+preparation holds it from its first status probe through fetch and
+checkout, under the common Git fence. A losing request returns retryable
+busy and starts no Git command.
+
 Workspace repository registrations count as well, attached or not, under
 the same rule. Every write that publishes or changes a local repository
 path takes the same reciprocal physical-path admission as source
@@ -432,6 +443,17 @@ retention worker never treats the current backend's home as their source.
   indeterminate. Keep its task and last cleanup-owning run, log the
   identifiers and reason, and document the limitation. Resources
   materialized after the upgrade carry placement and are eligible.
+
+A checkout that the ten-checkout sweep already reclaimed leaves its task,
+run and a `deleted` inventory row, which alone does not prove the bytes are
+gone. Before commit such a candidate gets an `already_reclaimed`
+disposition. An exact completed retention reclaim checkpoint is reused when
+one exists. Otherwise, on a verified placement, require authoritative
+absence: no entry at the checkout name under the pinned parent, no admin
+entry for its worktree ID, and no registration naming the checkout path.
+Any remaining parent root and other resources are audited under the normal
+rules. A present replacement, a foreign home or an ambiguous placement
+fails closed and keeps the task and run.
 
 New materializations record placement at creation, as task cleanup
 requires.

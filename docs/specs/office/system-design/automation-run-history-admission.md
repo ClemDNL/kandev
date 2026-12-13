@@ -157,24 +157,39 @@ attempt, a launch, the group generation or an outbox entry. Per-row delete
 keeps its existing group-wide behavior.
 
 A retry-timeline filtered delete sends one group-scoped request per shown
-group, carrying the frozen attempt IDs and the group generation seen at
-open. The writer admits it once, under the automation fence and before any
-stop: a group whose current attempts or generation differ is rejected as
-stale with no effects. Otherwise it records a group delete claim that keeps
-new attempts and launch admission out of that group until the claim
-settles, so group-wide cancellation acts only on the confirmed attempts.
+retry group, carrying the frozen attempt IDs and the group generation from
+the filtered preview below; a shown row without a retry group gets an exact
+per-run request. The writer admits a group request once, under the
+automation fence and before any stop: a group whose current attempts or
+generation differ is rejected as stale with no effects. Otherwise it
+records a group delete claim that keeps new attempts and launch admission
+out of that group until the claim settles, so group-wide cancellation acts
+only on the confirmed attempts.
+
+Opening a status-filtered delete dialog calls `automation.runs.reset_preview`
+with purpose `filtered`, the view and the exact displayed run IDs. After
+authorizing them, one writer-consistent snapshot returns, per ID, whether
+it is deletable or skipped because its retry group has live work outside
+the displayed IDs (including siblings outside the loaded page), and for
+timeline groups the full attempt IDs and generation. The dialog shows those
+counts and freezes the snapshot; the writer still validates every request.
 
 Stop Run, Disable and their cancellation writers take the same writer
-admission: `StopRun`'s retry stop request and run stopper call, and
-Disable's webhook receipt cancellation and bulk stop and retry
-cancellation (`service.go`). While a reset or delete claim owns an
-enrolled run, a new stop on it returns retryable busy, and Disable commits
-its automation state but leaves cancellation of enrolled runs to the
-owning claim. A stop or disable cancellation admitted first is recorded as
-a durable cancellation operation; reset and delete admission enroll it by
-identity and wait for its settlement before their own teardown, so each
-run receives one effective cancellation and no retry or plugin ledger
-change happens outside an owner token.
+admission: `StopRun`'s retry stop request and run stopper call, and the
+webhook receipt cancellation and bulk stop and retry cancellation of both
+disable paths (`service.go`): the dedicated `DisableAutomation` action and
+an update with `enabled: false`. Both run one writer-side sequence: validate
+every update precondition, including the policy revision, then commit the
+disabled state together with the exact cancellation obligations it permits
+before any ledger change or I/O. A rejected update records no obligation
+and issues no stop or receipt change. While a reset or delete claim owns an
+enrolled run, a new stop on it returns retryable busy, and disabling leaves
+cancellation of enrolled runs to the owning claim. A stop or disable
+cancellation admitted first is recorded as a durable cancellation
+operation; reset and delete admission enroll it by identity and wait for
+its settlement before their own teardown, so each run receives one
+effective cancellation and no retry or plugin ledger change happens
+outside an owner token.
 
 An authenticated, valid HTTP webhook that reaches a busy reset gate receives
 the same retryable 503 with `Retry-After`, regardless of whether it would be

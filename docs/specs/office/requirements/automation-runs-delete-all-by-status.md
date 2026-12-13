@@ -112,12 +112,14 @@ per-row delete buttons, so its scope is easy to misread.
 ## Out of scope
 
 - The legacy `automation.runs.delete_all` remains available to old callers
-  as a one-shot action. Filtered deletion uses per-run
-  `automation.run.delete` over loaded runs only. In the Attempts view that is
-  the visible attempts of its single recent-runs request (the newest 50
-  runs). In the retry timeline it is every loaded attempt of each shown
-  group, within the loader's page bounds (up to 100 pages of runs and of
-  retry groups), so it can exceed 50 runs. Runs beyond these windows are
-  not deleted.
+  as a one-shot action. Filtered deletion covers loaded runs only. In the
+  Attempts view that is the visible attempts of its single recent-runs
+  request (the newest 50 runs). In the retry timeline it is every attempt
+  of each shown group, within the loader's page bounds (up to 100 pages of
+  runs and of retry groups), so it can exceed 50 runs. Runs beyond these
+  windows are not deleted. The dialog's counts, including skipped attempts,
+  come from a server preview of the exact displayed IDs; rows without a
+  retry group are deleted one by one, and each retry-timeline group as one
+  confirmed group.
 - No change to the per-run delete button, the status filter chips, or the
   workspace-wide runs feed (detail rail/drawer).
