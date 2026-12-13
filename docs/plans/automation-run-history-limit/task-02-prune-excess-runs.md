@@ -64,7 +64,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   legacy removal.
 - Writer-side admission and durable delete claims for single-run deletion,
   including each per-run call of a status-filtered delete-all, against the
-  reset gate and prune claims.
+  reset gate and prune claims. Stop Run and Disable cancellation writers
+  take the same admission and defer to, or are enrolled by, the owning claim.
 
 ## Out of scope
 
@@ -239,6 +240,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   for two incarnations: a missing or different generation token prevents
   removal and finalization of both checkout and admin directory. Without a
   birth time or extended-attribute support, pruning refuses before commit.
+  Pause a stale reservation owner immediately before its marker write and
+  before its abort compensation, let an independent owner take over and
+  commit, then resume the stale owner: the successor's job still verifies
+  and removes the original. Cover xattr and NTFS stream markers.
   Leave a real merge with a clean index and worktree but pending
   `MERGE_HEAD`: preflight and the committed-removal recheck both refuse.
   Interrupt removal after the first unlink inside the moved directory, and
@@ -302,12 +307,21 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Give the source repository an object alternate into the footprint, and
   separately make it a partial clone with a missing object: preflight
   refuses before commit, nothing is fetched, and objects, task and run stay.
-  Give a Local task the enclosing source repository as its workspace and
-  hold a managed shell and a file write in it: phase 4 waits with the
-  registration locked and the admin bytes intact, a new writer on that
-  repository is refused only while phase 4 holds the fence, and the job
-  completes after the writers exit. Repeat for overlapping checkout-only
-  legacy reclaim and for a pending admin move after restart.
+  Give a Local task the enclosing source repository as its workspace. Pause
+  after the final verdict and between the checkout and admin phases, and
+  race a managed shell and a write that changes the candidate's index or
+  adds a worktree-local ref: writer-first keeps the candidate before commit
+  or holds the job with bytes intact, and retention-first refuses the
+  writer. After restart and on a blocked-then-resumed job, a changed admin
+  digest keeps the admin entry. Repeat for overlapping checkout-only legacy
+  reclaim.
+  Race production reported and detected adoption on both sides of
+  reservation, including failure after an exclusion write: when retention
+  wins, no include, exclude, config or inventory change happens.
+  Recovery-adopt a checkout with unique commits as its own source clone:
+  automatic pruning keeps its task and run, overlapping legacy removal
+  keeps its checkout and inventory, and its object store is intact, while
+  a linked Worktree control is removed.
   A real populated submodule, clean or not, keeps task, run and files; an
   uninitialized submodule control is removed. Change an uninitialized
   submodule's gitlink in the index under `submodule.<name>.ignore=all`:
@@ -453,6 +467,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   delete claim is rejected as stale. Crash a delete claim before and after
   its first effect: recovery releases or completes it, then a reset is
   admitted.
+  With two peers, pause before a real ordinary stop and a retry stop, and
+  race manual Stop Run and Disable against a reset and a single-run delete
+  in both orders: one effective cancellation per run and no retry or plugin
+  ledger change outside the owner token.
 
 ## Verification
 

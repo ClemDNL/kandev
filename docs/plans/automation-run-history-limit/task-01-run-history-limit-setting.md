@@ -34,6 +34,9 @@ deleted by this task.
   Map typed conflict details and invalid numeric inputs in the actual
   `automation.update` WebSocket handler; test two observed revisions, including
   a stale explicit `0`, alongside an unrelated edit that must not commit.
+  Decode the policy fields presence-aware, with the existing raw-payload
+  presence pattern in `handlers.go` (as for `mcp_selection`), so omission
+  and explicit `null` differ on create and update.
 - Export DTO, `buildExportAutomation`, AC-22 field disposition, and AC-40
   key-order/omission amendment.
 - `automation.retention_preflight`: an authorized, read-only read on the
@@ -53,6 +56,11 @@ deleted by this task.
   an update without the field keeps the saved value; values `1` and `10000`
   persist; `-1`, `10001` are rejected with no write. Reject explicit stale
   policy updates without writing any part of the request.
+  Through the production dispatcher, test omission, explicit `null`,
+  fractional and wrong-type values, a missing or invalid expected revision
+  and a valid `0`. Rejected updates return `ErrorCodeValidation` and leave
+  an unrelated field in the same request unchanged; a create with `null`
+  creates no row.
 - Export persisted off and enabled settings through both production paths:
   single YAML and per-automation ZIP entries omit it at `0` and place it
   directly after `max_concurrent_runs` when enabled.

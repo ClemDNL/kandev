@@ -20,7 +20,7 @@ admission, reservation, the joint commit and the durable cleanup job.
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Physical exclusivity; Storage maintenance; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Independent checkouts; Physical exclusivity; Storage maintenance; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
 
 ## Supported boundary
 
@@ -91,14 +91,30 @@ inside a task-data root, still makes the footprint nonexclusive.
 The exemption covers passive topology only, not write scope. A declared
 writer whose root contains the admin entry (a folder source, a Local
 task whose workspace is the enclosing repository, or a shared environment)
-is admitted against an admin-entry fence. Phase 4 below takes that fence
-and starts only when no such writer is live or admitted; a long-lived shell
-or process holds its admission for its lifetime. While phase 4 waits, the
-job stays in `contents removed` with its registration locked and retries
-with the job's bounded backoff. New writers with such a root are refused
-only while phase 4 holds the fence, from verification through removal of
-the moved admin directory. The checkout phases never wait on these writers,
-because a root that reaches the checkout already makes it nonexclusive.
+is admitted against an admin-entry fence. Retention takes that fence with
+the reservation, before the preflight verdict, and records it on the
+reservation and then on the committed job, so it survives restart until
+both checkout and admin removal settle. A live or admitted writer keeps
+the candidate before commit; after commit the job waits with its bytes
+intact. New writers with such a root are refused while the fence is held,
+and a long-lived shell or process holds its admission for its lifetime.
+The final verdict also records a digest of the admin entry's per-worktree
+state: HEAD, index bytes, worktree-local refs, `info/` files and
+unfinished-operation state. A job that blocks releases the fence;
+resuming retakes it and requires the digest to match, otherwise the admin
+entry is kept.
+
+## Independent checkouts
+
+Recovery adoption (`task_environment_adoption.go`) can publish the
+candidate as its own source clone, with `<candidate>/.git` as its common
+Git directory. Deleting that root would delete its only object store and
+branch. Such a checkout keeps the existing unconditional no-discard
+refusal of `auditAdoptedWorktreeCleanup` (`manager_cleanup_audit.go`):
+automatic pruning keeps its task and run before commit, and overlapping
+legacy removal keeps the checkout and its inventory. The attested Git
+directory exception in the footprint scan never covers a checkout's own
+common Git directory. Public docs state this exception.
 
 ## Physical exclusivity
 
@@ -113,14 +129,22 @@ mount or other alias elsewhere can expose the footprint's bytes under an
 unrelated path. A source whose filesystem-relative path equals, contains or
 lies inside a task-data root, or equals or lies inside the admin entry,
 makes the target nonexclusive: keep the task and run. If the placement
-cannot prove two paths disjoint, fail closed. Source attach and adoption
-(`service_workspace_sources.go`) canonicalize the requested path and check
-it under the candidate task's row fence, and after commit against the
-footprint recorded on the cleanup job. A source overlapping a footprint
+cannot prove two paths disjoint, fail closed. Source attach
+(`service_workspace_sources.go`) canonicalizes the requested path and
+checks it under the candidate task's row fence, and after commit against
+the footprint recorded on the cleanup job. A source overlapping a footprint
 with a live retention reservation or committed cleanup job is rejected. A
 source that wins first protects the footprint. Managed writes through such
 a source are admitted against the source's task and also against every
-overlapping footprint's task.
+overlapping footprint's task. Reported and detected adoption
+(`service_worktree_adoption.go`) writes Git metadata before it publishes
+sources: `ensureNestedWorkspaceExclusion` (`workspace_exclusion.go`)
+changes per-worktree include and exclude files and shared Git config. It is
+admitted before that first change, for the adopting task, the outer
+checkout and its admin entry, and holds the admission through source
+publication and any compensation. Its config writes also take the common
+Git fence. A losing adoption changes no include, exclude, config or
+inventory.
 
 Workspace repository registrations count as well, attached or not, under
 the same rule. Every write that publishes or changes a local repository
@@ -243,15 +267,20 @@ and inode, birth time where the
 filesystem reports it, and a random generation token. Store the token as a
 user extended attribute on each directory itself, not as a file inside it,
 so it stays readable until that directory's own root unlink and Git status
-does not see it. Device and inode alone can be reused after a removal and
-are never sufficient. If any recorded root has neither a birth time nor
+does not see it. Each reservation owner uses its own attribute name
+(`user.kandev.retention.<operation-id>.<owner-token>`), creates it once with
+`XATTR_CREATE` and never rewrites it. Expiry fences only database
+ownership, so a stalled former owner that resumes can touch only its own
+name and never a successor's evidence. Device and inode alone can be
+reused after a removal and are never sufficient. If any recorded root has
+neither a birth time nor
 extended-attribute support, refuse before commit and keep the task and run.
 Every physical effect, including the first audit after restart and every
 step on a moved directory, compares a freshly pinned handle with that
 evidence. Path, branch/HEAD, registration and the task-root marker are
 insufficient. A mismatch or missing evidence keeps a blocked job and never
-finalizes inventory. Abort removes the tokens on a best-effort basis; a
-leftover token never authorizes another operation.
+finalizes inventory. Abort removes only that owner's own token, best
+effort; a leftover token never authorizes another operation.
 
 ## Shared Git directory
 
@@ -293,19 +322,20 @@ on the cleanup job with separate checkout and admin-directory identities:
 3. **Contents removed.** Recursively remove the moved directory. Restart in
    this phase resumes on the moved directory by its incarnation, without a
    new cleanliness audit: partial removal is Kandev's own work.
-4. **Registration removed.** Take the admin-entry fence described in
-   Removal footprint, then, under the common Git fence, verify the exact
-   admin directory by recorded identity and generation, found by that
-   identity rather than through a checkout handle. Move it out of the
-   registration
+4. **Registration removed.** Still holding the admin-entry fence described
+   in Removal footprint, with its digest matching, and under the common Git
+   fence, verify the exact admin directory by recorded identity and
+   generation, found by that identity rather than through a checkout
+   handle. Move it out of the registration
    area to an operation-specific directory under the common Git directory
    (for example `kandev-retention/<operation-id>`) with the same intent and
    no-replace rename as phase 2. Git no longer sees it as a registration,
    so no prune can act on it. Then recursively remove it. Phase-4 recovery
    has its own verdict, because no checkout remains to audit: require the
-   durable checkout-removal checkpoint, then, under the common Git fence,
-   verify the original admin incarnation, a lock carrying this operation ID,
-   no unfinished-operation state and mount confinement before retrying the
+   durable checkout-removal checkpoint, the admin-entry fence and a
+   matching digest, then, under the common Git fence, verify the original
+   admin incarnation, a lock carrying this operation ID, no
+   unfinished-operation state and mount confinement before retrying the
    rename. Otherwise accept only an already-moved admin directory of the
    same incarnation. Never adopt a foreign lock, never query checkout
    status in this phase, and never run repository-wide `git worktree prune`;
@@ -331,8 +361,9 @@ Native Windows Worktrees follow the same phases with native equivalents.
 The existing no-reparse handles in `directory_handle_windows.go` refuse any
 junction, symbolic link or volume mount point in the footprint; that
 replaces the mount-table check. Incarnation is the volume serial number and
-128-bit file ID plus the generation token in an NTFS alternate data stream
-on each directory; a volume without alternate streams refuses before commit.
+128-bit file ID plus the owner's generation token in its own NTFS
+alternate data stream on each directory, created with `CREATE_NEW`; a
+volume without alternate streams refuses before commit.
 Moves rename through the verified source handle opened with `DELETE`
 access (`SetFileInformationByHandle` with `FileRenameInfo`, `ReplaceIfExists`
 false, and the pinned destination parent as `RootDirectory`), never by

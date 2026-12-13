@@ -149,6 +149,18 @@ refusal. Restart recovery by owner token completes the recorded effects, or
 releases a claim that issued none. Pruning skips a run with an unsettled
 delete claim.
 
+Stop Run, Disable and their cancellation writers take the same writer
+admission: `StopRun`'s retry stop request and run stopper call, and
+Disable's webhook receipt cancellation and bulk stop and retry
+cancellation (`service.go`). While a reset or delete claim owns an
+enrolled run, a new stop on it returns retryable busy, and Disable commits
+its automation state but leaves cancellation of enrolled runs to the
+owning claim. A stop or disable cancellation admitted first is recorded as
+a durable cancellation operation; reset and delete admission enroll it by
+identity and wait for its settlement before their own teardown, so each
+run receives one effective cancellation and no retry or plugin ledger
+change happens outside an owner token.
+
 An authenticated, valid HTTP webhook that reaches a busy reset gate receives
 the same retryable 503 with `Retry-After`, regardless of whether it would be
 filtered, duplicate, or new. Serialize that decision with audit recording
