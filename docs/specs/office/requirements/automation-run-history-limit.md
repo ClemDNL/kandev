@@ -212,10 +212,10 @@ still in progress.
   automation branches remain after their checkout is removed.
 - **The worktree reclaim of older runs.** The existing per-automation workspace
   reclaim keeps the newest ten checkouts and never deletes runs. Its count,
-  ranking and limit-off behavior are unchanged. With the limit on, a
-  checkout it selects that is also a retention candidate follows the
-  retention removal rules: the full idle reservation, the no-discard
-  verdict, no cleanup hook, and inventory kept on refusal and restart.
+  ranking and limit-off behavior are unchanged. With the limit on, every
+  checkout it selects follows the retention removal rules, whatever the
+  run's history rank: the full idle reservation, the no-discard verdict, no
+  cleanup hook, no ref changes, and inventory kept on refusal and restart.
 - **Writes from outside Kandev.** Editors, terminals, or other host or SSH
   processes that Kandev does not manage are not fenced, nor are undeclared
   writes into this workspace from another task's process. Write isolation

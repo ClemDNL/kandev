@@ -220,7 +220,13 @@ It uses the task system's existing cleanup queue without adding a second queue.
   until abort or removal settles, and drains in-flight ones before the
   preflight verdict: agentctl process inventory must prove each observation
   and its descendants exited. Unprovable drain keeps the candidate. Abort
-  resumes polling.
+  resumes polling. The asynchronous detail queue
+  (`workspace_git_status_worker.go`), with its correction and retry path,
+  is covered too: a basic observation transfers its admission to the
+  queued detail job without a gap, or the job acquires a new admission
+  before its first workspace access and drops on loss. The admission lasts
+  until the detail command, its text conversion callbacks and descendants
+  settle. The reservation drops or fences every queued job.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction
@@ -247,9 +253,23 @@ It uses the task system's existing cleanup queue without adding a second queue.
   existing resource cleanup worker starts or retries the explicitly committed
   job after restart. Never activate a reserved/prepared retention job merely
   because the task is missing. Never report post-commit failure as rollback.
-  The task-deleted event follows normal lifecycle semantics; the prune event follows
-  the run commit. Publish failure does not roll back deletion; reconnect or
-  foreground reads still return current history.
+  The task-deleted event follows [retention deletion events](#retention-deletion-events);
+  the prune event follows the run commit. Publish failure does not roll back
+  deletion; reconnect or foreground reads still return current history.
+
+## Retention deletion events
+
+The gateway routes a task event to the workspace when its task and run
+protection lookups (`store.go`, `service.go`) report no creator protection.
+After a joint commit both rows are gone, so both lookups would report none
+for a protected task. Retention therefore captures the deleted task's
+protected audience (creator protection and owner set) in the same locked
+snapshot as deletion and stores it with the committed cleanup marker. The
+reason-bearing `task.deleted` uses a minimal projection (task and workspace
+IDs and the reason, no title, description, metadata or session IDs) and
+goes only to clients in that audience that still pass workspace
+authorization. Everyone else receives only the ID-free prune hint. A
+missing task or run never yields an unprotected audience.
 
 ## Physical provider admission
 

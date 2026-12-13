@@ -156,6 +156,14 @@ scope the writer refuses without effects when deletion would change another
 attempt, a launch, the group generation or an outbox entry. Per-row delete
 keeps its existing group-wide behavior.
 
+A retry-timeline filtered delete sends one group-scoped request per shown
+group, carrying the frozen attempt IDs and the group generation seen at
+open. The writer admits it once, under the automation fence and before any
+stop: a group whose current attempts or generation differ is rejected as
+stale with no effects. Otherwise it records a group delete claim that keeps
+new attempts and launch admission out of that group until the claim
+settles, so group-wide cancellation acts only on the confirmed attempts.
+
 Stop Run, Disable and their cancellation writers take the same writer
 admission: `StopRun`'s retry stop request and run stopper call, and
 Disable's webhook receipt cancellation and bulk stop and retry

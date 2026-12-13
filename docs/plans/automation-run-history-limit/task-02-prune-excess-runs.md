@@ -376,9 +376,26 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   On two connections, race an `attempt_only` delete of a Failed attempt
   against its group's live Scheduled attempt: the writer refuses with no
   launch, generation, sibling status or outbox change.
+  Freeze a timeline group delete, then insert a scheduled attempt on a
+  second connection with no client refresh: the group request is rejected
+  as stale with no row, status, launch or outbox change. In the inverse
+  order the admitted group claim keeps the new attempt out until it
+  settles, and later dispatch is unaffected.
+  Hold a real agentctl enrichment after basic status but before its detail
+  job starts, and separately while the detail command runs with a textconv
+  canary: retention-first never starts the detail command, and writer-first
+  keeps the candidate until it settles.
+  Route a real post-commit retention `task.deleted` for a creator-protected
+  task through the production broadcaster to the creator, a same-workspace
+  non-creator and a foreign workspace: only the creator receives the event,
+  with no title, description or session IDs; the non-creator receives only
+  the ID-free hint, and the creator's card and route converge.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
-  clean control is removed. Non-overlapping legacy removal is unchanged.
+  clean control is removed. Repeat with a dirty eleventh terminal checkout
+  still within the newest 50 under a limit of 50: the same retention
+  disposition applies, no hook runs and the branch is unchanged. With the
+  limit off, legacy removal is unchanged.
   On a parked Worktree task, race a real non-PTY process start and an
   embedded code-server start (and an already running instance) against
   reservation in both orders: the winner keeps the task and files, the loser
@@ -488,7 +505,7 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 (cd apps/backend && go test ./internal/automation/ ./internal/github ./internal/orchestrator/messagequeue -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded|AutomationRetention' -race -count=1)
 (cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/github ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
-(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/agentctl/server/api ./internal/gateway/websocket ./internal/orgunit ./internal/orchestrator ./internal/worktree ./internal/task/changes -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/gateway/websocket ./internal/orgunit ./internal/orchestrator ./internal/worktree ./internal/task/changes -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```

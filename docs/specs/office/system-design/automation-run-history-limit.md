@@ -156,8 +156,9 @@ or actor, and do not add an import path.
   within one read interval. Hints use the same fail-closed audience checks
   and the 300 ms coalescer; duplicates are harmless.
 - Pruned task deletions publish `task.deleted` with reason
-  `automation_retention`; only that exact authorized event shows the
-  retention notice. Because the event can be process-local or lost, the
+  `automation_retention`; only that exact event, sent to the audience
+  captured at deletion ([task cleanup](automation-run-history-task-cleanup.md#retention-deletion-events)),
+  shows the retention notice. Because the event can be process-local or lost, the
   `automation.runs.pruned` handler also refetches the workspace's Kanban
   membership (coalesced per workspace, kept pending until an authoritative
   board read applies, with bounded retry while shown) and reconciles an

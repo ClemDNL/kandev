@@ -115,8 +115,9 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   stands for its whole retry group, and the dialog states the full count,
   including other-status attempts, before freezing those IDs. Test the same
   mixed-status group (a Failed attempt next to a Scheduled one) in both views
-  through the real dialog, asserting the exact per-run delete requests and
-  the surviving attempts. In Attempts, a Failed attempt of a group with a
+  through the real dialog, asserting the exact delete requests (per-run in
+  Attempts, one group-scoped request with frozen IDs and generation per
+  timeline group) and the surviving attempts. In Attempts, a Failed attempt of a group with a
   live Scheduled attempt is skipped and counted; the sibling's status,
   launch, outbox entry and later dispatch are unchanged. Test a timeline
   selection spanning more than 50 loaded runs next to the Attempts control,
