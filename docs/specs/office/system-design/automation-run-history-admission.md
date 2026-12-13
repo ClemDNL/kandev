@@ -133,6 +133,20 @@ delete, and remove run rows while visible automation-created tasks and
 their workspaces survive. Only automatic pruning deletes tasks of both
 origins.
 
+Single-run deletion, including each per-run call of a status-filtered
+delete-all, is admitted on the writer before any stop, retry cancellation
+or teardown. Under the automation row lock it checks the reset gate and
+prune claims, then records a durable delete claim for the run with an
+operation ID, owner token and the exact effects it will issue. A held reset
+gate, or a prune claim on that run, returns retryable busy with no effects.
+Recording a delete claim advances the history revision. Reset admission
+returns retryable busy while any delete claim of the automation is
+unsettled, and rechecks the confirmed revision before its first effect.
+The claim settles in the transaction that removes the run row or records a
+refusal. Restart recovery by owner token completes the recorded effects, or
+releases a claim that issued none. Pruning skips a run with an unsettled
+delete claim.
+
 An authenticated, valid HTTP webhook that reaches a busy reset gate receives
 the same retryable 503 with `Retry-After`, regardless of whether it would be
 filtered, duplicate, or new. Serialize that decision with audit recording

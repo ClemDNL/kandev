@@ -62,12 +62,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   changes coordinator, provider PR helpers, canvas authoring) under the task
   fence, and callback-safe Git inspection for retention and overlapping
   legacy removal.
+- Writer-side admission and durable delete claims for single-run deletion,
+  including each per-run call of a status-filtered delete-all, against the
+  reset gate and prune claims.
 
 ## Out of scope
 
 - Frontend handling of the notification (Task 03).
-- Changes to manual run deletion outcomes or the ten-checkout reclaim policy;
-  overlapping legacy removals share the new custody boundary.
+- Changes to manual run deletion outcomes, other than admission against a
+  reset, or to the ten-checkout reclaim policy; overlapping legacy removals
+  share the new custody boundary.
 
 ## Acceptance
 
@@ -79,6 +83,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   the old empty-key fallback, explicit empty first attempts, and nonempty keys.
   Test plugin body replay inside its TTL after prune and delete-all, and
   unchanged post-expiry behavior using a controlled clock.
+  With the limit on, a terminal run whose unarchived visible Kanban task is
+  idle is pruned with that task, while a `task_created` run with a live
+  binding and a terminal run whose task has a newly admitted turn survive.
   On both engines, assert retry history page/cursor/high-water with many
   attempt-less terminal groups and a bounded retained run set; no group
   hydration for empty groups and no deletion of replay tombstones.
@@ -277,6 +284,18 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   of its subdirectories, at an unrelated path, and attach that path as
   another task's folder source: pruning keeps task, run and bytes, and a
   new attachment of the alias is rejected while a reservation exists.
+  Register the source repository as a real local repository and add a
+  sibling Worktree: retention removes only the candidate checkout and its
+  admin entry, while the source repository, its registration and the
+  sibling stay. Register the candidate checkout, and separately a path
+  inside its admin entry, as another workspace repository through
+  production create, exact Host create, find-or-create backfill and
+  local-path update. Race each against reservation in both orders and after
+  commit before the move: a winning registration keeps task, run and bytes;
+  a losing one leaves no row or partial update.
+  Give the source repository an object alternate into the footprint, and
+  separately make it a partial clone with a missing object: preflight
+  refuses before commit, nothing is fetched, and objects, task and run stay.
   A real populated submodule, clean or not, keeps task, run and files; an
   uninitialized submodule control is removed. Change an uninitialized
   submodule's gitlink in the index under `submodule.<name>.ignore=all`:
@@ -415,6 +434,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   an exact pre-bind dispatch, a reset after its first effect, and an accepted
   managed input with a lost reply. Recover the original operations without
   orphaning tasks, losing evidence, or repeating teardown.
+  On independent PostgreSQL connections, race a single-run delete and a
+  filtered delete-all per-run call against an unscoped reset in both
+  orders, pausing after each side's admission: exactly one stop and cleanup
+  per run, no effects from the loser, and a reset confirmed before the
+  delete claim is rejected as stale. Crash a delete claim before and after
+  its first effect: recovery releases or completes it, then a reset is
+  admitted.
 
 ## Verification
 

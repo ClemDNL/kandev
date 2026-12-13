@@ -39,9 +39,13 @@ time-based retention of Office routine runs in
 - **Run task**: the task an automation run created, either a hidden automation
   run task or a visible Kanban task created by an automation in normal task
   mode.
-- **Open run**: a run the automation still counts as outstanding: admitted,
-  queued, running, or bound to a task that is neither deleted, archived, nor
-  cancelled. This is the same definition that the concurrency cap uses.
+- **Open run**: a run the concurrency cap counts as outstanding
+  (`openRunPredicateSQL`): one with a live retry launch or an unsettled
+  retry group, a triggered run, or a task-created run whose task exists, is
+  not archived and whose current session is not cancelled. A succeeded,
+  failed or skipped run is not open because its task still exists; live
+  task work, retry or delivery obligations and ownership are protected
+  separately below.
 
 ## Requirements
 

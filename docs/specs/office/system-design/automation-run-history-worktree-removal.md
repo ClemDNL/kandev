@@ -40,15 +40,15 @@ not fenced; an out-of-band write after the final destructive recheck can be
 lost. Public docs and the plan state this boundary. Write isolation and
 isolated workspace provisioning are out of scope.
 
-A Kandev-managed writer, for this guarantee, is an operation Kandev
-attributes to the candidate footprint: the candidate task's own sessions,
-turns, shells, processes and direct mutations, and other tasks' operations
-through a declared source, repository registration or the named Git
-maintenance paths below. Host commands and agents run without a write
-boundary, so a process launched for another task can reach any path the
-user can. An undeclared write from such a process into this footprint, or
-into the shared Git directory outside the named paths, is outside the
-guarantee like any other out-of-band write. Retention writes no refs, so
+A Kandev-managed writer, for this guarantee, is an operation with a
+declared link to the candidate footprint: the candidate task's own
+sessions, turns, shells, processes and file and Git operations, other tasks
+sharing its environment or reaching it through a declared source or
+repository registration, and the named Git maintenance paths below. An
+unlinked host process reaching across the filesystem into the footprint,
+whether an external editor or another task's process, makes an out-of-band
+write outside the guarantee. The maintainer confirmed this boundary on
+issue #5804; it matches existing task deletion. Retention writes no refs, so
 the shared Git directory risk is limited to the footprint's own locked
 registration. Public docs state this.
 
@@ -77,6 +77,17 @@ admissions are checked against them after the task row is gone until
 removal settles. A root that cannot be proved exclusive keeps the task and
 run.
 
+The footprint has two kinds of root. Task-data roots (the parent root and
+each checkout) must be physically exclusive. The per-worktree admin entry
+(`<common-git-dir>/worktrees/<id>`, `manager_state.go`) always lies inside
+its source repository. The verified enclosing source repository, and any
+registration or source that contains the entry only by containing that
+repository's common Git directory, is expected topology, not a borrower.
+The common Git fence, the worktree lock, the reciprocal registration and
+the entry's incarnation protect it instead. A registration or source whose
+path equals or lies inside the admin entry, or equals, contains or lies
+inside a task-data root, still makes the footprint nonexclusive.
+
 ## Physical exclusivity
 
 Another Kandev task can reach the same files through a durable folder or
@@ -88,9 +99,9 @@ filesystem and its path inside that filesystem (Linux mountinfo root field,
 macOS `getmntinfo`, Windows final path after reparse resolution). A bind
 mount or other alias elsewhere can expose the footprint's bytes under an
 unrelated path. A source whose filesystem-relative path equals, contains or
-lies inside the candidate footprint makes the target nonexclusive: keep the
-task and run. If the placement cannot prove two paths disjoint, fail
-closed. Source attach and adoption
+lies inside a task-data root, or equals or lies inside the admin entry,
+makes the target nonexclusive: keep the task and run. If the placement
+cannot prove two paths disjoint, fail closed. Source attach and adoption
 (`service_workspace_sources.go`) canonicalize the requested path and check
 it under the candidate task's row fence, and after commit against the
 footprint recorded on the cleanup job. A source overlapping a footprint
@@ -99,10 +110,17 @@ source that wins first protects the footprint. Managed writes through such
 a source are admitted against the source's task and also against every
 overlapping footprint's task.
 
-Workspace repository registrations count as well: a registered local path
-that equals, contains or lies inside the footprint makes it nonexclusive,
-attached or not. Host-path operations that create or adopt a directory take
-the same path admission. Local repository initialization
+Workspace repository registrations count as well, attached or not, under
+the same rule. Every write that publishes or changes a local repository
+path takes the same reciprocal physical-path admission as source
+attachment, in the transaction that writes the row: create, exact Host
+create, find-or-create backfill and local-path update
+(`service_resources.go`), including direct store and exact or CAS variants.
+The admission is serialized with the prune's overlap scan and checks live
+reservations and committed cleanup footprints. A registration that wins
+protects the footprint; one that loses writes no row and no partial update.
+Host-path operations that create or adopt a directory take the same
+admission. Local repository initialization
 (`local_repository_initialization.go`) checks reservations and committed
 cleanup footprints before it creates or mutates its staging parent, and
 holds the admission through publication and registration. An initialization
@@ -176,6 +194,16 @@ verdict. It is separate from the preservation status projection:
   kept valid without writing refs. Any nested Git directory, or a submodule
   whose population cannot be determined, also fails closed. Uninitialized
   submodules are allowed.
+- **Object storage.** A surviving branch ref does not prove that its
+  objects survive. Inspect the pinned common Git directory without
+  following links or running callbacks, and refuse any
+  `objects/info/alternates`, `objects/info/http-alternates` or
+  `info/grafts`, as `inspectAdoptionMetadataEntry`
+  (`workspace_adoption_metadata.go`) already does for adoption. Refuse a
+  partial clone: `extensions.partialClone`, any `remote.*.promisor`, or a
+  `.promisor` pack. Audit commands also set `GIT_NO_LAZY_FETCH=1`, so a
+  missing object fails instead of being fetched. Unreadable object
+  configuration fails closed.
 - **Gitlinks.** Run the parent status with all submodule ignores
   overridden, so a changed gitlink in the index counts as an uncommitted
   change.
