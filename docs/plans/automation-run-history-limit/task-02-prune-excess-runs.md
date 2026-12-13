@@ -102,6 +102,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   authority-bearing MCP binding. Test two PR subjects so one retains its own
   policy even when earlier eligible rows age out.
   Contrast a completed parked session with an outstanding interaction/answer.
+  Launch a real detached background workload from an agent turn and let the
+  turn complete: pruning refuses before and after the background
+  observation and after restart, and a later firing prunes once the
+  workload is confirmed settled.
   Race task shells against retention in both orders, including live script
   shells without terminal rows, lazy starts, and unavailable remote inventory.
   Assert no adopted shell is stopped and no late start touches a pruned task.
@@ -122,11 +126,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   even for the matching creator. In the inverse order, the revocation waits
   and then observes the committed prune. A workspace owner without a direct
   membership row remains authorized.
-  For the versioned history reset, the receipt-only reset and the legacy
-  delete-all, commit a workspace revocation (direct or inherited) between
-  the caller's initial service check and durable admission on a second
-  connection: no cancellation, teardown or receipt clearing happens, even for
-  a matching creator.
+  For the versioned history reset, the receipt-only reset, the legacy
+  delete-all, a single-run delete and a status-filtered delete-all item,
+  commit a workspace revocation (direct or inherited) between the caller's
+  initial service check and durable admission on a second connection
+  through the production dispatcher: no claim, cancellation, retry
+  cancellation, teardown, task or run deletion, or receipt clearing
+  happens, even for a matching creator.
   Pause ordinary identified dispatch after its initial lookup and attempt to
   prune its exact run: pruning refuses while publication or dispatch is
   unresolved. Separately fence a proven non-launch (or use a duplicate of an
@@ -296,6 +302,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Give the source repository an object alternate into the footprint, and
   separately make it a partial clone with a missing object: preflight
   refuses before commit, nothing is fetched, and objects, task and run stay.
+  Give a Local task the enclosing source repository as its workspace and
+  hold a managed shell and a file write in it: phase 4 waits with the
+  registration locked and the admin bytes intact, a new writer on that
+  repository is refused only while phase 4 holds the fence, and the job
+  completes after the writers exit. Repeat for overlapping checkout-only
+  legacy reclaim and for a pending admin move after restart.
   A real populated submodule, clean or not, keeps task, run and files; an
   uninitialized submodule control is removed. Change an uninitialized
   submodule's gitlink in the index under `submodule.<name>.ignore=all`:

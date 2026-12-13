@@ -199,6 +199,18 @@ It uses the task system's existing cleanup queue without adding a second queue.
   start and through detached or resumed leases until the exact process and
   its descendants are proved stopped. A client or lease pin is not
   admission; a losing bridge never starts a process on the task host.
+- Agent-owned background work is a writer too. A detached launch whose tool
+  card is terminal (`event_handlers_streaming.go`) still writes until the
+  provider's background-complete signal. Protection carries from the
+  owning turn to the exact workload without a gap: a turn is not idle for
+  retention until every detached launch reported in it is recorded as a
+  nonterminal row in `task_session_background_work` or
+  `task_session_background_runs` (`background_work.go`), and any
+  nonterminal row protects the task, across restart. Only authoritative
+  runtime settlement, or process inventory proving the workload and its
+  descendants exited, clears it. The process-local parked projection
+  (`parked_projection.go`), a terminal tool card, a missing probe sample or
+  an unverified launch is not settlement.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction

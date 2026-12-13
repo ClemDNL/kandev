@@ -136,7 +136,9 @@ origins.
 Single-run deletion, including each per-run call of a status-filtered
 delete-all, is admitted on the writer before any stop, retry cancellation
 or teardown. Under the automation row lock it checks the reset gate and
-prune claims, then records a durable delete claim for the run with an
+prune claims and passes the writer-side authorization in
+[Protected prune authorization](#protected-prune-authorization), then
+records a durable delete claim for the run with an
 operation ID, owner token and the exact effects it will issue. A held reset
 gate, or a prune claim on that run, returns retryable busy with no effects.
 Recording a delete claim advances the history revision. Reset admission
@@ -270,9 +272,13 @@ When ownership is ambiguous, block competing mutation until reconciliation
 rather than reporting false success.
 
 The versioned action returns `{operation_id, state}` with `pending` distinct
-from terminal `succeeded`, `partial` or `aborted` (safe error details). The
-editor treats `partial` like a failed delete-all: an error toast, then the
-authoritative history. A status read
+from terminal `succeeded`, `partial` or `aborted` (safe error details). On
+`partial` some runs are already deleted, so the editor shows an error toast
+and marks the list stale. It never restores the pre-delete snapshot and
+never treats its optimistic clear as authoritative. A scoped invalidation
+stays pending until an authoritative history read is accepted, with bounded
+retry and no second reset. Until then destructive controls and the
+receipt-only reset stay disabled. A status read
 cannot start another reset. If the ID is unknown after an uncertain send,
 resolve by recording a scoped `not_admitted` tombstone under the same writer
 fence, or returning the already-admitted operation if it won. The tombstone
@@ -302,15 +308,19 @@ check, and defers on contention. A revocation that commits first prevents
 deletion, including for the matching creator. One that waits observes the
 committed prune. Rows that need no protected authority are unaffected.
 
-Manual resets use the same fence. First admission of the versioned history
-reset, of the receipt-only reset and of the legacy unkeyed delete-all
-resolves the caller's current workspace access and creator authority on
-the writer. Take the automation row, then `access_generation` `FOR SHARE
+Manual resets and single-run deletion use the same fence. First admission
+of the versioned history reset, of the receipt-only reset, of the legacy
+unkeyed delete-all and of each single-run delete (including a
+status-filtered delete-all item) re-resolves the exact run or cohort, its
+workspace and the caller's current access and creator authority on
+the writer, before any delete claim is persisted. Take the automation row,
+then `access_generation` `FOR SHARE
 NOWAIT` as the last lock, and hold it through the durable claim or the
 receipt-reset commit. Contention returns a retryable busy result without
 any effect. The earlier service-level access check stays, but it never
 authorizes a destructive claim on its own. A claim admitted before a
-revocation may still reconcile; a request admitted after it starts none.
+revocation may still reconcile and resume after restart; a request
+admitted after it persists no claim and starts nothing.
 
 ## Parent deletion
 

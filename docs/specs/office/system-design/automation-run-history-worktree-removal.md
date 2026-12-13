@@ -88,6 +88,18 @@ the entry's incarnation protect it instead. A registration or source whose
 path equals or lies inside the admin entry, or equals, contains or lies
 inside a task-data root, still makes the footprint nonexclusive.
 
+The exemption covers passive topology only, not write scope. A declared
+writer whose root contains the admin entry (a folder source, a Local
+task whose workspace is the enclosing repository, or a shared environment)
+is admitted against an admin-entry fence. Phase 4 below takes that fence
+and starts only when no such writer is live or admitted; a long-lived shell
+or process holds its admission for its lifetime. While phase 4 waits, the
+job stays in `contents removed` with its registration locked and retries
+with the job's bounded backoff. New writers with such a root are refused
+only while phase 4 holds the fence, from verification through removal of
+the moved admin directory. The checkout phases never wait on these writers,
+because a root that reaches the checkout already makes it nonexclusive.
+
 ## Physical exclusivity
 
 Another Kandev task can reach the same files through a durable folder or
@@ -281,9 +293,11 @@ on the cleanup job with separate checkout and admin-directory identities:
 3. **Contents removed.** Recursively remove the moved directory. Restart in
    this phase resumes on the moved directory by its incarnation, without a
    new cleanliness audit: partial removal is Kandev's own work.
-4. **Registration removed.** Under the fence, verify the exact admin
-   directory by recorded identity and generation, found by that identity
-   rather than through a checkout handle. Move it out of the registration
+4. **Registration removed.** Take the admin-entry fence described in
+   Removal footprint, then, under the common Git fence, verify the exact
+   admin directory by recorded identity and generation, found by that
+   identity rather than through a checkout handle. Move it out of the
+   registration
    area to an operation-specific directory under the common Git directory
    (for example `kandev-retention/<operation-id>`) with the same intent and
    no-replace rename as phase 2. Git no longer sees it as a registration,
@@ -335,7 +349,9 @@ holding the shared reservation from task cleanup: the full cleanliness
 verdict including dirt checks even with `removeBranch=false`, the removal
 effects above, no configured cleanup hook, and inventory retained on
 refusal. Its job records a checkout-only disposition: the footprint is the
-checkout alone, the task root, run and task stay, and no ref is written,
+checkout and its admin entry, including both pending names of each, for
+physical, storage and admin-entry admission. The task root, run and task
+stay, and no ref is written,
 on the first attempt and after restart. The surviving checkout inventory
 row also records a keep-ref disposition. Archived maintenance selection
 (`worktree/store.go`), final eligibility and compaction recovery
