@@ -365,7 +365,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   or controller, and an upload winner keeps the task until it settles.
   Configure an fsmonitor canary and an external clean filter: aborted
   preparation and the committed-removal recheck invoke neither, refuse the
-  filter, and leave the index bytes unchanged.
+  filter, and leave the index bytes unchanged. Start the real agentctl
+  tracker with a blocking fsmonitor canary: preflight cannot declare the
+  task idle while an observation can still invoke it, and a losing
+  observation never invokes it. Configure a fetch refspec whose destination
+  covers `refs/heads/*` with an unpublished commit on the task branch:
+  preflight refuses and the commit stays reachable through repository
+  refresh; a remote-tracking-only control is removed and its commit stays
+  reachable after refresh during and after unregistration.
+  On two connections, race an `attempt_only` delete of a Failed attempt
+  against its group's live Scheduled attempt: the writer refuses with no
+  launch, generation, sibling status or outbox change.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Non-overlapping legacy removal is unchanged.

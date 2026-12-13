@@ -244,9 +244,15 @@ verdict. It is separate from the preservation status projection:
   overridden, so a changed gitlink in the index counts as an uncommitted
   change.
 - **Per-worktree Git state.** HEAD must be a symbolic ref to the task's own
-  branch. Retention keeps that branch, Git refuses to delete a branch checked
-  out in a registered worktree until phase 4, and fetch pruning never
-  touches local branches, so every committed change stays reachable. A
+  branch. Retention keeps that branch, and Git refuses to delete a branch
+  checked out in a registered worktree until phase 4. A fetch with
+  `--prune` acts on the destinations of the configured refspecs, and both
+  Kandev refreshes (`repository_fetch.go`, `repoclone/clone.go`) use them.
+  Read every remote's `fetch` refspecs and `mirror` setting callback-free at
+  preflight and at the final verdict; any destination that can match
+  `refs/heads/*` refuses removal. Kandev configures no such refspec, so with
+  remote-tracking destinations only, every committed change stays reachable;
+  a later out-of-band config change is outside the guarantee. A
   detached HEAD or any worktree-local ref fails closed. Enumerate all of
   Git's worktree-local namespaces callback-free (`refs/worktree/*`,
   `refs/bisect/*`, `refs/rewritten/*`); an unreadable enumeration fails

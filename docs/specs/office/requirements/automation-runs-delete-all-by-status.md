@@ -36,7 +36,7 @@ misread.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.2:** Delete-all acts only on the **currently active status view**:
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.3:** Filter "All" deletes the confirmed history cohort through the versioned unscoped reset. Retrying the confirmed operation shall not delete newly recorded runs.
   If the cohort changed before first admission, reject the stale confirmation.
-- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.4:** Any status filter → exactly the runs shown in that view are deleted; runs of every other status are untouched. Exception: in the retry timeline, a shown row stands for its whole retry group, so deleting it deletes every attempt in that group, including attempts of another status. The confirmation then states the full number of runs it deletes. The dialog freezes exactly those IDs at open.
+- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.4:** Any status filter → exactly the runs shown in that view are deleted; runs of every other status are untouched. Exception: in the retry timeline, a shown row stands for its whole retry group, so deleting it deletes every attempt in that group, including attempts of another status. The confirmation then states the full number of runs it deletes. The dialog freezes exactly those IDs at open. In the Attempts view, deletion never cancels or changes an attempt outside the frozen IDs: an attempt whose retry group still has live work is skipped, the confirmation states how many it skips, and the retry timeline deletes the whole group instead.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.5:** The confirmation dialog names the scope: the existing copy when the filter is "All", and a status-named variant (e.g. "Delete all Skipped runs?") when a status filter is active, including the count of other-status retry attempts it also deletes.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.6:** Deleting runs deletes their hidden automation-run tasks, identical to the per-run delete and the existing delete-all today. Visible automation-created Kanban tasks and their workspaces survive every manual delete, including the versioned unscoped reset, whether the run history limit is on or off. Only automatic pruning deletes visible tasks.
 - **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.7:** The delete-all control is hidden when the active view shows no runs.
@@ -113,7 +113,11 @@ per-row delete buttons, so its scope is easy to misread.
 
 - The legacy `automation.runs.delete_all` remains available to old callers
   as a one-shot action. Filtered deletion uses per-run
-  `automation.run.delete`, covering only currently loaded runs (capped
-  at 50), not runs of the same status beyond the load window.
+  `automation.run.delete` over loaded runs only. In the Attempts view that is
+  the visible attempts of its single recent-runs request (the newest 50
+  runs). In the retry timeline it is every loaded attempt of each shown
+  group, within the loader's page bounds (up to 100 pages of runs and of
+  retry groups), so it can exceed 50 runs. Runs beyond these windows are
+  not deleted.
 - No change to the per-run delete button, the status filter chips, or the
   workspace-wide runs feed (detail rail/drawer).

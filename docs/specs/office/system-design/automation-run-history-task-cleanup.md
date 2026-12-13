@@ -211,6 +211,16 @@ It uses the task system's existing cleanup queue without adding a second queue.
   descendants exited, clears it. The process-local parked projection
   (`parked_projection.go`), a terminal tool card, a missing probe sample or
   an unverified launch is not settlement.
+- Agentctl's workspace Git tracker is a Kandev writer too. Its background
+  poll and explicit fresh status (`workspace_git_poll.go`,
+  `workspace_git_status.go`) run `git status`, which can invoke fsmonitor
+  and filter callbacks; `GIT_OPTIONAL_LOCKS=0` and a temporary index do not
+  prevent that. Every tracker observation is admitted against the task like
+  any writer. The reservation refuses new observations for the candidate
+  until abort or removal settles, and drains in-flight ones before the
+  preflight verdict: agentctl process inventory must prove each observation
+  and its descendants exited. Unprovable drain keeps the candidate. Abort
+  resumes polling.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction

@@ -149,6 +149,13 @@ refusal. Restart recovery by owner token completes the recorded effects, or
 releases a claim that issued none. Pruning skips a run with an unsettled
 delete claim.
 
+A per-run call of an Attempts-view filtered delete carries an
+`attempt_only` scope. The ordinary per-run delete cancels the whole retry
+group (`cancelRetryGroupForDelete`, `RevokeRetryAdmissions`), so under this
+scope the writer refuses without effects when deletion would change another
+attempt, a launch, the group generation or an outbox entry. Per-row delete
+keeps its existing group-wide behavior.
+
 Stop Run, Disable and their cancellation writers take the same writer
 admission: `StopRun`'s retry stop request and run stopper call, and
 Disable's webhook receipt cancellation and bulk stop and retry
@@ -267,8 +274,12 @@ included, and any later run membership, receipt cohort or delete
 ownership/continuation change advances the revision and rejects the
 operation before effects. For `receipts` it requires global emptiness and
 returns the receipt revision, with no counts. The dialog freezes purpose,
-scope and revision at open. A later list refresh or notification can
-invalidate it (disable confirm, require reopening) but never updates it.
+scope and revision at open. A later accepted refresh disables confirm and
+requires reopening only when it shows a change to the confirmed scope:
+run membership, or an attempt or group entering or leaving it. An
+unchanged poll, such as a scheduled-retry poll, leaves confirm enabled. A
+refresh never updates the frozen revision; the writer's revision check
+stays authoritative for unseen changes.
 Check the revision under that fence before first admission. Bind the logical ID to
 automation, workspace, caller, purpose, and confirmed revision. Preserve it
 through uncertain replies and reuse it with a new transport correlation ID.

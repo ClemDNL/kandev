@@ -152,13 +152,13 @@ AutomationRuns and their tasks persist normally, worktree included (within [Run 
 
 ## Run retention
 
-Keeping every run's worktree forever is not a policy, it is a leak. A five-minute schedule produces ~288 runs a day, and each one is a full checkout; left unbounded that exhausts the disk of an install that was working fine before the upgrade. The original design said "keep the worktree" as a correction to `run` mode reaping it instantly, and that correction was right — but "not instantly" was mistaken for "never".
+Keeping every run's worktree forever is not a policy, it is a leak. A five-minute schedule produces ~288 runs a day, and each one is a full checkout; left unbounded that exhausts the disk. The original design rightly stopped `run` mode reaping the worktree instantly, but mistook "not instantly" for "never".
 
 **Policy: the newest `DefaultRunWorktreeRetention` (10) terminal runs per automation keep their worktree. Older terminal runs have their checkout reclaimed.**
 
 What is reclaimed is only the working copy. The run row, its status and error message, the task, and the full transcript all survive, and the branch is left intact (`removeBranch=false`) so commits a run produced remain reachable as a ref. A pruned run is still readable history; it is only no longer *repliable*, because replying needs a workspace to reply in. That is the accepted cost of the policy, and the reason the window is per-automation rather than global — a rarely-firing automation keeps its whole history live.
 
-Mechanics that matter:
+Mechanics with the history limit off (on, an overlapping candidate follows [overlapping legacy removal](automation-run-history-worktree-removal.md#overlapping-legacy-removal)):
 
 - The sweep hangs off `markAutomationRunTerminal`, which every finalize path funnels through. That is precisely the moment one run enters the window and pushes another out, so no scheduler is needed.
 - `WAITING_FOR_INPUT` is deliberately **not** treated as "in use". It is where successful runs park, so excluding it would make the policy a no-op — every prunable run is in exactly that state.

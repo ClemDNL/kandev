@@ -97,10 +97,14 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   first frame and rejection of its late arrival after resolution.
 - Both reset dialogs fetch the purpose-scoped `automation.runs.reset_preview`
   on open and freeze purpose, scope and revision; the delete-all dialog shows
-  its run count, the receipt dialog shows no count. A later refresh or
-  notification disables confirm and asks to reopen; it never updates the
-  frozen revision, and no destructive request takes a revision from a list or
-  timeline. Test a refresh while the dialog is open, including timeline mode.
+  its run count, the receipt dialog shows no count. An accepted refresh that
+  changes the confirmed scope disables confirm and asks to reopen; an
+  unchanged poll does not. A refresh never updates the frozen revision, and
+  no destructive request takes a revision from a list or timeline. Test a
+  refresh while the dialog is open, including timeline mode. With fake
+  timers, run several unchanged scheduled-retry polls while the dialog is
+  open: confirm stays enabled; then a real cohort change disables it, and a
+  server stale-revision rejection requires reopening.
 - A status-filtered delete-all dialog freezes its status scope and the exact
   expanded run IDs (`expandRetryGroupRunIDs`) when it opens. A relevant
   accepted refresh disables confirm and asks to reopen; confirmation never
@@ -112,7 +116,11 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   including other-status attempts, before freezing those IDs. Test the same
   mixed-status group (a Failed attempt next to a Scheduled one) in both views
   through the real dialog, asserting the exact per-run delete requests and
-  the surviving attempts.
+  the surviving attempts. In Attempts, a Failed attempt of a group with a
+  live Scheduled attempt is skipped and counted; the sibling's status,
+  launch, outbox entry and later dispatch are unchanged. Test a timeline
+  selection spanning more than 50 loaded runs next to the Attempts control,
+  asserting the dialog count and the exact requested IDs.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending
   until an authoritative current board read for that workspace applies, with
   bounded retry while it is shown and scope/generation checks on completion
