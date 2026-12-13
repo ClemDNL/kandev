@@ -227,6 +227,14 @@ It uses the task system's existing cleanup queue without adding a second queue.
   before its first workspace access and drops on loss. The admission lasts
   until the detail command, its text conversion callbacks and descendants
   settle. The reservation drops or fences every queued job.
+- Read-labeled agentctl Git commands are callback-capable too: commit
+  history and commit detail (`GitLog`, `GitShowCommit` in `git_log.go`) can
+  start a signature verifier through `log.showSignature`. Every agentctl Git
+  command on the checkout is admitted at the agentctl command boundary
+  against the task, environment and physical footprint, and holds the
+  admission until the command and its descendants settle. A request that
+  already obtained its client but loses admission starts no command. These
+  read routes also pass `-c log.showSignature=false` and `--no-textconv`.
 - Use the task deletion transaction (`deleteTaskWithVacatedStep`) to commit
   task/session removal together with qualified run deletion, dedup evidence
   and the committed cleanup marker. Wire a narrow internal transaction

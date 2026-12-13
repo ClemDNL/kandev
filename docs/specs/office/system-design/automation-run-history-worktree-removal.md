@@ -289,9 +289,11 @@ does not see it. Each reservation owner uses its own attribute name
 `XATTR_CREATE` and never rewrites it. Expiry fences only database
 ownership, so a stalled former owner that resumes can touch only its own
 name and never a successor's evidence. Device and inode alone can be
-reused after a removal and are never sufficient. If any recorded root has
-neither a birth time nor
-extended-attribute support, refuse before commit and keep the task and run.
+reused after a removal and are never sufficient. Every Unix destructive
+root must have its marker created and read back before commit, whether or
+not the filesystem reports a birth time; birth time is supplementary
+evidence only. If any marker cannot be created or read back, refuse before
+commit and keep the task and run.
 Every physical effect, including the first audit after restart and every
 step on a moved directory, compares a freshly pinned handle with that
 evidence. Path, branch/HEAD, registration and the task-root marker are
@@ -310,8 +312,15 @@ add and recovery, every Kandev `git worktree prune` caller, and ordinary
 cleanup. Before the move, lock the registration with
 `git worktree lock --reason kandev-retention:<operation-id>` so that a
 sibling's prune cannot retire the pending admin directory across the
-phase gap or a restart. Phase 4 then moves the admin directory out of the
-registration area, which ends the registration atomically.
+phase gap or a restart. Git refuses to lock an already locked registration,
+so first persist a `lock_intent` bound to the operation and the admin
+entry's incarnation. On first entry and on recovery, under the common Git
+fence: an unlocked registration is locked; a lock whose reason is exactly
+this operation's counts as acquired; a foreign or unreadable lock blocks
+the job, and a lock is never removed to retry. The no-discard verdict then
+runs again on the unmoved checkout before the rename. Phase 4 then moves
+the admin directory out of the registration area, which ends the
+registration atomically.
 
 ## Removal effects
 

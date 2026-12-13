@@ -171,8 +171,15 @@ with purpose `filtered`, the view and the exact displayed run IDs. After
 authorizing them, one writer-consistent snapshot returns, per ID, whether
 it is deletable or skipped because its retry group has live work outside
 the displayed IDs (including siblings outside the loaded page), and for
-timeline groups the full attempt IDs and generation. The dialog shows those
-counts and freezes the snapshot; the writer still validates every request.
+timeline groups the full attempt IDs and generation. It also returns the
+selected status and each selecting row's status projection version,
+including task-derived archive and cancel state. The dialog shows those
+counts and freezes the snapshot. Each destructive request carries the
+selected status and the version of its selecting row. The writer
+revalidates them under its locks before any effect; a row that left the
+filter, even with unchanged IDs and generation, is rejected as stale. For a
+timeline group it validates the matching row, then allows the confirmed
+other-status siblings.
 
 Stop Run, Disable and their cancellation writers take the same writer
 admission: `StopRun`'s retry stop request and run stopper call, and the

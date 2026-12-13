@@ -241,6 +241,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   for two incarnations: a missing or different generation token prevents
   removal and finalization of both checkout and admin directory. Without a
   birth time or extended-attribute support, pruning refuses before commit.
+  With a birth time present but xattrs unavailable or marker creation
+  refused, there is no joint delete, physical effect or committed job.
+  Crash right after Git writes the registration lock and before any
+  checkpoint: recovery treats the matching lock as acquired, reruns the
+  verdict and completes; a foreign lock blocks without unlocking.
   Pause a stale reservation owner immediately before its marker write and
   before its abort compensation, let an independent owner take over and
   commit, then resume the stale owner: the successor's job still verifies
@@ -385,7 +390,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Hold a real agentctl enrichment after basic status but before its detail
   job starts, and separately while the detail command runs with a textconv
   canary: retention-first never starts the detail command, and writer-first
-  keeps the candidate until it settles.
+  keeps the candidate until it settles. On a parked Worktree, a signature
+  verifier already started by commit history or commit detail blocks
+  retention, and a request that acquired its client but lost admission
+  starts no verifier.
   Route a real post-commit retention `task.deleted` for a creator-protected
   task through the production broadcaster to the creator, a same-workspace
   non-creator and a foreign workspace: only the creator receives the event,
@@ -515,6 +523,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   keep task and run.
   For the `filtered` preview, assert skip dispositions for a live sibling
   outside the displayed IDs and the group snapshot's IDs and generation.
+  Through the production dispatcher with no client refresh, let a confirmed
+  Running target finish as Succeeded with unchanged IDs and generation: no
+  stop, retry cancellation, task delete or run delete happens for it.
 
 ## Verification
 
