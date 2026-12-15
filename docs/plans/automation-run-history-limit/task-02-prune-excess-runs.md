@@ -654,10 +654,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   stops or revokes first and then has its first teardown refused ends in an
   immutable zero-row `partial`: no row or restorable work disappears,
   replay repeats nothing, and refused rows keep their dedup keys.
-  On two PostgreSQL connections, pause a lower-numbered task create before
-  commit, commit a competing membership change, and read the board through
-  both snapshot endpoints: the paused create and a move, once committed,
-  carry a number above the snapshot's watermark and still apply.
+  On two PostgreSQL connections, pause a task create after it takes the
+  workspace counter and before commit: a competing membership change in
+  that workspace blocks, and a board read through both snapshot endpoints
+  sees neither change and a watermark below both. Release the first
+  writer: both commit in counter order, their frames carry numbers above
+  that watermark and apply, and the next snapshot covers both. Abort the
+  first writer instead: the competitor proceeds and no committed change is
+  hidden. A move bumps both workspaces in stable order without deadlock.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.
