@@ -70,3 +70,12 @@ never seen. A later sequence, such as a task moved back or newly created,
 still applies, and an event for another scope is unaffected. A truncated
 snapshot sets no watermark; events it does not cover are resolved by a
 canonical membership read, never by inferring absence.
+
+The snapshot's membership and watermark are applied in one step by the
+shared board reconciliation, for both the multi-workflow loader
+(`use-all-workflow-snapshots.ts`) and the single-workflow loader with live
+membership (`use-workflow-snapshot.ts`, `task-overview-merge.ts`). Which
+in-flight or already merged cards survive is decided by event sequence,
+not by arrival after fetch start: a card inserted by an event at or below
+the new watermark and absent from the snapshot is evicted, while a card
+from a later event is kept.

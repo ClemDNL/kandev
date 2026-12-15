@@ -68,6 +68,8 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   including each per-run call of a status-filtered delete-all, against the
   reset gate and prune claims. Stop Run and Disable cancellation writers
   take the same admission and defer to, or are enrolled by, the owning claim.
+- The `access_generation` fence on Task 01's retention policy writes
+  (update and enable-on-create).
 
 ## Out of scope
 
@@ -136,6 +138,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   through the production dispatcher: no claim, cancellation, retry
   cancellation, teardown, task or run deletion, or receipt clearing
   happens, even for a matching creator.
+  Through the real WS dispatcher on two PostgreSQL connections, pause a
+  limit enable after its initial authorization, revoke the caller's
+  workspace access, then resume: the policy is unchanged and the next
+  firing prunes nothing. In the reverse order, the committed enable stays
+  valid for unprotected rows.
   Pause ordinary identified dispatch after its initial lookup and attempt to
   prune its exact run: pruning refuses while publication or dispatch is
   unresolved. Separately fence a proven non-launch (or use a duplicate of an
@@ -301,7 +308,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   whose old tip is on the task branch is removed. With tag pruning
   configured, a rebase whose old tip only a local tag names refuses for
   both automatic pruning and overlapping legacy reclaim, and the commit
-  stays reachable across a production refresh.
+  stays reachable across a production refresh. Make the old tip an
+  ancestor of the task branch only through a replace ref: both automatic
+  pruning and overlapping legacy reclaim refuse; a raw-ancestor control is
+  removed.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -573,7 +583,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   then enable the limit and fire: the `already_reclaimed` candidate and its
   run are pruned. Repeat after an enabled checkout-only reclaim. A `deleted`
   inventory row whose directory still exists, and one in a foreign home,
-  keep task and run.
+  keep task and run. With the checkout gone but a leftover or unreadable
+  Git admin entry for it, a legacy row without a recorded admin basename
+  keeps task and run and the entry is untouched; the fully absent control
+  is pruned.
   For the `filtered` preview, assert skip dispositions for a live sibling
   outside the displayed IDs and the group snapshot's IDs and generation.
   Through the production preview and dispatcher, a sole scheduled retry and
@@ -588,7 +601,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   cancelled or deleted. Repeat without a client refresh for task deletion,
   primary-session deletion, a retry promotion and a plugin receipt failure:
   when the status writer wins, no claim is recorded and nothing is torn
-  down.
+  down. Move the primary session Running → Cancelled → Running through the
+  production state writers while a filtered preview is frozen, on separate
+  PostgreSQL connections: the old claim is stale with zero effects.
+  In a two-attempt timeline group, commit the first deletion and make the
+  second a definitive refusal: the group ends `partial` with the exact
+  committed effects, the gate is released, the refused attempt keeps its
+  dedup key, and replay with the same logical ID repeats nothing.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.

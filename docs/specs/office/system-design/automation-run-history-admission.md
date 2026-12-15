@@ -152,6 +152,12 @@ operation ID bound to its claim. After an uncertain reply the editor reads
 that operation's state rather than resending; an unknown ID is resolved
 with a scoped `not_admitted` tombstone under the writer fence, as for the
 unscoped reset, and a destructive request is never resent as a new claim.
+A group claim that commits one attempt's deletion and then meets a
+definitive refusal ends in an immutable terminal `partial` result listing
+the exact committed effects. Once issued effects settle it releases the
+group gate; refused and unattempted rows keep their dedup keys and
+ownership. Replay with the same logical ID returns that result and
+repeats nothing.
 
 A per-run call of an Attempts-view filtered delete carries an
 `attempt_only` scope. The ordinary per-run delete cancels the whole retry
@@ -200,9 +206,12 @@ displayed status (`runObservedStatusSQL`) bumps it in its own transaction:
 run terminal writers (`MarkRunTerminal`, `MarkRunTerminalByBinding`), retry
 promotion and cancellation (`retry_claim.go`, retry controls), plugin
 receipt failure (`plugin_webhook_worker.go`), task archive, cancellation
-and deletion (`task.go`), session deletion (`session.go`) and
-primary-session switches (`session_primary.go`). Task- and session-side
-writers bump it after their task row, as today. The claim transaction
+and deletion (`task.go`), session deletion (`session.go`),
+primary-session switches (`session_primary.go`), and every writer of the
+primary session's state, which decides Cancelled: state and CAS updates
+(`session.go`), terminal transitions through `managed_deletion_session.go`
+and bulk stop and resume. Task- and session-side writers bump it after
+their task row, as today, in the task-then-run order. The claim transaction
 compares the request's version with `status_revision` and inserts the
 claim with a conditional update on that row, taking it `FOR UPDATE
 NOWAIT`; a mismatch is stale, contention returns retryable busy, and no SQL
@@ -401,6 +410,16 @@ any effect. The earlier service-level access check stays, but it never
 authorizes a destructive claim on its own. A claim admitted before a
 revocation may still reconcile and resume after restart; a request
 admitted after it persists no claim and starts nothing.
+
+Explicit retention policy writes use the same fence, because enabling the
+limit authorizes later unattended deletion. An update or create that
+changes `run_history_limit` re-resolves the caller's current workspace
+update authorization on the writer: take the automation row, then
+`access_generation` `FOR SHARE NOWAIT`, and hold it through the policy,
+actor and revision commit. Authority is resolved before any policy
+conflict details are returned. A revocation that commits first makes the
+write fail with no change; a policy committed before the revocation stays
+valid for unprotected rows.
 
 ## Parent deletion
 

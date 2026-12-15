@@ -258,7 +258,9 @@ verdict. It is separate from the preservation status projection:
   (`workspace_adoption_metadata.go`) already does for adoption. Refuse a
   partial clone: `extensions.partialClone`, any `remote.*.promisor`, or a
   `.promisor` pack. Audit commands also set `GIT_NO_LAZY_FETCH=1`, so a
-  missing object fails instead of being fetched. Unreadable object
+  missing object fails instead of being fetched, and
+  `GIT_NO_REPLACE_OBJECTS=1`, so a replace ref cannot change identity,
+  content or ancestry (as `changes/git_history.go` already does). Unreadable object
   configuration fails closed. Production materialization can create such a
   clone (`repoclone/clone.go` uses `--filter=blob:none` on some remotes, for
   example GitLab without a token or SSH without HTTPS auth). Those Worktrees
@@ -296,7 +298,8 @@ verdict. It is separate from the preservation status projection:
   checkout with a symbolic HEAD, but its old tip can survive only through a
   standalone per-worktree ref in the admin directory (`ORIG_HEAD`,
   `AUTO_MERGE`) outside `refs/*`. Read every such file callback-free. Each
-  commit it names must be reachable, checked callback-free, from the
+  exact commit it names must be reachable in the raw object graph, checked
+  callback-free and without replacement objects, from the
   candidate's own verified task branch, which retention keeps and Kandev
   fetches never prune. Any other ref, including a local tag or another
   branch that a pruning fetch or maintenance could remove, is not a witness.
@@ -501,8 +504,15 @@ run and a `deleted` inventory row, which alone does not prove the bytes are
 gone. Before commit such a candidate gets an `already_reclaimed`
 disposition. An exact completed retention reclaim checkpoint is reused when
 one exists. Otherwise, on a verified placement, require authoritative
-absence: no entry at the checkout name under the pinned parent, no admin
-entry for its worktree ID, and no registration naming the checkout path.
+absence: no entry at the checkout name under the pinned parent, and no
+registration naming the checkout path. Git names the admin entry
+independently of Kandev's worktree ID (`manager_lifecycle.go`), so new
+placements persist the verified Git admin basename and incarnation. With
+one recorded, require that entry absent. Without one (legacy rows), audit
+every entry under `<common-git-dir>/worktrees` pinned under the common Git
+fence: each must be provably another live registration; one that names the
+original checkout, or is unreadable or ambiguous, prevents the absence
+verdict. This path never repairs or deletes such an entry.
 Any remaining parent root and other resources are audited under the normal
 rules. A present replacement, a foreign home or an ambiguous placement
 fails closed and keeps the task and run.
