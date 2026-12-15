@@ -311,7 +311,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   stays reachable across a production refresh. Make the old tip an
   ancestor of the task branch only through a replace ref: both automatic
   pruning and overlapping legacy reclaim refuse; a raw-ancestor control is
-  removed.
+  removed. After checkout removal, block the job before the admin move,
+  let an admitted writer on the enclosing repository rewind only the task
+  branch so the checkout HEAD and `ORIG_HEAD` commits are no longer on it,
+  then resume: the admin entry is kept. A fast-forward control that keeps
+  those commits completes.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -607,7 +611,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   In a two-attempt timeline group, commit the first deletion and make the
   second a definitive refusal: the group ends `partial` with the exact
   committed effects, the gate is released, the refused attempt keeps its
-  dedup key, and replay with the same logical ID repeats nothing.
+  dedup key, and replay with the same logical ID repeats nothing. Let a
+  group revoke a scheduled retry, then have the first teardown definitively
+  refuse with zero runs removed: it still ends `partial`, the gate is
+  released, and replay neither repeats the revocation nor restores the
+  pre-cancellation projection.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.

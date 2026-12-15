@@ -405,7 +405,12 @@ on the cleanup job with separate checkout and admin-directory identities:
    any other checkout fails closed; the removed checkout need not exist for
    the comparison), a lock carrying this operation ID, no
    unfinished-operation state and mount confinement before retrying the
-   rename or adopting an interrupted one; an interrupted rename is
+   rename or adopting an interrupted one. Also confirm, from the pinned
+   common Git directory, that the persisted checkout HEAD and every audited
+   recovery commit are still raw-reachable from the retained task branch,
+   since a declared writer may have moved that branch while the fence was
+   released; otherwise keep the admin entry. This holds on first entry and
+   in recovery, for both dispositions. An interrupted rename is
    reconciled as in phase 2 without
    assuming any child was deleted. After the checkpoint, resume on the
    moved directory by incarnation and mount checks only, still holding the

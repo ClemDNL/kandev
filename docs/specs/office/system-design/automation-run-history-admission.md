@@ -152,9 +152,11 @@ operation ID bound to its claim. After an uncertain reply the editor reads
 that operation's state rather than resending; an unknown ID is resolved
 with a scoped `not_admitted` tombstone under the writer fence, as for the
 unscoped reset, and a destructive request is never resent as a new claim.
-A group claim that commits one attempt's deletion and then meets a
-definitive refusal ends in an immutable terminal `partial` result listing
-the exact committed effects. Once issued effects settle it releases the
+A group claim ends in an immutable terminal `partial` result when any
+effect committed or was authoritatively confirmed (a stop, a retry or
+outbox revocation, or a teardown) and a later step then meets a definitive
+refusal, even if no run row was removed. The result lists exactly which
+effects completed. Once every issued effect is resolved it releases the
 group gate; refused and unattempted rows keep their dedup keys and
 ownership. Replay with the same logical ID returns that result and
 repeats nothing.

@@ -79,3 +79,10 @@ in-flight or already merged cards survive is decided by event sequence,
 not by arrival after fetch start: a card inserted by an event at or below
 the new watermark and absent from the snapshot is evicted, while a card
 from a later event is kept.
+
+Task-route and boot hydration (`session-page-state.ts`,
+`task-detail-route.tsx`, `state-hydrator.tsx`, `state/hydration/hydrator.ts`)
+is a board writer too. It applies the same ordering: a retired task ID, or
+a row at or below the current complete-scope watermark and absent from
+that snapshot, is not inserted, and a partial hydration payload never
+advances a watermark.
