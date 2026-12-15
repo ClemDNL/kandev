@@ -126,7 +126,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   gets a per-run request and the group one group request carrying the
   preview's IDs and generation. In Attempts, put a live sibling outside the
   loaded page: the preview's skip count includes it and the surviving work
-  is unchanged. Each request carries the selected status and the selecting
+  is unchanged. Filter Scheduled with a sole scheduled retry, and with two
+  displayed attempts of one live group: the dialog counts them as skipped,
+  points to the retry timeline and sends no request for them. Each request
+  carries the selected status and the selecting
   row's version from the preview; a stale-row rejection shows an error and
   refreshes, without retrying the delete.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending

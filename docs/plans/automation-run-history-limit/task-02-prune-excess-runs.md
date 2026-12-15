@@ -280,6 +280,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Stop after the admin directory's children are removed but before its root
   unlink: restart identifies the moved admin directory by its extended
   attribute and completes; a replacement at that boundary is refused.
+  Pause after the first admin unlink: a managed writer on the enclosing
+  repository cannot enter the moved name, and recovery completes despite
+  the digest change the job itself caused. A job blocked before the admin
+  `moved` checkpoint still requires the digest on resume.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -523,6 +527,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   keep task and run.
   For the `filtered` preview, assert skip dispositions for a live sibling
   outside the displayed IDs and the group snapshot's IDs and generation.
+  Through the production preview and dispatcher, a sole scheduled retry and
+  a fully displayed live group are both skipped in Attempts, the preview
+  counts match the writer's decisions, and no group state changes.
   Through the production dispatcher with no client refresh, let a confirmed
   Running target finish as Succeeded with unchanged IDs and generation: no
   stop, retry cancellation, task delete or run delete happens for it.

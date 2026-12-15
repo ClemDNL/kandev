@@ -100,9 +100,12 @@ intact. New writers with such a root are refused while the fence is held,
 and a long-lived shell or process holds its admission for its lifetime.
 The final verdict also records a digest of the admin entry's per-worktree
 state: HEAD, index bytes, worktree-local refs, `info/` files and
-unfinished-operation state. A job that blocks releases the fence;
-resuming retakes it and requires the digest to match, otherwise the admin
-entry is kept.
+unfinished-operation state. A job that blocks before the admin `moved`
+checkpoint (phase 4) releases the fence; resuming retakes it and requires
+the digest to match, otherwise the admin entry is kept. From that
+checkpoint on, the digest no longer applies, because removal itself
+changes those files. The fence stays held, across restart and blocked
+attempts, until the moved admin directory is gone.
 
 ## Independent checkouts
 
@@ -356,14 +359,18 @@ on the cleanup job with separate checkout and admin-directory identities:
    area to an operation-specific directory under the common Git directory
    (for example `kandev-retention/<operation-id>`) with the same intent and
    no-replace rename as phase 2. Git no longer sees it as a registration,
-   so no prune can act on it. Then recursively remove it. Phase-4 recovery
-   has its own verdict, because no checkout remains to audit: require the
+   so no prune can act on it. Persist the admin `moved` checkpoint after
+   verifying the destination and before the first unlink; then recursively
+   remove it. Phase-4 recovery has its own verdict, because no checkout
+   remains to audit. Before the admin `moved` checkpoint, require the
    durable checkout-removal checkpoint, the admin-entry fence and a
    matching digest, then, under the common Git fence, verify the original
    admin incarnation, a lock carrying this operation ID, no
    unfinished-operation state and mount confinement before retrying the
-   rename. Otherwise accept only an already-moved admin directory of the
-   same incarnation. Never adopt a foreign lock, never query checkout
+   rename; an interrupted rename is reconciled as in phase 2 without
+   assuming any child was deleted. After the checkpoint, resume on the
+   moved directory by incarnation and mount checks only, still holding the
+   admin-entry fence. Never adopt a foreign lock, never query checkout
    status in this phase, and never run repository-wide `git worktree prune`;
    unrelated stale or temporarily unavailable registrations stay.
 5. **Refs untouched.** Retention writes no refs: no branch deletion and no

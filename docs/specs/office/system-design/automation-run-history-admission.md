@@ -168,10 +168,13 @@ only on the confirmed attempts.
 
 Opening a status-filtered delete dialog calls `automation.runs.reset_preview`
 with purpose `filtered`, the view and the exact displayed run IDs. After
-authorizing them, one writer-consistent snapshot returns, per ID, whether
-it is deletable or skipped because its retry group has live work outside
-the displayed IDs (including siblings outside the loaded page), and for
-timeline groups the full attempt IDs and generation. It also returns the
+authorizing them, one writer-consistent snapshot evaluates each ID with the
+same eligibility predicate the writer uses at admission. In Attempts, an
+attempt whose deletion would need any group, generation, launch or outbox
+change is skipped, including a sole scheduled retry or several displayed
+attempts of one live group, and the dialog points to timeline group
+deletion. The snapshot also returns, for timeline groups, the full attempt
+IDs and generation. It also returns the
 selected status and each selecting row's status projection version,
 including task-derived archive and cancel state. The dialog shows those
 counts and freezes the snapshot. Each destructive request carries the
