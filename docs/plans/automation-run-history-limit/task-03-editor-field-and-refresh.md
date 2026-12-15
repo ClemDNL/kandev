@@ -147,7 +147,9 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   the deleted row neither reappears nor is resent. A single groupless
   request that ends `partial` (stopped, then refused) with a failed first
   refresh and no notification keeps the stale path and never restores the
-  pre-stop row.
+  pre-stop row. A versioned reset that ends in a zero-row `partial`, with a
+  failed first browser read, keeps controls disabled until a history read
+  applies.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending
   until an authoritative current board read for that workspace applies, with
   bounded retry while it is shown and scope/generation checks on completion

@@ -81,7 +81,8 @@ per-row delete buttons, so its scope is easy to misread.
 - The delete-all control is hidden when the active view shows no runs.
 - A failed delete-all keeps the existing failure behavior: an error toast,
   then the store reverts to the server's run list (or to the pre-delete
-  snapshot when the recovery refresh also fails).
+  snapshot when the recovery refresh also fails). A `partial` result never
+  restores the pre-delete snapshot; see AC .8.
 
 ## Scenarios
 

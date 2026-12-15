@@ -350,7 +350,20 @@ placement and the canonical common Git directory for phases 1–2 and 4
 below, but not across recursive removal. The same fence must also be taken by
 repository refresh (`repository_fetch.go` `fetch --all --prune`), worktree
 add and recovery, every Kandev `git worktree prune` caller, and ordinary
-cleanup. Before the move, lock the registration with
+cleanup.
+
+Phase 4 records each kept task branch durably against its common Git
+directory. From then on, every Kandev-issued command that can write refs
+there (repository refresh, clone refresh in `repoclone/clone.go`, scoped
+fetch, and agentctl fetch and pull through `GitOperator.Pull`) takes the
+common Git fence and, under it, reads its own effective fetch refspecs and
+refmap in its execution context with the callback-free reader. If any
+destination can match `refs/heads/*`, it fails closed with a retryable
+configuration error and writes no ref. This holds after removal for as
+long as the kept record exists, so a later config change cannot let a
+managed fetch prune or overwrite the kept branch. Git commands that agents
+or users run themselves are process writes, outside the guarantee as
+stated in Supported boundary. Before the move, lock the registration with
 `git worktree lock --reason kandev-retention:<operation-id>` so that a
 sibling's prune cannot retire the pending admin directory across the
 phase gap or a restart. Git refuses to lock an already locked registration,
@@ -417,9 +430,9 @@ on the cleanup job with separate checkout and admin-directory identities:
    released; otherwise keep the admin entry. Re-run the fetch refspec,
    `mirror` and conditional-include verdict of the cleanliness check too,
    since such a writer may also have changed common Git config; any
-   destination that can match `refs/heads/*` keeps the admin entry. This
-   is the last irreversible step; a config change after it affects every
-   branch alike and is outside retention. These checks hold on first entry
+   destination that can match `refs/heads/*` keeps the admin entry. After
+   removal, the managed-fetch rule in Shared Git directory keeps protecting
+   the kept branch. These checks hold on first entry
    and in recovery, for both dispositions. An interrupted rename is
    reconciled as in phase 2 without
    assuming any child was deleted. After the checkpoint, resume on the

@@ -400,7 +400,8 @@ Both `ListRetryHistory` and `ListWorkspaceRetryHistory` page only groups
 with retained attempts. Derive the scoped visible group IDs from retained
 retry-run rows, with indexes on the run scope/group association as needed.
 Use that same relation for page selection and high-water so empty terminal
-groups do not consume slots or issue per-group reads. Keep tombstones needed
+groups do not consume slots or issue per-group reads. Read the page, its
+attempts and the high-water in one read snapshot. Keep tombstones needed
 for replay even when not visible. Preserve the existing group ordering and
 cursor encoding for retained groups.
 

@@ -94,7 +94,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   binding and a terminal run whose task has a newly admitted turn survive.
   On both engines, assert retry history page/cursor/high-water with many
   attempt-less terminal groups and a bounded retained run set; no group
-  hydration for empty groups and no deletion of replay tombstones.
+  hydration for empty groups and no deletion of replay tombstones. On both
+  history endpoints, prune a group's last attempt between group selection
+  and attempt loading: the envelope is consistent and its cursor still
+  reaches a retained-group control.
   For regular and retry admission on independent stores, pause after a negative
   precheck, commit a winner and prune its held key to a receipt, then resume
   the loser. Assert normal duplicate response, one dispatch and skip audit.
@@ -227,7 +230,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Drop a legacy wake and restart: the durable request is drained and the
   checkout reclaimed. Delete the finalizing run before the owner runs, and
   give the task a newer reference from another automation: the request
-  still reclaims under the settling automation only.
+  still reclaims under the settling automation only. Share one idle
+  checkout between automation A (limit off) and B (limit on): A's sweep
+  uses the retention disposition, and enabling B during A's reserved
+  removal, in both orders, never lets the legacy path run; dirty bytes and a
+  cleanup-script canary stay untouched. An unshared off-mode checkout keeps
+  legacy behavior.
   Reject mismatched coordination configuration and preserve a peer-private
   aged-out checkout plus a same-path custodian checkout.
   Exercise SSH-only targets: clean with opt-in on/off or unknown, known
@@ -319,7 +327,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   those commits completes. In the same blocked interval, have that writer
   change only the common `remote.*.fetch` mapping to cover `refs/heads/*`,
   then resume and run the production refresh: the admin entry and the
-  commit stay; a remote-tracking-only control completes.
+  commit stay; a remote-tracking-only control completes. After phase 4,
+  give a sibling Worktree a per-worktree refmap that writes `refs/heads/*`
+  and run a real agentctl Pull there, and a repository and clone refresh:
+  each fails closed with a configuration error and the kept branch still
+  reaches its original tip; a remote-tracking-only Pull control succeeds.
   Restore a quarantined directory into the vacated original checkout name
   after the move, in both acquisition orders: the losing restore changes
   neither files nor quarantine state.
@@ -617,7 +629,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   PostgreSQL connections: the old claim is stale with zero effects. Do the
   same for a Triggered → Task Created bind between preview and claim (still
   Running) and an Archived → unarchived → Archived sequence: both old
-  confirmations produce no stop, cancellation, teardown or delete.
+  confirmations produce no stop, cancellation, teardown or delete. Repeat,
+  pausing after validation, for managed delivery settlement, pre-bind task
+  publication with no status change, and retry launch reservation: when the
+  writer wins, no claim is recorded and nothing is issued.
   In a two-attempt timeline group, commit the first deletion and make the
   second a definitive refusal: the group ends `partial` with the exact
   committed effects, the gate is released, the refused attempt keeps its
@@ -627,7 +642,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   released, and replay neither repeats the revocation nor restores the
   pre-cancellation projection. A one-row filtered delete that stops a
   Running groupless run and then hits a definitive teardown refusal also
-  ends `partial` with zero rows removed.
+  ends `partial` with zero rows removed. A versioned unscoped reset that
+  stops or revokes first and then has its first teardown refused ends in an
+  immutable zero-row `partial`: no row or restorable work disappears,
+  replay repeats nothing, and refused rows keep their dedup keys.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.

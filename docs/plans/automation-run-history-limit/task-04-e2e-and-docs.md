@@ -104,7 +104,10 @@ document the setting in the public automation guide.
   declared source counts as such a write. A recovery-adopted checkout that
   is its own source clone is never removed by pruning, and keeps its task.
   A Worktree from a partial clone (for example a GitLab remote without a
-  token, or SSH without HTTPS auth) keeps its files, task and run.
+  token, or SSH without HTTPS auth) keeps its files, task and run. Once
+  pruning kept a branch in a repository, a Kandev fetch or pull there fails
+  with a configuration error if the fetch settings could overwrite local
+  branches.
 - Document that, with shared retention on PostgreSQL, Worktrees created
   before the upgrade are kept rather than pruned; that pruned Kanban cards
   and open task views close; and that a folder another task attached inside

@@ -205,15 +205,20 @@ timeline group it validates the matching row, then allows the confirmed
 other-status siblings.
 
 That revalidation and the delete-claim insert are one linearization point.
-Each run carries a `status_revision`. Every writer of any input of the
-displayed status (`runObservedStatusSQL`) bumps it in its own transaction:
+Each run carries a `status_revision`. It covers both the displayed status
+and the effect target (task, session, turn, launch or delivery identity).
+Every writer of any input of the displayed status (`runObservedStatusSQL`)
+or of that target identity bumps it in its own transaction:
 run terminal writers (`MarkRunTerminal`, `MarkRunTerminalByBinding`), retry
 promotion and cancellation (`retry_claim.go`, retry controls), plugin
 receipt failure (`plugin_webhook_worker.go`), task archive, cancellation
 and deletion (`task.go`), session deletion (`session.go`),
 primary-session switches (`session_primary.go`), ordinary binding and
 adoption (`Store.BindRun`, which sets `task_id` and `task_created`),
-scoped and ordinary unarchive (`task.go`), and every writer of the
+scoped and ordinary unarchive (`task.go`), managed delivery and
+observation settlement (`UpdateManagedRunDelivery`,
+`UpdateManagedRunObservation`), pre-bind task publication (`BindRunTask`)
+and retry launch reservation (`reserveRetryLaunchTuple`), and every writer of the
 primary session's state, which decides Cancelled: state and CAS updates
 (`session.go`), terminal transitions through `managed_deletion_session.go`
 and bulk stop and resume. Task- and session-side writers bump it after
@@ -325,16 +330,18 @@ unfencing an incomplete reset. Do not hold SQL locks across I/O.
 A definitive refusal of a later task deletion after an earlier effect
 committed is not an unknown outcome. Once every issued effect has settled,
 finalize the reset as terminal `partial`, even when the committed effects
-were only stops or revocations and zero rows were deleted. Rows already
-deleted stay
-deleted. Refused and unattempted rows keep their dedup keys, authority and
-cleanup references. Persist that result and reopen admission in one
-transaction. Only genuinely unknown provider outcomes keep the gate
+were only stops or revocations and zero rows were deleted. The `partial`
+final transaction reconciles only proven completed effects: rows already
+deleted stay deleted, refused and unattempted rows keep their dedup keys,
+authority and cleanup references, and receipts are cleared only if that
+clear itself committed, as the result records. Persist that result and
+reopen admission in one transaction. Only genuinely unknown provider outcomes keep the gate
 fenced. A replayed logical ID returns the stored `partial` result and
 repeats no deletion.
 
-The final transaction removes only the admitted cohort and authorized
-receipts, settles the reset operation, and releases the gate together.
+The `succeeded` final transaction removes only the admitted cohort and
+authorized receipts, settles the reset operation, and releases the gate
+together.
 The new client uses the versioned unscoped `automation.runs.reset_history`
 action with a logical operation ID and the opaque history revision shown at
 confirmation. The revision is never taken from a list page or merged
@@ -370,7 +377,8 @@ rather than reporting false success.
 
 The versioned action returns `{operation_id, state}` with `pending` distinct
 from terminal `succeeded`, `partial` or `aborted` (safe error details). On
-`partial` some runs are already deleted, so the editor shows an error toast
+`partial` some effects already happened, even if no run was deleted, so the
+editor shows an error toast
 and marks the list stale. It never restores the pre-delete snapshot and
 never treats its optimistic clear as authoritative. A scoped invalidation
 stays pending until an authoritative history read is accepted, with bounded
@@ -383,8 +391,9 @@ rejects a late original frame; no cleanup starts during this resolution.
 After `not_admitted` or a stale revision conflict, refresh and require a new
 explicit confirmation. The editor holds its mutation slot through bounded
 status polling. On timeout/disconnect retain the ID and unresolved state,
-then resume the same read on reconnect or remount. At terminal outcome
-refresh authoritative history once and release the slot. Do not rely on run
+then resume the same read on reconnect or remount. At `succeeded` refresh
+authoritative history once and release the slot; at `partial` release it
+only after an authoritative read applies. Do not rely on run
 events to show completion.
 
 ## Protected prune authorization

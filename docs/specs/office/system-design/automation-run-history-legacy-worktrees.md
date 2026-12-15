@@ -43,18 +43,23 @@ legacy removal keeps its current behavior.
 ## Legacy reclaim ordering
 
 The disposition must not depend on timing between a legacy removal and an
-enable from a peer. Every legacy removal of an automation-run checkout first
-records a durable reservation through the task-row admission barrier. It
-takes the task row, then the automation row with `FOR UPDATE NOWAIT` as
-pruning does; contention defers it to the existing reclaim queue. The
-reservation records the disposition chosen from the policy read under that
-lock: `legacy` when the limit is off, retention when on. A policy update
-that enables the limit checks for unsettled `legacy` reservations of the
-automation under the same automation row lock and returns retryable
-`retention_busy` while any exists. An enable that commits first forces the
-retention disposition. Each reservation settles when its removal completes
-or aborts; restart reconciles it under cleanup custody. Count and ranking
-are unchanged.
+enable from a peer, nor on which automation's sweep selected the checkout.
+Every legacy removal of an automation-run checkout first records a durable
+reservation through the task-row admission barrier. The settling
+automation stays the ranking key, but the reservation resolves every
+automation with a durable reference to the physical target (bound runs,
+continuations and retry operations). It takes the task row, then those
+automation rows in stable ID order with `FOR UPDATE NOWAIT` as pruning
+does; contention defers it to the existing reclaim queue. It records
+retention if any of those automations has the limit on, `legacy` only when
+all are off, and keeps the target when ownership is ambiguous. A policy
+update that enables the limit checks, under its automation row lock, for
+unsettled `legacy` reservations on any footprint its runs reference, and
+returns retryable `retention_busy` while any exists. A late binding to a
+reserved footprint takes the same fence. An enable that commits first
+forces the retention disposition. Each reservation settles when its
+removal completes or aborts; restart reconciles it under cleanup custody.
+Count and ranking are unchanged.
 
 ## Upgraded inventory
 
