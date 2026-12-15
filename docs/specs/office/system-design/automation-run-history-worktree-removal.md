@@ -368,18 +368,30 @@ repository refresh (`repository_fetch.go` `fetch --all --prune`), worktree
 add and recovery, every Kandev `git worktree prune` caller, and ordinary
 cleanup.
 
-Phase 4 records each kept task branch durably against its common Git
-directory. From then on, every Kandev-issued command that can write refs
-there (repository refresh, clone refresh in `repoclone/clone.go`, scoped
-fetch, and agentctl fetch and pull through `GitOperator.Pull`) takes the
-common Git fence and, under it, reads its own effective fetch refspecs and
-refmap in its execution context with the callback-free reader. If any
-destination can match `refs/heads/*`, it fails closed with a retryable
-configuration error and writes no ref. This holds after removal for as
-long as the kept record exists, so a later config change cannot let a
-managed fetch prune or overwrite the kept branch. Git commands that agents
-or users run themselves are process writes, outside the guarantee as
-stated in Supported boundary. Before the move, lock the registration with
+`git worktree lock` protects the registration, not the branch ref. Before
+the first checkout move, under the common Git fence, the job publishes a
+durable protected-ref record for the task branch and its audited tips. It
+is honored while the job is blocked and after restart, for both
+dispositions, and phase 4 turns it into a kept record. While either record
+exists, every Kandev-issued command that can write refs in that common Git
+directory (repository refresh, clone refresh in `repoclone/clone.go`,
+scoped fetch, the Worktree manager's named-branch fetch, and agentctl fetch
+and pull through `GitOperator.Pull`) takes the common Git fence and, under
+it, resolves its effective destination set: configured fetch refspecs and
+refmap read callback-free in its execution context, plus the exact
+refspecs on its command line. If a destination could prune or overwrite a
+protected branch (a pattern that matches it, or an exact destination equal
+to it), the command fails closed with a retryable configuration error and
+writes no ref; other destinations, such as an explicit `<b>:<b>` fetch of
+an unrelated branch, proceed. A later config change therefore cannot let a
+managed fetch prune or overwrite a protected branch.
+
+During removal, Git run in a Kandev shell or process for a linked
+workspace is a declared writer like any other write and is fenced by that
+shell's or process's admission, whoever typed the command; Git in an
+unlinked process is outside the guarantee. After cleanup settles, the
+fetch rule above covers Kandev-issued Git only and is not permanent write
+isolation. Before the move, lock the registration with
 `git worktree lock --reason kandev-retention:<operation-id>` so that a
 sibling's prune cannot retire the pending admin directory across the
 phase gap or a restart. Git refuses to lock an already locked registration,

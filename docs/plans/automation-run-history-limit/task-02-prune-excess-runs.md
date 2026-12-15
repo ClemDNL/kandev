@@ -326,12 +326,16 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   then resume: the admin entry is kept. A fast-forward control that keeps
   those commits completes. In the same blocked interval, have that writer
   change only the common `remote.*.fetch` mapping to cover `refs/heads/*`,
-  then resume and run the production refresh: the admin entry and the
-  commit stay; a remote-tracking-only control completes. After phase 4,
-  give a sibling Worktree a per-worktree refmap that writes `refs/heads/*`
-  and run a real agentctl Pull there, and a repository and clone refresh:
-  each fails closed with a configuration error and the kept branch still
-  reaches its original tip; a remote-tracking-only Pull control succeeds.
+  then run the production refresh while blocked and again after restart:
+  the protected-ref record rejects it before it touches the task branch,
+  and the admin entry and the commit stay; a remote-tracking-only control
+  completes. After phase 4, give a sibling Worktree a per-worktree refmap
+  that writes `refs/heads/*` and run a real agentctl Pull there, and a
+  repository and clone refresh: each fails closed with a configuration
+  error and the kept branch still reaches its original tip; a
+  remote-tracking-only Pull control succeeds. After pruning, a real
+  `PullBeforeWorktree` create and recreate of an unrelated named branch
+  through its explicit `<branch>:<branch>` fetch succeeds.
   Restore a quarantined directory into the vacated original checkout name
   after the move, in both acquisition orders: the losing restore changes
   neither files nor quarantine state. Race a normal and a forced
@@ -378,7 +382,7 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   refuses before commit, nothing is fetched, and objects, task and run stay.
   Give a Local task the enclosing source repository as its workspace. Pause
   after the final verdict and between the checkout and admin phases, and
-  race a managed shell and a write that changes the candidate's index or
+  race a managed shell running Git and a write that changes the candidate's index or
   adds a worktree-local ref: writer-first keeps the candidate before commit
   or holds the job with bytes intact, and retention-first refuses the
   writer. After restart and on a blocked-then-resumed job, a changed admin
@@ -640,7 +644,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   confirmations produce no stop, cancellation, teardown or delete. Repeat,
   pausing after validation, for managed delivery settlement, pre-bind task
   publication with no status change, and retry launch reservation: when the
-  writer wins, no claim is recorded and nothing is issued.
+  writer wins, no claim is recorded and nothing is issued. For a timeline
+  group, leave the selecting row unchanged and change only a sibling's task
+  or primary-session projection, with attempt IDs and generation unchanged:
+  the group claim is rejected before any stop, revocation or teardown.
   In a two-attempt timeline group, commit the first deletion and make the
   second a definitive refusal: the group ends `partial` with the exact
   committed effects, the gate is released, the refused attempt keeps its

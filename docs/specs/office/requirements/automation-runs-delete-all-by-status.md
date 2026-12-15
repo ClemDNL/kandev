@@ -123,5 +123,7 @@ per-row delete buttons, so its scope is easy to misread.
   retry group are deleted one by one, and each retry-timeline group as one
   confirmed group. A timeline group with attempts outside the loaded
   window is skipped and counted, never deleted.
-- No change to the per-run delete button, the status filter chips, or the
+- No visible change to the per-run delete button (its new client call uses
+  the same operation-ID settlement as a filtered item), the status filter
+  chips, or the
   workspace-wide runs feed (detail rail/drawer).

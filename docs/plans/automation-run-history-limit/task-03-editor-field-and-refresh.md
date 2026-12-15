@@ -154,7 +154,13 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   refresh and no notification keeps the stale path and never restores the
   pre-stop row. A versioned reset that ends in a zero-row `partial`, with a
   failed first browser read, keeps controls disabled until a history read
-  applies.
+  applies. A reset that ends `succeeded`, with a failed first post-result
+  read and a later read containing a new terminal run, keeps controls and
+  the receipt reset unavailable until that read applies, with no
+  notification, reconnect or second reset. Through the actual per-row
+  delete control, lose a committed reply, and separately stop then refuse,
+  each with a failed first refresh: the control settles by operation ID and
+  neither the deleted row nor an unchanged Running row becomes actionable.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending
   until an authoritative current board read for that workspace applies, with
   bounded retry while it is shown and scope/generation checks on completion

@@ -147,8 +147,11 @@ unsettled, and rechecks the confirmed revision before its first effect.
 The claim settles in the transaction that removes the run row or records a
 refusal. Restart recovery by owner token completes the recorded effects, or
 releases a claim that issued none. Pruning skips a run with an unsettled
-delete claim. A filtered item or group request carries a client logical
-operation ID bound to its claim. After an uncertain reply the editor reads
+delete claim. A per-row, filtered item or group request from the new
+client carries a client logical operation ID bound to its claim; the
+per-row control looks unchanged but uses this path. The unkeyed
+one-shot `automation.run.delete` stays for older callers and is not safe
+to retry. After an uncertain reply the editor reads
 that operation's state rather than resending; an unknown ID is resolved
 with a scoped `not_admitted` tombstone under the writer fence, as for the
 unscoped reset, and a destructive request is never resent as a new claim.
@@ -175,7 +178,11 @@ retry group, carrying the frozen attempt IDs and the group generation from
 the filtered preview below; a shown row without a retry group gets an exact
 per-run request. The writer admits a group request once, under the
 automation fence and before any stop: a group whose current attempts or
-generation differ is rejected as stale with no effects. Otherwise it
+generation differ is rejected as stale with no effects. The request also
+carries the preview's `status_revision` for every attempt in the group,
+and the claim compares that whole vector at the same linearization point,
+so a sibling whose task, session or launch target changed rejects the
+claim before any stop, revocation or teardown. Otherwise it
 records a group delete claim that keeps new attempts and launch admission
 out of that group until the claim settles, so group-wide cancellation acts
 only on the confirmed attempts.
@@ -391,9 +398,11 @@ rejects a late original frame; no cleanup starts during this resolution.
 After `not_admitted` or a stale revision conflict, refresh and require a new
 explicit confirmation. The editor holds its mutation slot through bounded
 status polling. On timeout/disconnect retain the ID and unresolved state,
-then resume the same read on reconnect or remount. At `succeeded` refresh
-authoritative history once and release the slot; at `partial` release it
-only after an authoritative read applies. Do not rely on run
+then resume the same read on reconnect or remount. At any terminal result,
+`succeeded` or `partial`, mark the scoped list invalid, keep destructive
+controls and the receipt reset unavailable, and retry authoritative reads
+with bounded backoff while the scope is shown; release the slot only when
+a post-result read applies, and never reset again. Do not rely on run
 events to show completion.
 
 ## Protected prune authorization
