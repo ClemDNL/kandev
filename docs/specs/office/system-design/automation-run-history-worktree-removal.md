@@ -263,7 +263,14 @@ verdict. It is separate from the preservation status projection:
   and each recovery commit and its tree. A missing, corrupt or unreadable
   object fails closed. This runs before commit and before the checkout
   move, and again for the surviving witnesses before the admin entry is
-  discarded.
+  discarded. A readable object must also survive removal: these reads run
+  with inherited Git routing cleared (`GIT_DIR`, `GIT_COMMON_DIR`,
+  `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`,
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`) and pinned to the audited handles, and
+  a no-follow walk, as in `workspace_adoption_metadata.go`, proves that the
+  real loose and packed object store lies outside every checkout, parent and
+  admin removal root, with no linked object directory. Ambiguous backing
+  fails closed.
 - **Submodules and nested repositories.** Any populated submodule makes the
   checkout ineligible: keep the task and run and log the reason. In a
   linked worktree its Git directory lies under the admin directory, so its

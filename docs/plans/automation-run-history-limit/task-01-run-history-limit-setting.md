@@ -37,6 +37,9 @@ deleted by this task.
   Decode the policy fields presence-aware, with the existing raw-payload
   presence pattern in `handlers.go` (as for `mcp_selection`), so omission
   and explicit `null` differ on create and update.
+  A policy-only update changes only the limit, actor and revision and does
+  not re-resolve untouched execution configuration, such as a managed
+  destination; mixed saves keep their existing validation.
 - Export DTO, `buildExportAutomation`, AC-22 field disposition, and AC-40
   key-order/omission amendment.
 - `automation.retention_preflight`: an authorized, read-only read on the

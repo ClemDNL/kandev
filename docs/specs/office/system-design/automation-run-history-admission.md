@@ -263,6 +263,15 @@ successor turn holds the session, the stop does nothing and the claim
 records no effect for that run; it never falls through to a session-wide
 stop.
 
+Hidden-task teardown is exact in the same way. For single and group
+deletes and the versioned reset, the claim takes the task's teardown
+reservation at the task admission boundary for its enrolled work, either
+before any successor can be admitted or atomically at teardown after
+revalidation. If newer work won, teardown is refused: the task-wide
+cancellation in `DeleteTaskTree` (`cancelDeleteRuns`) never runs for a
+stale target, the run stays as the cleanup owner, and the claim reports a
+no-effect refusal or `partial` according to its earlier effects.
+
 An authenticated, valid HTTP webhook that reaches a busy reset gate receives
 the same retryable 503 with `Retry-After`, regardless of whether it would be
 filtered, duplicate, or new. Serialize that decision with audit recording
@@ -457,6 +466,14 @@ actor and revision commit. Authority is resolved before any policy
 conflict details are returned. A revocation that commits first makes the
 write fail with no change; a policy committed before the revocation stays
 valid for unprotected rows.
+
+A policy-only update (the narrow request with only `run_history_limit` and
+its expected revision) changes only the limit, the policy actor and the
+revision. It enforces current access and legacy-reservation checks but does
+not re-resolve untouched execution configuration, such as a managed
+destination (`service.go`), so a manager can always save Off after a
+destination is detached or revoked. Mixed saves keep their existing
+execution validation.
 
 ## Parent deletion
 

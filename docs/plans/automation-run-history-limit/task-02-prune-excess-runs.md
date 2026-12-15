@@ -275,8 +275,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   finalization, and the job stays blocked. A verified original completes.
   Use an identity-provider fixture that returns the same device and inode
   for two incarnations: a missing or different generation token prevents
-  removal and finalization of both checkout and admin directory. Without a
-  birth time or extended-attribute support, pruning refuses before commit.
+  removal and finalization of both checkout and admin directory. Without
+  extended-attribute support pruning refuses before commit; with no birth
+  time but a valid marker it proceeds, and with a birth time but a missing
+  or unreadable marker it refuses before commit.
   With a birth time present but xattrs unavailable or marker creation
   refused, there is no joint delete, physical effect or committed job.
   Crash right after Git writes the registration lock and before any
@@ -375,6 +377,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   In a normal clone without alternates or promisor packs, make one tracked
   blob unreadable while its working file is intact: preflight refuses for
   automatic pruning and overlapping legacy reclaim; a healthy control is
+  removed. Back a readable witness object only by linked object storage
+  inside the footprint, and separately supply a missing witness through an
+  inherited `GIT_OBJECT_DIRECTORY` override: both refuse before commit for
+  full pruning and checkout-only reclaim; a self-contained clone control is
   removed.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
@@ -689,7 +695,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   finish A and start turn B in the same session from a peer connection
   before the stop effect: B either waits for the admitted stop or runs
   untouched while the claim settles with no effect for A; no session-wide
-  stop hits B.
+  stop hits B. Continue that race through task teardown, in both orders and
+  across recovery after the exact no-op stop: B's transcript and workspace
+  stay, no task-wide cancellation runs, and the claim reports a no-effect
+  refusal or `partial`.
+  Enable the limit on a managed automation, detach or revoke its
+  destination, then save `0` through the real `automation.update` at the
+  current revision: the save succeeds, and an outstanding old-epoch pass
+  commits no deletion afterwards.
   In a two-attempt timeline group, commit the first deletion and make the
   second a definitive refusal: the group ends `partial` with the exact
   committed effects, the gate is released, the refused attempt keeps its
