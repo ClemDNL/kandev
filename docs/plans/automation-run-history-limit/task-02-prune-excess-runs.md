@@ -28,6 +28,7 @@ system_design:
   - ../../specs/office/system-design/automation-run-history-worktree-removal.md
   - ../../specs/office/system-design/automation-run-history-events.md
   - ../../specs/office/system-design/automation-run-history-legacy-worktrees.md
+  - ../../specs/office/system-design/automation-run-history-protected-branches.md
 ---
 
 # Task 02: Prune excess runs
@@ -353,12 +354,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   checkout-only reclaim, recreate the PR Worktree with a fetched snapshot
   that diverges from the kept branch: the branch and its audited tips stay,
   with a typed conflict, including after restart; a snapshot that contains
-  the tips recreates normally. With no checkout registered, run
-  `Pull(rebase=true)` on the kept branch with a diverged upstream and
-  remote-tracking-only refspecs, and an amend and a rename: each returns a
-  typed conflict and the audited tips stay reachable; a fast-forward Pull
-  and an unprotected branch proceed. After a recreate retires the record,
-  a rebase in that checkout proceeds as for any task.
+  the tips recreates normally. With no checkout registered, a Kandev ref
+  update naming the kept branch that does not keep its tip as an ancestor
+  returns a typed conflict and the audited tips stay reachable; a
+  fast-forward update and an unprotected branch proceed. Recreate the
+  checkout through Kandev with every audited tip reachable: the record
+  retires, and a `Pull(rebase=true)` with a diverged upstream in that real
+  attached checkout then proceeds as for any task.
+  Register the Office config clone as a Worktree source and, after
+  retention keeps a branch there, run Office status and pull with a
+  branch-targeting mapping: both are refused without running Git; a
+  remote-tracking-only control works.
   Restore a quarantined directory into the vacated original checkout name
   after the move, in both acquisition orders: the losing restore changes
   neither files nor quarantine state. Race a normal and a forced
@@ -430,8 +436,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   A sparse checkout with unmaterialized skip-worktree paths stays eligible.
   On Windows with native handles, a clean Worktree is removed, while a
   junction in the footprint and a replacement directory at the original
-  name both refuse, and a source swapped after the last identity check stays
-  at its original path with the destination unchanged. Run the Windows cases on a native Windows host and the
+  name both refuse. A source substituted before the final no-delete-sharing
+  open fails the incarnation check with no rename, and a rename of the
+  source attempted while that handle is held gets a sharing denial with no
+  substitution. Run the Windows cases on a native Windows host and the
   macOS no-replace rename, mount and crash-before-checkpoint cases on a
   native macOS host; cross-compilation does not count. On macOS, also
   replace a parent name after the parent is pinned: move and rollback act
@@ -511,7 +519,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   a same-workspace non-creator client receives neither payload. Hold a real
   protected status summary and a review frame until after the joint commit,
   releasing them before and after cleanup retires its metadata: no
-  non-creator receives the frame or the task ID.
+  non-creator receives the frame or the task ID. Do the same with a
+  delayed `session.pending_action_changed` and a task-linked pull request
+  update across a real protected prune: no task or session ID reaches the
+  non-creator, and the browser does not restore stale data.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Repeat with a dirty eleventh terminal checkout
@@ -674,6 +685,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   group, leave the selecting row unchanged and change only a sibling's task
   or primary-session projection, with attempt IDs and generation unchanged:
   the group claim is rejected before any stop, revocation or teardown.
+  Through the production stop path, pause after a claim's turn A matches,
+  finish A and start turn B in the same session from a peer connection
+  before the stop effect: B either waits for the admitted stop or runs
+  untouched while the claim settles with no effect for A; no session-wide
+  stop hits B.
   In a two-attempt timeline group, commit the first deletion and make the
   second a definitive refusal: the group ends `partial` with the exact
   committed effects, the gate is released, the refused attempt keeps its

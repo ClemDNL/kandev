@@ -37,11 +37,14 @@ missing task or run never yields an unprotected audience.
 
 ## Routing stale frames
 
-Ordinary task events captured before the commit (created, updated,
-state-changed) and session-state projections can reach a gateway after it.
-Every workspace fanout path for them (`task_notifications.go`, including
-`session.state_changed` and the `routeTaskProjection` branch for status
-summaries and review events) resolves the exact task incarnation and its
+Ordinary task events captured before the commit can reach a gateway after
+it. Every workspace projection that identifies a task goes through one
+check: lifecycle frames (created, updated, state-changed),
+`session.state_changed`, the `routeTaskProjection` branch for status
+summaries and review events, `session.pending_action_changed`, task-linked
+GitHub pull request and GitLab merge request updates, and per-task option
+frames (`task_notifications.go`). A payload naming several tasks is
+filtered entry by entry. The check resolves the exact task incarnation and its
 effective audience in one authoritative read, with four distinct results:
 `missing`, `protected`, `unprotected` and `error`. Only an affirmative
 live `unprotected` result takes the workspace branch. `missing` drops the

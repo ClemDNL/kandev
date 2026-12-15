@@ -368,49 +368,10 @@ repository refresh (`repository_fetch.go` `fetch --all --prune`), worktree
 add and recovery, every Kandev `git worktree prune` caller, and ordinary
 cleanup.
 
-`git worktree lock` protects the registration, not the branch ref. Before
-the first checkout move, under the common Git fence, the job publishes a
-durable protected-ref record for the task branch and its audited tips. It
-is honored while the job is blocked and after restart, for both
-dispositions, and phase 4 turns it into a kept record. While either record
-exists, every Kandev-issued command that can write refs in that common Git
-directory (repository refresh, clone refresh in `repoclone/clone.go`,
-scoped fetch, the Worktree manager's named-branch fetch, and agentctl fetch
-and pull through `GitOperator.Pull`) takes the common Git fence and, under
-it, resolves its effective destination set: configured fetch refspecs and
-refmap read callback-free in its execution context, plus the exact
-refspecs on its command line. If a destination could prune or overwrite a
-protected branch (a pattern that matches it, or an exact destination equal
-to it), the command fails closed with a retryable configuration error and
-writes no ref; other destinations, such as an explicit `<b>:<b>` fetch of
-an unrelated branch, proceed. A later config change therefore cannot let a
-managed fetch prune or overwrite a protected branch.
-
-Kandev's other built-in ref mutations obey the same record. Worktree
-recreate (`worktree add -B` in `manager_lifecycle.go`, including retries
-and the PR snapshot path) and any branch reset resolve the proposed new tip
-under the common Git fence. A protected branch may move only if every
-audited tip stays raw-reachable from the new tip; otherwise the ref is
-left unchanged and the operation returns a typed conflict.
-
-While no registered checkout holds the branch, local ref effects are
-guarded too, not only fetch destinations: the integration half of a
-managed Pull (`GitOperator.Pull`, including `--rebase`), standalone
-Rebase, Commit with amend and RenameBranch (`agentctl/server/process/git.go`).
-On a protected branch they may run only if the current tip stays an
-ancestor of the result (fast-forward, merge, a new commit); a rebase,
-amend, rename or non-ancestor reset returns a typed conflict. A Kandev
-recreate that re-registers a checkout for the branch with every audited
-tip reachable retires the record: from then on the branch is an ordinary
-task branch with a live checkout, and its owner's later rewrites are not
-retention effects.
-
-During removal, Git run in a Kandev shell or process for a linked
-workspace is a declared writer like any other write and is fenced by that
-shell's or process's admission, whoever typed the command; Git in an
-unlinked process is outside the guarantee. After cleanup settles, the
-fetch rule above covers Kandev-issued Git only and is not permanent write
-isolation. Before the move, lock the registration with
+The task branch stays protected as a durable witness, from before the
+first checkout move until a recreate re-attaches it, as defined in
+[Protected branches](automation-run-history-protected-branches.md); writers
+during removal follow its last section. Before the move, lock the registration with
 `git worktree lock --reason kandev-retention:<operation-id>` so that a
 sibling's prune cannot retire the pending admin directory across the
 phase gap or a restart. Git refuses to lock an already locked registration,
@@ -478,7 +439,7 @@ on the cleanup job with separate checkout and admin-directory identities:
    `mirror` and conditional-include verdict of the cleanliness check too,
    since such a writer may also have changed common Git config; any
    destination that can match `refs/heads/*` keeps the admin entry. After
-   removal, the managed-fetch rule in Shared Git directory keeps protecting
+   removal, the managed-fetch rule in Protected branches keeps protecting
    the kept branch. These checks hold on first entry
    and in recovery, for both dispositions. An interrupted rename is
    reconciled as in phase 2 without
@@ -511,10 +472,14 @@ replaces the mount-table check. Incarnation is the volume serial number and
 128-bit file ID plus the owner's generation token in its own NTFS
 alternate data stream on each directory, created with `CREATE_NEW`; a
 volume without alternate streams refuses before commit.
-Moves rename through the verified source handle opened with `DELETE`
-access (`SetFileInformationByHandle` with `FileRenameInfo`, `ReplaceIfExists`
-false, and the pinned destination parent as `RootDirectory`), never by
-name, with the same intent and recovery. Tests cover a clean success, a
-junction, a replacement directory at the original name, and a source
-swapped after the last identity check: the replacement stays at its
-original path and the destination is unchanged.
+Moves rename through the verified source handle, opened parent-relative
+with `DELETE` access and without `FILE_SHARE_DELETE` so the source cannot
+be renamed or replaced while held; the recorded incarnation is checked on
+that handle, the handle is held through the rename, and a sharing
+violation fails closed. The rename uses `SetFileInformationByHandle` with
+`FileRenameInfo`, `ReplaceIfExists` false and the pinned destination parent
+as `RootDirectory`, never a name, with the same intent and recovery. Tests
+cover a clean success, a junction, a replacement directory at the original
+name, a substitution before that open (incarnation mismatch, no rename)
+and an attempted rename of the source while it is held (sharing denial,
+no substitution).

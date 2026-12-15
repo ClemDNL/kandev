@@ -254,6 +254,15 @@ its settlement before their own teardown, so each run receives one
 effective cancellation and no retry or plugin ledger change happens
 outside an owner token.
 
+Every stop a claim issues is exact. It carries the task, session, turn,
+execution generation and operation token into the lifecycle stop, and is
+consumed at the same admission boundary as a new turn, queue or resume
+(`task_operations.go`), not after a separate pre-check
+(`event_handlers_automation.go`). If the target turn has settled or a
+successor turn holds the session, the stop does nothing and the claim
+records no effect for that run; it never falls through to a session-wide
+stop.
+
 An authenticated, valid HTTP webhook that reaches a busy reset gate receives
 the same retryable 503 with `Retry-After`, regardless of whether it would be
 filtered, duplicate, or new. Serialize that decision with audit recording
