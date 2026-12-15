@@ -95,7 +95,7 @@ It uses the task system's existing cleanup queue without adding a second queue.
   attempting cleanup there. Outside shared retention, keep the previous
   legacy placement contract.
   Overlapping legacy removal uses the retention disposition in
-  [Worktree removal](automation-run-history-worktree-removal.md#overlapping-legacy-removal).
+  [Legacy worktrees](automation-run-history-legacy-worktrees.md#overlapping-legacy-removal).
 - Treat any task-scoped canvas lifecycle row, including a draft or an active
   release, as a nonexclusive resource that prevents retention from deleting
   the task. Recheck `canvas_lifecycle_metadata.task_id` under the task fence.
@@ -337,7 +337,7 @@ for an unknown or foreign resource. If the task spans private homes or
 placement is unknown, refuse full deletion and keep its last ownership
 record. Compatible peers can still run retries and keep ordinary local work.
 Upgraded inventory without recorded placement follows
-[Worktree removal](automation-run-history-worktree-removal.md#upgraded-inventory).
+[Legacy worktrees](automation-run-history-legacy-worktrees.md#upgraded-inventory).
 After a committed job, missing or changed placement blocks cleanup while
 preserving the original inventory; only absence under the verified original
 placement proves completion. Adopting relocated storage requires

@@ -144,7 +144,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   resume only after an authoritative read. A batch with one succeeded
   groupless delete and one group refused as stale before effects, followed
   by a failed first refresh and no notification, takes the same stale path:
-  the deleted row neither reappears nor is resent.
+  the deleted row neither reappears nor is resent. A single groupless
+  request that ends `partial` (stopped, then refused) with a failed first
+  refresh and no notification keeps the stale path and never restores the
+  pre-stop row.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending
   until an authoritative current board read for that workspace applies, with
   bounded retry while it is shown and scope/generation checks on completion
@@ -165,6 +168,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   Delay task-route enrichment that started while the task was live until
   after that complete snapshot, on a peer that missed `task.deleted`: the
   card is not reinserted; a later valid task admission still applies.
+  Hold a canonical `fetchTask` started by a delayed first `task.created`
+  before the prune, lose `task.deleted`, apply a newer complete snapshot
+  omitting the ID, then release the read: the card is not admitted; a
+  later valid task admission still applies.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.
@@ -230,7 +237,7 @@ the user switches to it.
 ```bash
 (cd apps && pnpm install --frozen-lockfile)
 (cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts components/automations/runs-section.test.tsx lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
-(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts hooks/use-workflow-snapshot.test.ts lib/ws/handlers/tasks.test.ts hooks/domains/kanban/use-all-workflow-snapshots.test.ts hooks/domains/kanban/use-all-workflow-snapshots-inflight.test.ts lib/state/slices/task-overview-merge.test.ts lib/state/hydration/hydrator.test.ts)
+(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts hooks/use-workflow-snapshot.test.ts lib/ws/handlers/tasks.test.ts lib/ws/handlers/task-transfer.test.ts hooks/domains/kanban/use-all-workflow-snapshots.test.ts hooks/domains/kanban/use-all-workflow-snapshots-inflight.test.ts lib/state/slices/task-overview-merge.test.ts lib/state/hydration/hydrator.test.ts)
 (cd apps/web && pnpm run typecheck)
 (cd apps/web && pnpm run i18n:check)
 (cd apps/web && pnpm run lint)

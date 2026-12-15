@@ -158,7 +158,7 @@ Keeping every run's worktree forever is not a policy, it is a leak. A five-minut
 
 What is reclaimed is only the working copy. The run row, its status and error message, the task, and the full transcript all survive, and the branch is left intact (`removeBranch=false`) so commits a run produced remain reachable as a ref. A pruned run is still readable history; it is only no longer *repliable*, because replying needs a workspace to reply in. That is the accepted cost of the policy, and the reason the window is per-automation rather than global — a rarely-firing automation keeps its whole history live.
 
-Mechanics with the history limit off (on, every selected checkout follows [overlapping legacy removal](automation-run-history-worktree-removal.md#overlapping-legacy-removal)):
+Mechanics with the history limit off (on, every selected checkout follows [overlapping legacy removal](automation-run-history-legacy-worktrees.md#overlapping-legacy-removal)):
 
 - The sweep hangs off `markAutomationRunTerminal`, which every finalize path funnels through. That is precisely the moment one run enters the window and pushes another out, so no scheduler is needed.
 - `WAITING_FOR_INPUT` is deliberately **not** treated as "in use". It is where successful runs park, so excluding it would make the policy a no-op — every prunable run is in exactly that state.

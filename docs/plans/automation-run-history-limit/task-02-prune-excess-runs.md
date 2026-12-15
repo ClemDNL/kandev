@@ -27,6 +27,7 @@ system_design:
   - ../../specs/office/system-design/automation-run-history-admission.md
   - ../../specs/office/system-design/automation-run-history-worktree-removal.md
   - ../../specs/office/system-design/automation-run-history-events.md
+  - ../../specs/office/system-design/automation-run-history-legacy-worktrees.md
 ---
 
 # Task 02: Prune excess runs
@@ -315,7 +316,13 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   let an admitted writer on the enclosing repository rewind only the task
   branch so the checkout HEAD and `ORIG_HEAD` commits are no longer on it,
   then resume: the admin entry is kept. A fast-forward control that keeps
-  those commits completes.
+  those commits completes. In the same blocked interval, have that writer
+  change only the common `remote.*.fetch` mapping to cover `refs/heads/*`,
+  then resume and run the production refresh: the admin entry and the
+  commit stay; a remote-tracking-only control completes.
+  Restore a quarantined directory into the vacated original checkout name
+  after the move, in both acquisition orders: the losing restore changes
+  neither files nor quarantine state.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -607,7 +614,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   when the status writer wins, no claim is recorded and nothing is torn
   down. Move the primary session Running → Cancelled → Running through the
   production state writers while a filtered preview is frozen, on separate
-  PostgreSQL connections: the old claim is stale with zero effects.
+  PostgreSQL connections: the old claim is stale with zero effects. Do the
+  same for a Triggered → Task Created bind between preview and claim (still
+  Running) and an Archived → unarchived → Archived sequence: both old
+  confirmations produce no stop, cancellation, teardown or delete.
   In a two-attempt timeline group, commit the first deletion and make the
   second a definitive refusal: the group ends `partial` with the exact
   committed effects, the gate is released, the refused attempt keeps its
@@ -615,7 +625,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   group revoke a scheduled retry, then have the first teardown definitively
   refuse with zero runs removed: it still ends `partial`, the gate is
   released, and replay neither repeats the revocation nor restores the
-  pre-cancellation projection.
+  pre-cancellation projection. A one-row filtered delete that stops a
+  Running groupless run and then hits a definitive teardown refusal also
+  ends `partial` with zero rows removed.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.

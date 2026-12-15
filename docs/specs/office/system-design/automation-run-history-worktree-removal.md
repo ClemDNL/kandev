@@ -12,15 +12,16 @@ requirements:
 This companion to [automation run history limit](automation-run-history-limit.md)
 and [task cleanup](automation-run-history-task-cleanup.md) defines the
 retention disposition for host Worktree checkouts. It covers what the
-no-discard verdict proves, which Git effects removal may perform, and which
-existing checkouts are eligible after upgrade. Task cleanup owns writer
+no-discard verdict proves and which Git effects removal may perform.
+[Legacy worktrees](automation-run-history-legacy-worktrees.md) covers the
+ten-checkout sweep and upgraded checkouts. Task cleanup owns writer
 admission, reservation, the joint commit and the durable cleanup job.
 
 ## Requirement mapping
 
 | Requirement | Design sections |
 | --- | --- |
-| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Independent checkouts; Physical exclusivity; Storage maintenance; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts; Overlapping legacy removal; Legacy reclaim ordering; Upgraded inventory |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Supported boundary; Removal footprint; Independent checkouts; Physical exclusivity; Storage maintenance; Mount confinement; Cleanliness verdict; Directory incarnation; Shared Git directory; Removal effects; Windows hosts |
 
 ## Supported boundary
 
@@ -189,12 +190,16 @@ retention work even after the task row is gone. Prepared, committed and
 blocked retention jobs project an explicit `retention_reserved`
 classification on every recorded root name that never conveys discard
 authority, unlike the ordinary cleanup projection in
-`task/retention/protection.go`. Dependency removal and orphan quarantine
-take the same reciprocal physical-path admission with a fresh check at the
-effect boundary, with or without a task row. Only the exact retention
-cleanup attempt bypasses it as owner. A storage operation already past its
-inventory read and losing that admission makes no move, deletion or
-inventory change.
+`task/retention/protection.go`. Dependency removal, orphan quarantine and
+quarantine restore (`storage/operations.go`, `Provider.Restore`) take the
+same reciprocal physical-path admission with a fresh check at the effect
+boundary, with or without a task row. Restore checks both of its endpoints
+before creating the parent and holds the admission through rename, state
+persistence and any compensation, so it cannot fill a vacated original
+name while a committed job owns it. Only the exact retention cleanup
+attempt bypasses it as owner. A storage operation already past its
+inventory read and losing that admission makes no move, deletion,
+quarantine state or inventory change.
 
 ## Mount confinement
 
@@ -409,8 +414,13 @@ on the cleanup job with separate checkout and admin-directory identities:
    common Git directory, that the persisted checkout HEAD and every audited
    recovery commit are still raw-reachable from the retained task branch,
    since a declared writer may have moved that branch while the fence was
-   released; otherwise keep the admin entry. This holds on first entry and
-   in recovery, for both dispositions. An interrupted rename is
+   released; otherwise keep the admin entry. Re-run the fetch refspec,
+   `mirror` and conditional-include verdict of the cleanliness check too,
+   since such a writer may also have changed common Git config; any
+   destination that can match `refs/heads/*` keeps the admin entry. This
+   is the last irreversible step; a config change after it affects every
+   branch alike and is outside retention. These checks hold on first entry
+   and in recovery, for both dispositions. An interrupted rename is
    reconciled as in phase 2 without
    assuming any child was deleted. After the checkpoint, resume on the
    moved directory by incarnation and mount checks only, still holding the
@@ -448,80 +458,3 @@ name, with the same intent and recovery. Tests cover a clean success, a
 junction, a replacement directory at the original name, and a source
 swapped after the last identity check: the replacement stays at its
 original path and the destination is unchanged.
-
-## Overlapping legacy removal
-
-When legacy ten-checkout removal targets an overlapping candidate (its
-automation has an enabled history policy), it uses this disposition while
-holding the shared reservation from task cleanup: the full cleanliness
-verdict including dirt checks even with `removeBranch=false`, the removal
-effects above, no configured cleanup hook, and inventory retained on
-refusal. Its job records a checkout-only disposition: the footprint is the
-checkout and its admin entry, including both pending names of each, for
-physical, storage and admin-entry admission. The task root, run and task
-stay, and no ref is written,
-on the first attempt and after restart. The surviving checkout inventory
-row also records a keep-ref disposition. Archived maintenance selection
-(`worktree/store.go`), final eligibility and compaction recovery
-(`branch_cleanup.go`) honor it, so a later maintenance tick never deletes
-or compacts that branch. Count and ranking are unchanged; non-overlapping
-legacy removal keeps its current behavior.
-
-## Legacy reclaim ordering
-
-The disposition must not depend on timing between a legacy removal and an
-enable from a peer. Every legacy removal of an automation-run checkout first
-records a durable reservation through the task-row admission barrier. It
-takes the task row, then the automation row with `FOR UPDATE NOWAIT` as
-pruning does; contention defers it to the existing reclaim queue. The
-reservation records the disposition chosen from the policy read under that
-lock: `legacy` when the limit is off, retention when on. A policy update
-that enables the limit checks for unsettled `legacy` reservations of the
-automation under the same automation row lock and returns retryable
-`retention_busy` while any exists. An enable that commits first forces the
-retention disposition. Each reservation settles when its removal completes
-or aborts; restart reconciles it under cleanup custody. Count and ranking
-are unchanged.
-
-## Upgraded inventory
-
-Worktrees materialized before the upgrade have no recorded placement. The
-retention worker never treats the current backend's home as their source.
-
-- **Standalone backend.** No other backend can own the checkout. Under the
-  reservation, verify the persisted path, branch and task ownership, the
-  original repository and common Git directory, and the reciprocal
-  registration (the admin directory's `gitdir` names the checkout and the
-  checkout's `.git` names the admin directory). The path must lie under that
-  backend's configured worktree base. Then read checkout HEAD and the
-  branch ref callback-free and require both to match the registration. The
-  legacy inventory stores no live HEAD, so neither a session base nor a
-  branch-compaction recovery SHA substitutes for this proof. Persist the
-  matched HEAD with the directory and admin identities; from then on they
-  govern as above.
-- **Shared retention on PostgreSQL.** An unstamped resource is
-  indeterminate. Keep its task and last cleanup-owning run, log the
-  identifiers and reason, and document the limitation. Resources
-  materialized after the upgrade carry placement and are eligible.
-
-A checkout that the ten-checkout sweep already reclaimed leaves its task,
-run and a `deleted` inventory row, which alone does not prove the bytes are
-gone. Before commit such a candidate gets an `already_reclaimed`
-disposition. An exact completed retention reclaim checkpoint is reused when
-one exists. Otherwise, on a verified placement, require authoritative
-absence: no entry at the checkout name under the pinned parent, and no
-registration naming the checkout path. Git names the admin entry
-independently of Kandev's worktree ID (`manager_lifecycle.go`), so new
-placements persist the verified Git admin basename and incarnation. With
-one recorded, require that entry absent. Without one (legacy rows), audit
-every entry under `<common-git-dir>/worktrees` pinned under the common Git
-fence: each must be provably another live registration; one that names the
-original checkout, or is unreadable or ambiguous, prevents the absence
-verdict. This path never repairs or deletes such an entry.
-Any remaining parent root and other resources are audited under the normal
-rules. A present replacement, a foreign home or an ambiguous placement
-fails closed and keeps the task and run.
-
-New materializations record placement at creation, as task cleanup
-requires. Placement is necessary for eligibility, not sufficient: the
-verdict above still applies, including the partial-clone refusal.

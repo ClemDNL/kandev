@@ -152,12 +152,14 @@ operation ID bound to its claim. After an uncertain reply the editor reads
 that operation's state rather than resending; an unknown ID is resolved
 with a scoped `not_admitted` tombstone under the writer fence, as for the
 unscoped reset, and a destructive request is never resent as a new claim.
-A group claim ends in an immutable terminal `partial` result when any
-effect committed or was authoritatively confirmed (a stop, a retry or
-outbox revocation, or a teardown) and a later step then meets a definitive
-refusal, even if no run row was removed. The result lists exactly which
+Every durable destructive claim, single-run or group, ends in an immutable
+terminal `partial` result when any effect committed or was authoritatively
+confirmed (a stop, a retry or outbox revocation, or a teardown) and a later
+step then meets a definitive refusal, even if no run row was removed. Only
+a definitive refusal before any effect is a no-effect outcome. The result
+lists exactly which
 effects completed. Once every issued effect is resolved it releases the
-group gate; refused and unattempted rows keep their dedup keys and
+claim's gate; refused and unattempted rows keep their dedup keys and
 ownership. Replay with the same logical ID returns that result and
 repeats nothing.
 
@@ -209,7 +211,9 @@ run terminal writers (`MarkRunTerminal`, `MarkRunTerminalByBinding`), retry
 promotion and cancellation (`retry_claim.go`, retry controls), plugin
 receipt failure (`plugin_webhook_worker.go`), task archive, cancellation
 and deletion (`task.go`), session deletion (`session.go`),
-primary-session switches (`session_primary.go`), and every writer of the
+primary-session switches (`session_primary.go`), ordinary binding and
+adoption (`Store.BindRun`, which sets `task_id` and `task_created`),
+scoped and ordinary unarchive (`task.go`), and every writer of the
 primary session's state, which decides Cancelled: state and CAS updates
 (`session.go`), terminal transitions through `managed_deletion_session.go`
 and bulk stop and resume. Task- and session-side writers bump it after
@@ -320,7 +324,9 @@ unfencing an incomplete reset. Do not hold SQL locks across I/O.
 
 A definitive refusal of a later task deletion after an earlier effect
 committed is not an unknown outcome. Once every issued effect has settled,
-finalize the reset as terminal `partial`. Rows already deleted stay
+finalize the reset as terminal `partial`, even when the committed effects
+were only stops or revocations and zero rows were deleted. Rows already
+deleted stay
 deleted. Refused and unattempted rows keep their dedup keys, authority and
 cleanup references. Persist that result and reopen admission in one
 transaction. Only genuinely unknown provider outcomes keep the gate

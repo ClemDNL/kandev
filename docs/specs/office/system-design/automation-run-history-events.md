@@ -86,3 +86,10 @@ is a board writer too. It applies the same ordering: a retired task ID, or
 a row at or below the current complete-scope watermark and absent from
 that snapshot, is not inserted, and a partial hydration payload never
 advances a watermark.
+
+A canonical task read used as the membership fallback (`fetchTask` in
+`task-transfer.ts`) carries the task's change sequence and projection
+scope. Its result goes through the same admission check as an event
+(`admitTaskEvent`), never straight to `handleTaskUpdated`: a result for a
+retired ID, or at or below the scope watermark for an ID absent from that
+snapshot, is discarded.

@@ -100,7 +100,7 @@ instead of weakening the live owner check.
   lock with the write; on mismatch return a typed conflict with the current
   policy and apply none of that request. Create does not require the revision.
 - An enable (limit from `0` to N) is linearized with legacy reclaim as in
-  [Worktree removal](automation-run-history-worktree-removal.md#legacy-reclaim-ordering).
+  [Legacy worktrees](automation-run-history-legacy-worktrees.md#legacy-reclaim-ordering).
   While an off-mode legacy reservation for the automation is unsettled, the
   update returns a typed retryable `retention_busy` and applies nothing. The
   editor classifies the whole Save, including trigger drafts, against the
