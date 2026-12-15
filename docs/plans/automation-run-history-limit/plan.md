@@ -9,6 +9,7 @@ system_design:
   - ../../specs/office/system-design/automation-run-history-task-cleanup.md
   - ../../specs/office/system-design/automation-run-history-admission.md
   - ../../specs/office/system-design/automation-run-history-worktree-removal.md
+  - ../../specs/office/system-design/automation-run-history-events.md
 legacy_specs: []
 ---
 

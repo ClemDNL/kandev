@@ -267,42 +267,9 @@ It uses the task system's existing cleanup queue without adding a second queue.
   existing resource cleanup worker starts or retries the explicitly committed
   job after restart. Never activate a reserved/prepared retention job merely
   because the task is missing. Never report post-commit failure as rollback.
-  The task-deleted event follows [retention deletion events](#retention-deletion-events);
+  The task-deleted event follows [deletion events](automation-run-history-events.md);
   the prune event follows the run commit. Publish failure does not roll back
   deletion; reconnect or foreground reads still return current history.
-
-## Retention deletion events
-
-The gateway routes a task event to the workspace when its task and run
-protection lookups (`store.go`, `service.go`) report no creator protection.
-After a joint commit both rows are gone, so both lookups would report none
-for a protected task. Retention therefore captures the deleted task's
-protected audience (creator protection and owner set) in the same locked
-snapshot as deletion and stores it with the committed cleanup marker. The
-reason-bearing `task.deleted` uses a minimal projection (task and workspace
-IDs and the reason, no title, description, metadata or session IDs) and
-goes only to clients in that audience that still pass workspace
-authorization. Everyone else receives only the ID-free prune hint. A
-missing task or run never yields an unprotected audience.
-
-Ordinary task events captured before the commit (created, updated,
-state-changed) can reach a gateway after it. For lifecycle and projection
-events the gateway distinguishes a live, unprotected task from a missing
-or deleted one: a non-delete frame is routed only while the task row of
-the same incarnation still exists, and is dropped otherwise. This does not
-depend on cleanup records, so it holds after physical cleanup and record
-retirement. The existing explicit pre-bind routing path is unchanged.
-
-A frame can pass that check and still be delivered after the deletion and
-the last board read. Lifecycle frames therefore carry the task's
-incarnation and a workspace-monotonic change sequence assigned in the
-writing transaction, and authoritative board snapshots return the
-workspace sequence at read. The web task store
-(`lib/ws/handlers/tasks.ts`) retires a task ID on an exact `task.deleted`
-and ignores every later upsert for it, since task IDs are never reused.
-When a snapshot shows a task absent, the store records that snapshot's
-sequence for the ID and ignores upserts at or below it; a later change,
-such as a task moved back, carries a higher sequence and still applies.
 
 ## Physical provider admission
 

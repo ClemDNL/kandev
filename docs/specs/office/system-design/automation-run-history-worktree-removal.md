@@ -98,12 +98,15 @@ both checkout and admin removal settle. A live or admitted writer keeps
 the candidate before commit; after commit the job waits with its bytes
 intact. New writers with such a root are refused while the fence is held,
 and a long-lived shell or process holds its admission for its lifetime.
-The final verdict also records a digest of the admin entry's per-worktree
-state: HEAD, index bytes, worktree-local refs, `info/` files, the exact
-`gitdir` backlink and `commondir` contents with their resolved ownership
-(as `manager_state.go` checks them), standalone per-worktree recovery refs
-such as `ORIG_HEAD` and `AUTO_MERGE`, and
-unfinished-operation state. A job that blocks before the admin `moved`
+The final verdict also records a digest of every regular file and symbolic
+link in the admin entry, recursively and without following links, with the
+exact `gitdir` backlink and `commondir` resolved to their ownership (as
+`manager_state.go` checks them). That includes HEAD, the index,
+worktree-local refs, `info/`, `config.worktree`, standalone recovery refs
+such as `ORIG_HEAD` and `AUTO_MERGE`, Kandev's own
+`kandev-nested-workspace.include` and `.exclude` (`workspace_exclusion.go`)
+and unfinished-operation state. The only exclusion is this operation's own
+`locked` file. A job that blocks before the admin `moved`
 checkpoint (phase 4) releases the fence; resuming retakes it and requires
 the digest to match, otherwise the admin entry is kept. From that
 checkpoint on, the digest no longer applies, because removal itself
@@ -293,10 +296,12 @@ verdict. It is separate from the preservation status projection:
   checkout with a symbolic HEAD, but its old tip can survive only through a
   standalone per-worktree ref in the admin directory (`ORIG_HEAD`,
   `AUTO_MERGE`) outside `refs/*`. Read every such file callback-free. Each
-  commit it names must be reachable, checked callback-free, from a durable
-  shared ref: a local branch (`refs/heads/*`) or tag (`refs/tags/*`), not a
-  remote-tracking ref that fetch can prune. An unreachable commit, or
-  unreadable evidence, refuses removal; retention still writes no refs.
+  commit it names must be reachable, checked callback-free, from the
+  candidate's own verified task branch, which retention keeps and Kandev
+  fetches never prune. Any other ref, including a local tag or another
+  branch that a pruning fetch or maintenance could remove, is not a witness.
+  An unreachable commit, or unreadable evidence, refuses removal;
+  retention still writes no refs.
 - **Unfinished Git operations.** Porcelain status can be empty while an
   operation is in progress, for example after Kandev's merge leaves
   conflicts that a user resolves to the current contents. Reject state in

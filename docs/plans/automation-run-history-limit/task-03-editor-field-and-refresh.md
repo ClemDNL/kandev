@@ -20,6 +20,7 @@ acceptance_criteria:
   - AC-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002.12
 system_design:
   - ../../specs/office/system-design/automation-run-history-limit.md
+  - ../../specs/office/system-design/automation-run-history-events.md
 ---
 
 # Task 03: Editor field and pruned refresh
@@ -146,8 +147,12 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   failed or superseded board read, and a successful retry without
   navigation, reconnect or another notice. In the task store
   (`lib/ws/handlers/tasks.ts`), an upsert for a task retired by
-  `task.deleted`, or at or below the sequence of a snapshot that showed it
-  absent, is ignored; a later-sequence upsert of a moved-back task applies.
+  `task.deleted` is ignored. Against the latest complete snapshot watermark
+  for the exact board scope, an upsert or a delayed first `task.created`
+  for an ID absent from that snapshot, at or below its watermark, creates
+  no card, including for an ID never seen before. A later-sequence create,
+  a moved-back task and an event for another workflow still apply, and a
+  truncated snapshot sets no watermark.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.

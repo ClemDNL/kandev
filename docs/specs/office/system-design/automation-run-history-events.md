@@ -1,0 +1,72 @@
+---
+status: draft
+system: office
+requirements:
+  - REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002
+---
+
+# Automation Run History: Deletion Events
+
+## Purpose and boundaries
+
+This companion to [automation run history limit](automation-run-history-limit.md)
+and [task cleanup](automation-run-history-task-cleanup.md) defines how task
+events behave around a retention deletion: who may receive them, how stale
+frames are dropped, and how the browser keeps a pruned card from returning.
+It does not own the deletion itself or the run-history prune hint.
+
+## Requirement mapping
+
+| Requirement | Design sections |
+| --- | --- |
+| `REQ-OFFICE-AUTOMATION-RUN-HISTORY-LIMIT-002` | Deletion audience; Routing stale frames; Browser membership |
+
+## Deletion audience
+
+The gateway routes a task event to the workspace when its task and run
+protection lookups (`store.go`, `service.go`) report no creator protection.
+After a joint commit both rows are gone, so both lookups would report none
+for a protected task. Retention therefore captures the deleted task's
+protected audience (creator protection and owner set) in the same locked
+snapshot as deletion and stores it with the committed cleanup marker. The
+reason-bearing `task.deleted` uses a minimal projection (task and workspace
+IDs and the reason, no title, description, metadata or session IDs) and
+goes only to clients in that audience that still pass workspace
+authorization. Everyone else receives only the ID-free prune hint. A
+missing task or run never yields an unprotected audience.
+
+## Routing stale frames
+
+Ordinary task events captured before the commit (created, updated,
+state-changed) and session-state projections can reach a gateway after it.
+Every workspace fanout path for them (`task_notifications.go`, including
+`session.state_changed`) resolves the exact task incarnation and its
+effective audience in one authoritative read, with four distinct results:
+`missing`, `protected`, `unprotected` and `error`. Only an affirmative
+live `unprotected` result takes the workspace branch. `missing` drops the
+frame; `protected` routes to the protected audience; `error` drops it.
+The current helper (`automation_credential_access.go`) maps a missing task
+to unprotected and must not be used for this decision. This does not depend
+on cleanup records, so it holds after physical cleanup and record
+retirement. The existing explicit pre-bind routing path stays separate and
+requires a live, proven run.
+
+## Browser membership
+
+A frame can pass that read and still be delivered after the deletion and
+the last board read. Lifecycle frames therefore carry the task's
+incarnation and a workspace-monotonic change sequence assigned in the
+writing transaction. The web task store (`lib/ws/handlers/tasks.ts`)
+retires a task ID on an exact `task.deleted` and ignores every later upsert
+for it, since task IDs are never reused.
+
+An authoritative board snapshot returns its membership rows and a
+watermark from the same database snapshot, for its exact scope (workspace,
+workflow and the caller's authorization projection). For that scope the
+store keeps the latest complete snapshot watermark. An upsert or
+`task.created` for an ID absent from that snapshot, with a sequence at or
+below its watermark, never creates a card, even for an ID the browser has
+never seen. A later sequence, such as a task moved back or newly created,
+still applies, and an event for another scope is unaffected. A truncated
+snapshot sets no watermark; events it does not cover are resolved by a
+canonical membership read, never by inferring absence.

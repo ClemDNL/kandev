@@ -432,3 +432,12 @@ including an uncertain provider result, before issuing its own stop or
 cleanup and before removing the rows those claims settle against. This
 applies to every parent-delete path above, including direct
 managed-schedule removal (`store_managed_schedules.go`).
+
+The parent gate is equally reciprocal with retention. Prune claims, legacy
+reclaim reservations and the joint prune commit check it under the same
+writer fence. If the parent wins, no new retention claim, reservation or
+commit is admitted, and the parent drains or token-aborts each uncommitted
+retention reservation, releasing its retained-usage reservation, before
+any cascade. If a prune commits first, its committed cleanup job keeps its
+original custody, the parent excludes that exact deletion from its own
+teardown, and the cascade never removes or reroutes the job.

@@ -26,6 +26,7 @@ system_design:
   - ../../specs/office/system-design/automation-run-history-task-cleanup.md
   - ../../specs/office/system-design/automation-run-history-admission.md
   - ../../specs/office/system-design/automation-run-history-worktree-removal.md
+  - ../../specs/office/system-design/automation-run-history-events.md
 ---
 
 # Task 02: Prune excess runs
@@ -290,11 +291,17 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   `moved` checkpoint still requires the digest on resume. While such a job
   is blocked, let an admitted writer retarget the admin entry's `gitdir`
   backlink to another checkout with the lock and other digest fields
-  unchanged: resume refuses and the entry is kept.
+  unchanged: resume refuses and the entry is kept. Repeat with the writer
+  changing only `kandev-nested-workspace.include` and `.exclude`, and
+  `config.worktree`, for automatic pruning and checkout-only legacy reclaim:
+  resume refuses and the changed bytes stay.
   Rebase a real linked Worktree through the agentctl Git handler so its old
   tip is reachable only from `ORIG_HEAD`: preflight refuses for automatic
   pruning and overlapping legacy removal, and the commit stays; a control
-  whose old tip is on a local branch is removed.
+  whose old tip is on the task branch is removed. With tag pruning
+  configured, a rebase whose old tip only a local tag names refuses for
+  both automatic pruning and overlapping legacy reclaim, and the commit
+  stays reachable across a production refresh.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -431,6 +438,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   no old payload or task ID. Pause an update after its live-row check,
   apply the deletion and the last board read, then release it, including
   on a peer whose `task.deleted` was lost: the card does not return.
+  Commit the joint deletion between the former existence and audience
+  reads of a protected task frame and of a `session.state_changed` frame:
+  a same-workspace non-creator client receives neither payload.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Repeat with a dirty eleventh terminal checkout
@@ -533,6 +543,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   provider result, in both orders and through direct managed-schedule
   removal: the parent waits for or reconciles the claim, issues no
   duplicate stop or cleanup, and a claim attempted after the gate is busy.
+  Race the parent gate against a held prune reservation in both orders on
+  independent PostgreSQL connections, including a parent crash and direct
+  managed-schedule removal: parent-first admits no retention commit and
+  token-aborts the reservation with its usage released before the cascade;
+  prune-first keeps its committed cleanup job in custody and the parent
+  does not delete that task again.
   On independent PostgreSQL connections, race a single-run delete and a
   filtered delete-all per-run call against an unscoped reset in both
   orders, pausing after each side's admission: exactly one stop and cleanup
