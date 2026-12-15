@@ -279,6 +279,14 @@ goes only to clients in that audience that still pass workspace
 authorization. Everyone else receives only the ID-free prune hint. A
 missing task or run never yields an unprotected audience.
 
+Ordinary task events captured before the commit (created, updated,
+state-changed) can reach a gateway after it. For lifecycle and projection
+events the gateway distinguishes a live, unprotected task from a missing
+or deleted one: a non-delete frame is routed only while the task row of
+the same incarnation still exists, and is dropped otherwise. This does not
+depend on cleanup records, so it holds after physical cleanup and record
+retirement. The existing explicit pre-bind routing path is unchanged.
+
 ## Physical provider admission
 
 The retention worker uses an explicit provider allowlist, not the normal

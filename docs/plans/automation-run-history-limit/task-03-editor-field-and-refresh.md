@@ -121,7 +121,8 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   live Scheduled attempt is skipped and counted; the sibling's status,
   launch, outbox entry and later dispatch are unchanged. Test a timeline
   selection spanning more than 50 loaded runs next to the Attempts control,
-  asserting the dialog count and the exact requested IDs. In one filter,
+  asserting the dialog count and the exact requested IDs. A timeline group
+  only partly loaded is reported as skipped and gets no request. In one filter,
   combine a row without a retry group and a retry group: the groupless row
   gets a per-run request and the group one group request carrying the
   preview's IDs and generation. In Attempts, put a live sibling outside the

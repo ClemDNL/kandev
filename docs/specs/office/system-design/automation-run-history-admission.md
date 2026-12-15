@@ -173,16 +173,30 @@ same eligibility predicate the writer uses at admission. In Attempts, an
 attempt whose deletion would need any group, generation, launch or outbox
 change is skipped, including a sole scheduled retry or several displayed
 attempts of one live group, and the dialog points to timeline group
-deletion. The snapshot also returns, for timeline groups, the full attempt
-IDs and generation. It also returns the
+deletion. For timeline groups the snapshot also returns the full attempt
+IDs and generation, and skips a group unless the frozen loaded attempt set
+covers every attempt of the group; the dialog reports it as skipped, so a
+filtered delete never reaches an attempt outside the loaded window. It
+also returns the
 selected status and each selecting row's status projection version,
 including task-derived archive and cancel state. The dialog shows those
 counts and freezes the snapshot. Each destructive request carries the
 selected status and the version of its selecting row. The writer
-revalidates them under its locks before any effect; a row that left the
+revalidates them before any effect; a row that left the
 filter, even with unchanged IDs and generation, is rejected as stale. For a
 timeline group it validates the matching row, then allows the confirmed
 other-status siblings.
+
+That revalidation and the delete-claim insert are one linearization point.
+Each run carries a `status_revision`. Every writer that changes a run's
+status projection bumps it in its own transaction: run terminal writers
+(`MarkRunTerminal`, `MarkRunTerminalByBinding`), task archive and
+cancellation, and primary-session switches (`session_primary.go`), the
+task-side ones after their task row as today. The claim transaction
+compares the request's version with `status_revision` and inserts the
+claim with a conditional update on that row, taking it `FOR UPDATE
+NOWAIT`; a mismatch is stale, contention returns retryable busy, and no SQL
+lock is held across teardown.
 
 Stop Run, Disable and their cancellation writers take the same writer
 admission: `StopRun`'s retry stop request and run stopper call, and the

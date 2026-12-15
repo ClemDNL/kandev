@@ -253,7 +253,11 @@ verdict. It is separate from the preservation status projection:
   partial clone: `extensions.partialClone`, any `remote.*.promisor`, or a
   `.promisor` pack. Audit commands also set `GIT_NO_LAZY_FETCH=1`, so a
   missing object fails instead of being fetched. Unreadable object
-  configuration fails closed.
+  configuration fails closed. Production materialization can create such a
+  clone (`repoclone/clone.go` uses `--filter=blob:none` on some remotes, for
+  example GitLab without a token or SSH without HTTPS auth). Those Worktrees
+  stay ineligible and keep their task and run; clone mode is unchanged, and
+  public docs state the exclusion.
 - **Gitlinks.** Run the parent status with all submodule ignores
   overridden, so a changed gitlink in the index counts as an uncommitted
   change.
@@ -262,9 +266,14 @@ verdict. It is separate from the preservation status projection:
   checked out in a registered worktree until phase 4. A fetch with
   `--prune` acts on the destinations of the configured refspecs, and both
   Kandev refreshes (`repository_fetch.go`, `repoclone/clone.go`) use them.
-  Read every remote's `fetch` refspecs and `mirror` setting callback-free at
-  preflight and at the final verdict; any destination that can match
-  `refs/heads/*` refuses removal. Kandev configures no such refspec, so with
+  They run in the persisted repository or clone directory, whose effective
+  configuration can differ from the checkout's (per-worktree config,
+  conditional includes). Read every remote's `fetch` refspecs and `mirror`
+  setting callback-free, at preflight and at the final verdict, in the
+  checkout and in each refresh entry directory that resolves to the same
+  common Git directory, with the same normalized Git environment the
+  refresh uses. Any destination that can match `refs/heads/*` in any of
+  these contexts refuses removal. Kandev configures no such refspec, so with
   remote-tracking destinations only, every committed change stays reachable;
   a later out-of-band config change is outside the guarantee. A
   detached HEAD or any worktree-local ref fails closed. Enumerate all of
@@ -333,14 +342,17 @@ on the cleanup job with separate checkout and admin-directory identities:
 1. **Audited.** The final verdict passed on the pinned handle.
 2. **Moved.** Persist `move_intent` with the source and destination names
    and the pinned incarnation. Rename the pinned footprint root, relative to
-   its pinned parent, with no-replace semantics (`renameat2` with
-   `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS) to
-   an operation-specific directory on the same volume (for example
+   its pinned parent, with no-replace semantics: `renameat2` with
+   `RENAME_NOREPLACE` on Linux, and `renameatx_np` (`unix.RenameatxNp`, as
+   in `local_repository_publish_darwin.go`) with `RENAME_EXCL` on macOS,
+   both with the pinned source and destination parent descriptors and
+   relative basenames, for the move and any rollback. The destination is an
+   operation-specific directory on the same volume (for example
    `.kandev-retention/<operation-id>` under the worktree base). These calls
-   resolve the source by name, so verify the destination's incarnation
-   before anything else. On a mismatch, rename it back with the same
-   no-replace call and block the job; nothing is deleted. Then persist
-   `moved`. Recovery from
+   resolve the source by name within its pinned parent, so verify the
+   destination's incarnation before anything else. On a mismatch, rename it
+   back with the same no-replace call and block the job; nothing is
+   deleted. Then persist `moved`. Recovery from
    `move_intent` pins both names. If the original still has the recorded
    incarnation and the destination is absent, repeat the complete
    no-discard audit and mount check under the current fences before
@@ -472,4 +484,5 @@ rules. A present replacement, a foreign home or an ambiguous placement
 fails closed and keeps the task and run.
 
 New materializations record placement at creation, as task cleanup
-requires.
+requires. Placement is necessary for eligibility, not sufficient: the
+verdict above still applies, including the partial-clone refusal.

@@ -347,7 +347,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   name both refuse, and a source swapped after the last identity check stays
   at its original path with the destination unchanged. Run the Windows cases on a native Windows host and the
   macOS no-replace rename, mount and crash-before-checkpoint cases on a
-  native macOS host; cross-compilation does not count.
+  native macOS host; cross-compilation does not count. On macOS, also
+  replace a parent name after the parent is pinned: move and rollback act
+  through the pinned parent descriptors, not the new name.
   Add an unrelated stale registration in the same repository: retention
   removal leaves it. A reference-transaction hook canary never runs, and
   the branch and its OID are unchanged after retention and after
@@ -382,7 +384,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   covers `refs/heads/*` with an unpublished commit on the task branch:
   preflight refuses and the commit stays reachable through repository
   refresh; a remote-tracking-only control is removed and its commit stays
-  reachable after refresh during and after unregistration.
+  reachable after refresh during and after unregistration. Give the
+  enclosing repository a different effective refspec from the candidate
+  (per-worktree config or a conditional include): preflight refuses, and a
+  production branch refresh keeps the unique commit reachable.
+  Materialize a Worktree cold through the production clone path from a
+  remote that honors `--filter=blob:none`: it is kept with its task and run.
   On two connections, race an `attempt_only` delete of a Failed attempt
   against its group's live Scheduled attempt: the writer refuses with no
   launch, generation, sibling status or outbox change.
@@ -403,6 +410,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   non-creator and a foreign workspace: only the creator receives the event,
   with no title, description or session IDs; the non-creator receives only
   the ID-free hint, and the creator's card and route converge.
+  Hold a protected task update before routing, commit pruning, deliver the
+  prune and delete notifications, then release the old update, and again
+  after physical cleanup completes: the same-workspace non-creator receives
+  no old payload or task ID.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Repeat with a dirty eleventh terminal checkout
@@ -532,7 +543,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   counts match the writer's decisions, and no group state changes.
   Through the production dispatcher with no client refresh, let a confirmed
   Running target finish as Succeeded with unchanged IDs and generation: no
-  stop, retry cancellation, task delete or run delete happens for it.
+  stop, retry cancellation, task delete or run delete happens for it. On
+  two connections, park the delete after its projection read and race a
+  terminal completion and a primary-session switch in both orders: when
+  the status writer wins, the claim is stale and nothing is stopped,
+  cancelled or deleted.
+  For the `filtered` timeline preview, load a recent attempt of a group
+  beyond the group-page cap whose older attempt is beyond the run-page cap:
+  the group is skipped, no request names it, and its unseen task survives.
 
 ## Verification
 
