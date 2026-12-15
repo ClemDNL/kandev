@@ -19,6 +19,7 @@ func fullyPopulatedExportAutomation(t *testing.T) exportAutomation {
 		Description:        "Runs every morning",
 		Enabled:            true,
 		MaxConcurrentRuns:  1,
+		RunHistoryLimit:    50,
 		ContinuationPolicy: ContinuationPolicyReuseThread,
 		TaskMode:           TaskModeNormalTask,
 		RepositoryMode:     RepositoryModeSelected,
@@ -37,7 +38,7 @@ func fullyPopulatedExportAutomation(t *testing.T) exportAutomation {
 
 // AC-40: top-level keys in fixed order version, type, automations, warnings (warnings
 // omitted here since empty); automation keys in fixed order name, description,
-// enabled, max_concurrent_runs, continuation_policy, task_mode, repository_mode,
+// enabled, max_concurrent_runs, run_history_limit, continuation_policy, task_mode, repository_mode,
 // retry_policy, task_title_template, prompt, agent_profile,
 // executor_profile, workflow, repositories, triggers; trigger keys in fixed order
 // type, enabled, config.
@@ -56,6 +57,7 @@ func TestMarshalExportDocument_AC40KeyOrder(t *testing.T) {
 		"description:",
 		"enabled:",
 		"max_concurrent_runs:",
+		"run_history_limit:",
 		"continuation_policy:",
 		"task_mode:",
 		"repository_mode:",
@@ -103,7 +105,7 @@ func TestMarshalExportDocument_OmitsEmptyOptionalFields(t *testing.T) {
 		t.Fatalf("marshalExportDocument: %v", err)
 	}
 	s := string(out)
-	for _, absent := range []string{"description:", "task_title_template:", "prompt:", "agent_profile:", "executor_profile:", "workflow:", "repositories:"} {
+	for _, absent := range []string{"description:", "run_history_limit:", "task_title_template:", "prompt:", "agent_profile:", "executor_profile:", "workflow:", "repositories:"} {
 		if strings.Contains(s, absent) {
 			t.Errorf("expected %q omitted for empty field, got:\n%s", absent, s)
 		}

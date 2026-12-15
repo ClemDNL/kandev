@@ -541,6 +541,9 @@ func (s *Service) createAutomation(ctx context.Context, req *CreateAutomationReq
 	if req.WorkspaceID == "" {
 		return nil, fmt.Errorf("workspace_id is required")
 	}
+	if err := validateRunHistoryLimit(req.RunHistoryLimit); err != nil {
+		return nil, err
+	}
 
 	maxRuns := req.MaxConcurrentRuns
 	if maxRuns <= 0 {
@@ -640,6 +643,8 @@ func (s *Service) createAutomation(ctx context.Context, req *CreateAutomationReq
 		MCPSelection:                     req.MCPSelection.Clone(),
 		Enabled:                          true,
 		MaxConcurrentRuns:                maxRuns,
+		RunHistoryLimit:                  req.RunHistoryLimit,
+		RunHistoryPolicyActorID:          initialRunHistoryPolicyActor(ctx, req.RunHistoryLimit),
 		ContinuationPolicy:               continuationPolicy,
 		PRContinuationSettings:           req.PRContinuationSettings,
 	}
@@ -771,6 +776,16 @@ func (s *Service) ListAutomations(ctx context.Context, workspaceID string) ([]*A
 func (s *Service) UpdateAutomation(ctx context.Context, id string, req *UpdateAutomationRequest) (*Automation, error) {
 	if err := s.authorizeAutomation(ctx, id); err != nil {
 		return nil, err
+	}
+	if err := validateRunHistoryUpdate(req.RunHistoryLimit, req.ExpectedRunHistoryPolicyRevision); err != nil {
+		return nil, err
+	}
+	if req.isRunHistoryPolicyOnly() {
+		saved, err := s.store.updateRunHistoryPolicy(ctx, id, req)
+		if err != nil {
+			return nil, err
+		}
+		return s.projectCredentialChoices(ctx, saved)
 	}
 	// Checked here rather than inside authorizeUpdatedReferences because,
 	// unlike the workflow and repository checks there, profile existence is not

@@ -202,7 +202,7 @@ confirmation drawer. Cancel leaves dedup untouched.
 
 ## Work orders
 
-- [ ] [Task 01: Run history limit setting](task-01-run-history-limit-setting.md)
+- [x] [Task 01: Run history limit setting](task-01-run-history-limit-setting.md)
 - [ ] [Task 02: Prune excess runs](task-02-prune-excess-runs.md)
 - [ ] [Task 03: Editor field and pruned refresh](task-03-editor-field-and-refresh.md)
 - [ ] [Task 04: E2E and public docs](task-04-e2e-and-docs.md)
@@ -211,7 +211,8 @@ Dependency order: 01, then 02 and 03 (parallel-safe), then 04.
 
 ## Verification results
 
-Pending.
+Task 01 passed. See the [work order results](task-01-run-history-limit-setting.md#results),
+including the extended timeout needed by store conformance.
 
 ## Risks
 

@@ -27,6 +27,9 @@ var automationFieldDispositions = map[string]fieldDisposition{
 	"TaskTitleTemplate":                {exported: true, yamlKey: "task_title_template"},
 	"Enabled":                          {exported: true, yamlKey: "enabled"},
 	"MaxConcurrentRuns":                {exported: true, yamlKey: "max_concurrent_runs"},
+	"RunHistoryLimit":                  {exported: true, yamlKey: "run_history_limit"},
+	"RunHistoryPolicyRevision":         {exported: false}, // Local concurrency token.
+	"RunHistoryPolicyActorID":          {exported: false}, // Local authorization state.
 	"ContinuationPolicy":               {exported: true, yamlKey: "continuation_policy"},
 	"TaskMode":                         {exported: true, yamlKey: "task_mode"},
 	"ManagedDestination":               {exported: true, yamlKey: "managed_destination"},

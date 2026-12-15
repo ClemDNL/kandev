@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/kandev/kandev/internal/settingscatalog"
 	ws "github.com/kandev/kandev/pkg/websocket"
 )
@@ -46,6 +48,27 @@ func TestValidateSettingsPatchRejectsFractionalIntegers(t *testing.T) {
 		"terminal_font_size": json.RawMessage(`13.5`),
 	}); err == nil {
 		t.Fatal("fractional integer was accepted")
+	}
+}
+
+func TestSettingsUpdateRejectsRunHistoryPolicyFields(t *testing.T) {
+	registry, err := settingscatalog.DefaultRegistry()
+	require.NoError(t, err)
+	h := &Handlers{settingsRegistry: registry, settingsOperations: settingsResourceListStub{}}
+	target := settingscatalog.ResourceTarget{
+		ResourceType: "automation", ResourceID: stringPtr("automation-1"), WorkspaceID: stringPtr("workspace-1"),
+	}
+	for _, field := range []string{"run_history_limit", "run_history_policy_revision", "expected_run_history_policy_revision"} {
+		t.Run(field, func(t *testing.T) {
+			msg, err := ws.NewRequest("patch", ws.ActionMCPUpdateSettings, settingsUpdateRequest{
+				Target: target, Changes: map[string]json.RawMessage{field: json.RawMessage(`0`), "name": json.RawMessage(`"not applied"`)},
+			})
+			require.NoError(t, err)
+			reply, err := h.handleUpdateSettings(t.Context(), msg)
+			require.NoError(t, err)
+			require.Equal(t, ws.MessageTypeError, reply.Type, string(reply.Payload))
+			require.Contains(t, string(reply.Payload), "unknown_setting")
+		})
 	}
 }
 

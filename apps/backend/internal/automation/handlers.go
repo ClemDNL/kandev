@@ -25,6 +25,7 @@ func registerWSHandlers(dispatcher *ws.Dispatcher, svc *Service, log *logger.Log
 	dispatcher.RegisterFunc(ws.ActionAutomationGet, wsGet(svc, log))
 	dispatcher.RegisterFunc(ws.ActionAutomationCreate, wsCreate(svc, log))
 	dispatcher.RegisterFunc(ws.ActionAutomationUpdate, wsUpdate(svc, log))
+	dispatcher.RegisterFunc(ws.ActionAutomationRetentionPreflight, wsRetentionPreflight(svc))
 	dispatcher.RegisterFunc(ws.ActionAutomationDelete, wsDelete(svc, log))
 	dispatcher.RegisterFunc(ws.ActionAutomationEnable, wsEnable(svc, log))
 	dispatcher.RegisterFunc(ws.ActionAutomationDisable, wsDisable(svc, log))
@@ -106,11 +107,17 @@ func wsCreate(svc *Service, _ *logger.Logger) func(ctx context.Context, msg *ws.
 		if isMCPAutomationContext(ctx) {
 			return automationMCPMutationDenied(msg)
 		}
-		payload, _ := parseMap(msg)
-		if raw, present := payload["mcp_selection"]; present && raw == nil {
+		var payload map[string]json.RawMessage
+		if err := msg.ParsePayload(&payload); err != nil {
+			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
+		}
+		if err := validateRunHistoryPayload(payload, false); err != nil {
+			return automationMutationError(msg, err)
+		}
+		if string(payload["mcp_selection"]) == "null" {
 			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "mcp_selection cannot be null", nil)
 		}
-		if raw, present := payload["personal_credential_bindings"]; present && raw == nil {
+		if string(payload["personal_credential_bindings"]) == "null" {
 			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "personal_credential_bindings cannot be null", nil)
 		}
 		var req CreateAutomationRequest
@@ -144,18 +151,25 @@ func wsUpdate(svc *Service, log *logger.Logger) func(ctx context.Context, msg *w
 		if isMCPAutomationContext(ctx) {
 			return automationMCPMutationDenied(msg)
 		}
-		payload, _ := parseMap(msg)
-		id, _ := payload["id"].(string)
+		var payload map[string]json.RawMessage
+		if err := msg.ParsePayload(&payload); err != nil {
+			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "invalid payload", nil)
+		}
+		var id string
+		_ = json.Unmarshal(payload["id"], &id)
 		if id == "" {
 			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "id required", nil)
 		}
-		if raw, present := payload["plugin_tools"]; present && raw == nil {
+		if err := validateRunHistoryPayload(payload, true); err != nil {
+			return automationMutationError(msg, err)
+		}
+		if string(payload["plugin_tools"]) == "null" {
 			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "plugin_tools cannot be null", nil)
 		}
-		if raw, present := payload["mcp_selection"]; present && raw == nil {
+		if string(payload["mcp_selection"]) == "null" {
 			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "mcp_selection cannot be null", nil)
 		}
-		if raw, present := payload["personal_credential_bindings"]; present && raw == nil {
+		if string(payload["personal_credential_bindings"]) == "null" {
 			return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeBadRequest, "personal_credential_bindings cannot be null", nil)
 		}
 		var req UpdateAutomationRequest
@@ -393,6 +407,9 @@ func wsUpdateTrigger(svc *Service, log *logger.Logger) func(ctx context.Context,
 }
 
 func automationMutationError(msg *ws.Message, err error) (*ws.Message, error) {
+	if response, mapped, mapErr := runHistoryMutationError(msg, err); mapped {
+		return response, mapErr
+	}
 	if errors.Is(err, ErrCredentialsUnavailable) {
 		return ws.NewError(msg.ID, msg.Action, ws.ErrorCodeValidation, ErrCredentialsUnavailable.Error(), CredentialValidationDetails(err))
 	}

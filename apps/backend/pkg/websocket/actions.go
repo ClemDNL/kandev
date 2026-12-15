@@ -721,6 +721,7 @@ const (
 	ActionAutomationGet                 = "automation.get"
 	ActionAutomationCreate              = "automation.create"
 	ActionAutomationUpdate              = "automation.update"
+	ActionAutomationRetentionPreflight  = "automation.retention_preflight"
 	ActionAutomationDelete              = "automation.delete"
 	ActionAutomationEnable              = "automation.enable"
 	ActionAutomationDisable             = "automation.disable"

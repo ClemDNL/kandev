@@ -93,6 +93,7 @@ This table is the contract AC-22 tests against. Every field of `Automation` and
 | `Automation` | `MaxConcurrentRuns` | exported → `max_concurrent_runs` |
 | `Automation` | `RunHistoryLimit` | exported → `run_history_limit` when nonzero |
 | `Automation` | `RunHistoryPolicyRevision` | excluded — mutation coordination |
+| `Automation` | `RunHistoryPolicyActorID` | excluded — local authorization state |
 | `Automation` | `Triggers` | exported → `triggers` |
 | `Automation` | `WorkflowID` | exported → `workflow.name` (renamed; resolved to a descriptor) |
 | `Automation` | `WorkflowStepID` | exported → `workflow.step` (renamed; resolved to a descriptor) |

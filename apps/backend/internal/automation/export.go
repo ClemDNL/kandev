@@ -20,7 +20,7 @@ type exportDocument struct {
 }
 
 // exportAutomation is a single automation's exported form. Key order is pinned by
-// AC-40: name, description, enabled, max_concurrent_runs, continuation_policy,
+// AC-40: name, description, enabled, max_concurrent_runs, run_history_limit, continuation_policy,
 // task_mode, managed_destination, repository_mode, task_title_template, prompt,
 // agent_profile, executor_profile, workflow, repositories, triggers.
 //
@@ -33,6 +33,7 @@ type exportAutomation struct {
 	Description        string                                `yaml:"description,omitempty"`
 	Enabled            bool                                  `yaml:"enabled"`
 	MaxConcurrentRuns  int                                   `yaml:"max_concurrent_runs"`
+	RunHistoryLimit    int                                   `yaml:"run_history_limit,omitempty"`
 	ContinuationPolicy ContinuationPolicy                    `yaml:"continuation_policy"`
 	PRMergedAction     PREndAction                           `yaml:"pr_merged_action,omitempty"`
 	PRClosedAction     PREndAction                           `yaml:"pr_closed_action,omitempty"`

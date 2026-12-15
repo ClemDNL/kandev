@@ -159,6 +159,7 @@ func (s *Service) buildExportAutomation(ctx context.Context, tx *sqlx.Tx, a *Aut
 		Description:       a.Description,
 		Enabled:           a.Enabled && !hasCredentialChoices,
 		MaxConcurrentRuns: a.MaxConcurrentRuns,
+		RunHistoryLimit:   a.RunHistoryLimit,
 		ContinuationPolicy: func() ContinuationPolicy {
 			if a.ContinuationPolicy == "" {
 				return ContinuationPolicyNewTask

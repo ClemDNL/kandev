@@ -76,6 +76,9 @@ const createTablesSQL = `
 		execution_mode TEXT NOT NULL DEFAULT 'task',
 		enabled BOOLEAN DEFAULT 1,
 		max_concurrent_runs INTEGER DEFAULT 1,
+		run_history_limit INTEGER NOT NULL DEFAULT 0,
+		run_history_policy_revision BIGINT NOT NULL DEFAULT 0,
+		run_history_policy_actor_id TEXT NOT NULL DEFAULT '',
 		continuation_policy TEXT NOT NULL DEFAULT 'new_task',
 		continuation_task_id TEXT DEFAULT '',
 		webhook_secret TEXT DEFAULT '',
@@ -296,6 +299,9 @@ const createTablesSQL = `
 // installs; these ALTERs cover DBs already initialized from an earlier
 // commit on this branch.
 const (
+	migrateRunHistoryLimitSQL                   = `ALTER TABLE automations ADD COLUMN run_history_limit INTEGER NOT NULL DEFAULT 0`
+	migrateRunHistoryPolicyRevisionSQL          = `ALTER TABLE automations ADD COLUMN run_history_policy_revision BIGINT NOT NULL DEFAULT 0`
+	migrateRunHistoryPolicyActorSQL             = `ALTER TABLE automations ADD COLUMN run_history_policy_actor_id TEXT NOT NULL DEFAULT ''`
 	migrateTaskTitleSQL                         = `ALTER TABLE automations ADD COLUMN task_title_template TEXT DEFAULT ''`
 	migrateExecutionModeSQL                     = `ALTER TABLE automations ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'task'`
 	migrateRepositoryIDSQL                      = `ALTER TABLE automations ADD COLUMN repository_id TEXT NOT NULL DEFAULT ''`
@@ -395,6 +401,7 @@ const automationColumns = `created_by_user_id, id, workspace_id, name, descripti
 	managed_destination_plugin_id, managed_destination_instance_key, managed_destination_revision,
 	resource_revision, repository_mode, prompt, task_title_template,
 	enabled, max_concurrent_runs, continuation_policy, continuation_task_id, webhook_secret,
+	run_history_limit, run_history_policy_revision, run_history_policy_actor_id,
 	follow_up_prompt, pr_continuation_step_id, pr_merged_action, pr_closed_action,
 	retry_policy, plugin_tools, mcp_selection, mcp_selection_revision, automation_revision, last_triggered_at, created_at, updated_at,
 	execution_mode = 'task' AS legacy_board_card`
@@ -450,6 +457,9 @@ func (s *Store) initSchema() error {
 		{"automations.plugin_tools", schemaSQLForDriver(migratePluginToolsSQL, s.db.DriverName())},
 		{"automations.mcp_selection", `ALTER TABLE automations ADD COLUMN mcp_selection TEXT NOT NULL DEFAULT 'null'`},
 		{"automations.mcp_selection_revision", `ALTER TABLE automations ADD COLUMN mcp_selection_revision BIGINT NOT NULL DEFAULT 0`},
+		{"automations.run_history_limit", migrateRunHistoryLimitSQL},
+		{"automations.run_history_policy_revision", migrateRunHistoryPolicyRevisionSQL},
+		{"automations.run_history_policy_actor_id", migrateRunHistoryPolicyActorSQL},
 		{"automations.automation_revision", schemaSQLForDriver(migrateRetryAutomationRevisionSQL, s.db.DriverName())},
 		{"automation_triggers.trigger_revision", schemaSQLForDriver(migrateTriggerRevisionSQL, s.db.DriverName())},
 		{"automation_runs.retry_group_id", schemaSQLForDriver(migrateRunRetryGroupIDSQL, s.db.DriverName())},
@@ -756,8 +766,9 @@ func (s *Store) insertAutomationWithCredentialChoices(
 			managed_destination_instance_key, managed_destination_revision, resource_revision,
 			repository_mode, prompt, task_title_template, execution_mode,
 			enabled, max_concurrent_runs, continuation_policy, continuation_task_id,
+			run_history_limit, run_history_policy_revision, run_history_policy_actor_id,
 			retry_policy, plugin_tools, automation_revision, webhook_secret, last_triggered_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`), a.CreatedByUserID,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`), a.CreatedByUserID,
 		a.ID, a.WorkspaceID, a.Name, a.Description, a.WorkflowID, a.WorkflowStepID,
 		a.AgentProfileID, a.ExecutorProfileID,
 		string(a.TaskMode), a.ManagedOwnerInstallationID, a.ManagedDestinationInstallationID,
@@ -765,6 +776,7 @@ func (s *Store) insertAutomationWithCredentialChoices(
 		a.ManagedDestinationInstanceKey, a.ManagedDestinationRevision, a.ResourceRevision, string(a.RepositoryMode),
 		a.Prompt, a.TaskTitleTemplate,
 		a.Enabled, a.MaxConcurrentRuns, a.ContinuationPolicy, a.ContinuationTaskID,
+		a.RunHistoryLimit, a.RunHistoryPolicyRevision, a.RunHistoryPolicyActorID,
 		a.RetryPolicyJSON, a.PluginToolsJSON, a.AutomationRevision, a.WebhookSecret,
 		a.LastTriggeredAt, a.CreatedAt, a.UpdatedAt)
 	if err != nil {
@@ -823,15 +835,21 @@ func (s *Store) GetAutomation(ctx context.Context, id string) (*Automation, erro
 	if err != nil {
 		return nil, err
 	}
+	return s.hydrateAutomation(ctx, &a)
+}
+
+func (s *Store) hydrateAutomation(ctx context.Context, a *Automation) (*Automation, error) {
+	id := a.ID
+	var err error
 	a.RetryPolicy, err = decodeRetryPolicy(a.RetryPolicyJSON)
 	if err != nil {
 		return nil, err
 	}
 	a.PluginTools = decodePluginTools(a.PluginToolsJSON)
-	if err := decodeMCPSelection(&a); err != nil {
+	if err := decodeMCPSelection(a); err != nil {
 		return nil, err
 	}
-	hydrateManagedDestination(&a)
+	hydrateManagedDestination(a)
 	triggers, err := s.ListTriggers(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("hydrate triggers: %w", err)
@@ -843,10 +861,10 @@ func (s *Store) GetAutomation(ctx context.Context, id string) (*Automation, erro
 	}
 	a.Repositories = repositories[id]
 	a.RepositoryIDs = repositoryIDs(a.Repositories)
-	if err := s.hydrateCredentialChoices(ctx, &a); err != nil {
+	if err := s.hydrateCredentialChoices(ctx, a); err != nil {
 		return nil, err
 	}
-	return &a, nil
+	return a, nil
 }
 
 func (s *Store) hydrateCredentialChoices(ctx context.Context, a *Automation) error {
@@ -1506,6 +1524,11 @@ func (s *Store) writeAutomationUpdateTx(
 	if err != nil {
 		return err
 	}
+	if req.RunHistoryLimit != nil {
+		if err := writeRunHistoryPolicy(ctx, tx, id, req); err != nil {
+			return err
+		}
+	}
 	if state.CreatorUserID != a.CreatedByUserID {
 		return ErrCredentialSettingsConflict
 	}
@@ -1662,7 +1685,8 @@ func writeAutomationUpdateRow(ctx context.Context, tx *sqlx.Tx, id string, a *Au
 			repository_mode = ?, prompt = ?, task_title_template = ?,
 			enabled = ?, max_concurrent_runs = ?, continuation_policy = ?,
 			retry_policy = ?, plugin_tools = ?, mcp_selection = ?, mcp_selection_revision = ?, automation_revision = automation_revision + 1, updated_at = ?
-		WHERE id = ? AND resource_revision = ? AND mcp_selection_revision = ? AND task_mode = ? RETURNING resource_revision, automation_revision`),
+		WHERE id = ? AND resource_revision = ? AND mcp_selection_revision = ? AND task_mode = ?
+		RETURNING resource_revision, automation_revision, run_history_limit, run_history_policy_revision, run_history_policy_actor_id`),
 		a.Name, a.Description, a.WorkflowID, a.WorkflowStepID,
 		a.AgentProfileID, a.ExecutorProfileID,
 		string(a.TaskMode), a.ManagedOwnerInstallationID, a.ManagedDestinationInstallationID,
@@ -1671,7 +1695,8 @@ func writeAutomationUpdateRow(ctx context.Context, tx *sqlx.Tx, id string, a *Au
 		a.Prompt, a.TaskTitleTemplate,
 		a.Enabled, a.MaxConcurrentRuns, a.ContinuationPolicy,
 		a.RetryPolicyJSON, a.PluginToolsJSON, a.MCPSelectionJSON, a.MCPSelectionRevision, a.UpdatedAt,
-		id, condition.resourceRevision, condition.mcpRevision, condition.taskMode).Scan(&a.ResourceRevision, &a.AutomationRevision)
+		id, condition.resourceRevision, condition.mcpRevision, condition.taskMode).Scan(
+		&a.ResourceRevision, &a.AutomationRevision, &a.RunHistoryLimit, &a.RunHistoryPolicyRevision, &a.RunHistoryPolicyActorID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrAutomationSettingsConflict
 	}

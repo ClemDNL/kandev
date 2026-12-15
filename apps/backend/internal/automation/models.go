@@ -307,6 +307,9 @@ type Automation struct {
 	TaskTitleTemplate                string                          `json:"task_title_template" db:"task_title_template"`
 	Enabled                          bool                            `json:"enabled" db:"enabled"`
 	MaxConcurrentRuns                int                             `json:"max_concurrent_runs" db:"max_concurrent_runs"`
+	RunHistoryLimit                  int                             `json:"run_history_limit" db:"run_history_limit"`
+	RunHistoryPolicyRevision         int64                           `json:"run_history_policy_revision" db:"run_history_policy_revision"`
+	RunHistoryPolicyActorID          string                          `json:"-" db:"run_history_policy_actor_id"`
 	ContinuationPolicy               ContinuationPolicy              `json:"continuation_policy" db:"continuation_policy"`
 	RetryPolicy                      RetryPolicy                     `json:"retry_policy" db:"-"`
 	RetryPolicyJSON                  string                          `json:"-" db:"retry_policy"`
@@ -730,6 +733,7 @@ type CreateAutomationRequest struct {
 	Prompt                     string                           `json:"prompt"`
 	TaskTitleTemplate          string                           `json:"task_title_template"`
 	MaxConcurrentRuns          int                              `json:"max_concurrent_runs"`
+	RunHistoryLimit            int                              `json:"run_history_limit"`
 	ContinuationPolicy         ContinuationPolicy               `json:"continuation_policy,omitempty"`
 	TaskMode                   TaskMode                         `json:"task_mode,omitempty"`
 	ManagedDestination         *ManagedConversationDestination  `json:"managed_destination,omitempty"`
@@ -773,6 +777,8 @@ type UpdateAutomationRequest struct {
 	TaskTitleTemplate                *string                         `json:"task_title_template,omitempty"`
 	Enabled                          *bool                           `json:"enabled,omitempty"`
 	MaxConcurrentRuns                *int                            `json:"max_concurrent_runs,omitempty"`
+	RunHistoryLimit                  *int                            `json:"run_history_limit,omitempty"`
+	ExpectedRunHistoryPolicyRevision *int64                          `json:"expected_run_history_policy_revision,omitempty"`
 	ContinuationPolicy               *ContinuationPolicy             `json:"continuation_policy,omitempty"`
 	FollowUpPrompt                   *string                         `json:"follow_up_prompt,omitempty"`
 	PRContinuationStepID             *string                         `json:"pr_continuation_step_id,omitempty"`

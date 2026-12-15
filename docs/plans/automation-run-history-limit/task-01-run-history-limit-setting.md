@@ -1,7 +1,7 @@
 ---
 id: "01-run-history-limit-setting"
 title: "Run history limit setting"
-status: pending
+status: done
 wave: 1
 depends_on: []
 plan: "plan.md"
@@ -116,4 +116,19 @@ None.
 
 ## Results
 
-Pending.
+Implemented the SQLite/PostgreSQL policy fields and migration, revision-checked
+automation saves, writer preflight, and single YAML/ZIP export. Policy-only
+saves leave the managed destination untouched. The production dispatcher tests
+reject malformed and stale settings without applying unrelated fields.
+
+- Verification commands for automation, PostgreSQL, and MCP handlers passed.
+- The default 10-minute store-conformance timeout expired during the previous
+  stable upgrade suite. The same SQLite/PostgreSQL race suite passed with
+  `-timeout=25m` (756.877 s).
+- The real generic settings dispatcher/backend/store test
+  (`go test ./internal/backendapp -run 'SettingsUpdate.*RunHistory' -count=1`)
+  and `go run ./cmd/sqlguard ./internal` passed.
+- The documentation catalog and full specification lint passed. The settings
+  design now distinguishes the read-only preflight and legacy checkout sweep
+  from destructive history pruning; the export design records the excluded
+  actor field.

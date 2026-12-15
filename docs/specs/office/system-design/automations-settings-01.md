@@ -94,8 +94,9 @@ The WS API uses canonical `repositories` entries with `repository_id` and `base_
 - `automation.create` payload (input) — `repositories?: { repository_id, base_branch }[]`, `task_mode`, and derived `repository_mode`
 - `automation.update` payload (input) — a present-but-empty `repositories` array clears repository access; an absent field leaves it unchanged
 - `automation.get` / `automation.list` responses (output) — ordered repository/base-branch pairs; legacy repository IDs remain a compatibility projection
+- [Run history limit](automation-run-history-limit.md#model-and-api) defines the optional policy, revision, and read-only `automation.retention_preflight` action.
 
-No new endpoints. No HTTP routes change. Sidebar deep-links to `/settings/automations` (flat).
+No HTTP routes change. Sidebar deep-links to `/settings/automations` (flat).
 
 ## State machine
 
@@ -156,7 +157,7 @@ Keeping every run's worktree forever is not a policy, it is a leak. A five-minut
 
 **Policy: the newest `DefaultRunWorktreeRetention` (10) terminal runs per automation keep their worktree. Older terminal runs have their checkout reclaimed.**
 
-What is reclaimed is only the working copy. The run row, its status and error message, the task, and the full transcript all survive, and the branch is left intact (`removeBranch=false`) so commits a run produced remain reachable as a ref. A pruned run is still readable history; it is only no longer *repliable*, because replying needs a workspace to reply in. That is the accepted cost of the policy, and the reason the window is per-automation rather than global — a rarely-firing automation keeps its whole history live.
+This ten-checkout sweep reclaims only the working copy. The run row, its status and error message, the task, and the full transcript all survive. The branch is left intact (`removeBranch=false`). History pruning is a separate, opt-in policy that can permanently remove the run and its task; see [Run history limit](automation-run-history-limit.md).
 
 Mechanics with the history limit off (on, every selected checkout follows [overlapping legacy removal](automation-run-history-legacy-worktrees.md#overlapping-legacy-removal)):
 
