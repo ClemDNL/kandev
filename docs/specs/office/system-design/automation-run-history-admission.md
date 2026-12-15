@@ -173,7 +173,10 @@ only on the confirmed attempts.
 Opening a status-filtered delete dialog calls `automation.runs.reset_preview`
 with purpose `filtered`, the view and the exact displayed run IDs. After
 authorizing them, one writer-consistent snapshot evaluates each ID with the
-same eligibility predicate the writer uses at admission. In Attempts, an
+same eligibility predicate the writer uses at admission. Filter membership
+uses one canonical status-filter predicate shared by preview and
+admission: Running matches both projected Triggered and Task Created rows,
+and every other filter token matches its documented projection. In Attempts, an
 attempt whose deletion would need any group, generation, launch or outbox
 change is skipped, including a sole scheduled retry or several displayed
 attempts of one live group, and the dialog points to timeline group
@@ -419,3 +422,13 @@ durable task cleanup and authorization scope through actual teardown.
 Apply the final token check to every parent-delete store path, including
 direct managed-schedule removal and workspace bulk deletion; a DB cascade
 must never be used as settlement. Do not hold SQL locks across I/O.
+
+Parent deletion is reciprocal with destructive claims under the same
+writer fence. Once the parent gate is taken, a new single or group delete,
+Stop Run or disable cancellation returns retryable busy with no effects.
+Delete and cancellation claims admitted earlier are enrolled by exact
+owner token; the parent waits for or reconciles their recorded effects,
+including an uncertain provider result, before issuing its own stop or
+cleanup and before removing the rows those claims settle against. This
+applies to every parent-delete path above, including direct
+managed-schedule removal (`store_managed_schedules.go`).

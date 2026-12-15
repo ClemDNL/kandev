@@ -293,6 +293,17 @@ the same incarnation still exists, and is dropped otherwise. This does not
 depend on cleanup records, so it holds after physical cleanup and record
 retirement. The existing explicit pre-bind routing path is unchanged.
 
+A frame can pass that check and still be delivered after the deletion and
+the last board read. Lifecycle frames therefore carry the task's
+incarnation and a workspace-monotonic change sequence assigned in the
+writing transaction, and authoritative board snapshots return the
+workspace sequence at read. The web task store
+(`lib/ws/handlers/tasks.ts`) retires a task ID on an exact `task.deleted`
+and ignores every later upsert for it, since task IDs are never reused.
+When a snapshot shows a task absent, the store records that snapshot's
+sequence for the ID and ignores upserts at or below it; a later change,
+such as a task moved back, carries a higher sequence and still applies.
+
 ## Physical provider admission
 
 The retention worker uses an explicit provider allowlist, not the normal

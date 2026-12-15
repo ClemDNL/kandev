@@ -144,7 +144,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   bounded retry while it is shown and scope/generation checks on completion
   (`use-workflow-snapshot.ts`). Test one notice, a lost `task.deleted`, one
   failed or superseded board read, and a successful retry without
-  navigation, reconnect or another notice.
+  navigation, reconnect or another notice. In the task store
+  (`lib/ws/handlers/tasks.ts`), an upsert for a task retired by
+  `task.deleted`, or at or below the sequence of a snapshot that showed it
+  absent, is ignored; a later-sequence upsert of a moved-back task applies.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.
@@ -210,7 +213,7 @@ the user switches to it.
 ```bash
 (cd apps && pnpm install --frozen-lockfile)
 (cd apps/web && pnpm exec vitest run components/automations/automation-editor-groups.test.tsx components/automations/automation-payload.test.ts components/automations/automation-editor-save.test.ts components/automations/runs-section.test.tsx lib/ws/handlers/automation-runs.test.ts components/runs/use-automation-run-recorded.test.ts)
-(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts hooks/use-workflow-snapshot.test.ts)
+(cd apps/web && pnpm exec vitest run hooks/domains/settings/use-automation-runs.test.ts hooks/domains/settings/use-automation-runs-delete.test.ts components/runs/use-automation-activity.test.ts components/runs/use-workspace-runs.test.ts hooks/use-workflow-snapshot.test.ts lib/ws/handlers/tasks.test.ts)
 (cd apps/web && pnpm run typecheck)
 (cd apps/web && pnpm run i18n:check)
 (cd apps/web && pnpm run lint)

@@ -101,7 +101,8 @@ and a long-lived shell or process holds its admission for its lifetime.
 The final verdict also records a digest of the admin entry's per-worktree
 state: HEAD, index bytes, worktree-local refs, `info/` files, the exact
 `gitdir` backlink and `commondir` contents with their resolved ownership
-(as `manager_state.go` checks them), and
+(as `manager_state.go` checks them), standalone per-worktree recovery refs
+such as `ORIG_HEAD` and `AUTO_MERGE`, and
 unfinished-operation state. A job that blocks before the admin `moved`
 checkpoint (phase 4) releases the fence; resuming retakes it and requires
 the digest to match, otherwise the admin entry is kept. From that
@@ -288,6 +289,14 @@ verdict. It is separate from the preservation status projection:
   `refs/bisect/*`, `refs/rewritten/*`); an unreadable enumeration fails
   closed. Reflogs are not preserved, matching `git worktree remove`.
   The repository-shared `refs/stash` is not removed.
+- **Recovery refs.** A finished Kandev rebase or merge leaves a clean
+  checkout with a symbolic HEAD, but its old tip can survive only through a
+  standalone per-worktree ref in the admin directory (`ORIG_HEAD`,
+  `AUTO_MERGE`) outside `refs/*`. Read every such file callback-free. Each
+  commit it names must be reachable, checked callback-free, from a durable
+  shared ref: a local branch (`refs/heads/*`) or tag (`refs/tags/*`), not a
+  remote-tracking ref that fetch can prune. An unreachable commit, or
+  unreadable evidence, refuses removal; retention still writes no refs.
 - **Unfinished Git operations.** Porcelain status can be empty while an
   operation is in progress, for example after Kandev's merge leaves
   conflicts that a user resolves to the current contents. Reject state in

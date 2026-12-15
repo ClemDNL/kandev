@@ -291,6 +291,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   is blocked, let an admitted writer retarget the admin entry's `gitdir`
   backlink to another checkout with the lock and other digest fields
   unchanged: resume refuses and the entry is kept.
+  Rebase a real linked Worktree through the agentctl Git handler so its old
+  tip is reachable only from `ORIG_HEAD`: preflight refuses for automatic
+  pruning and overlapping legacy removal, and the commit stays; a control
+  whose old tip is on a local branch is removed.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -424,7 +428,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Hold a protected task update before routing, commit pruning, deliver the
   prune and delete notifications, then release the old update, and again
   after physical cleanup completes: the same-workspace non-creator receives
-  no old payload or task ID.
+  no old payload or task ID. Pause an update after its live-row check,
+  apply the deletion and the last board read, then release it, including
+  on a peer whose `task.deleted` was lost: the card does not return.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Repeat with a dirty eleventh terminal checkout
@@ -522,6 +528,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   an exact pre-bind dispatch, a reset after its first effect, and an accepted
   managed input with a lost reply. Recover the original operations without
   orphaning tasks, losing evidence, or repeating teardown.
+  On independent connections, take the parent gate while a group delete is
+  between tasks and while a Stop or disable cancellation has an uncertain
+  provider result, in both orders and through direct managed-schedule
+  removal: the parent waits for or reconciles the claim, issues no
+  duplicate stop or cleanup, and a claim attempted after the gate is busy.
   On independent PostgreSQL connections, race a single-run delete and a
   filtered delete-all per-run call against an unscoped reset in both
   orders, pausing after each side's admission: exactly one stop and cleanup
@@ -565,6 +576,9 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.
+  Filter Running with a projected Triggered row, a Task Created row and a
+  Succeeded control: preview and dispatcher agree that only the first two
+  match, and a changed row version still rejects before any effect.
 
 ## Verification
 
