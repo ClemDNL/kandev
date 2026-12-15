@@ -44,7 +44,8 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   release: assert the exact wire keys, policy success and the peer's prompt.
   A dirty trigger draft plus a policy change never auto-retries.
   Before promoting a discovered local repository (`createRepositoryAction`),
-  Save calls `automation.retention_preflight` (Task 01) for the proposed
+  a Save that edits an existing automation and changes its policy calls
+  `automation.retention_preflight` (Task 01) for the proposed
   limit and revision and stops with no repository, trigger or automation
   mutation on `stale` or `busy`. Promotion is an existing, idempotent,
   user-chosen workspace action and is not rolled back. If a race rejects
@@ -53,6 +54,10 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   before the preflight and a stale policy with a discovered repository and a
   dirty trigger draft: nothing changes, and the draft submits after the
   conflict is resolved. Test the documented race after the preflight too.
+  Classify the policy change before any repository side effect. A create
+  with a discovered repository and the limit on, and an unrelated
+  discovered-repository edit from a stale policy baseline, call no policy
+  preflight; a genuine stale mixed update still stops before promotion.
 - `RunHistoryLimitField` and the section dirty keys.
 - `automation.runs.pruned` WS handler emitting on the run-recorded channel, and
   the narrowed channel listener type. The same handler refetches Kanban
@@ -174,6 +179,9 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   before the prune, lose `task.deleted`, apply a newer complete snapshot
   omitting the ID, then release the read: the card is not admitted; a
   later valid task admission still applies.
+  Deliver the production source-removal `task.deleted` with
+  `transfer_operation_id`, then a later move back with the same ID: the
+  card returns. A genuine prune followed by a stale upsert stays rejected.
 - Copy in every supported locale. Correct `deleteAllRunsDescription` and
   `deleteAllRunsScopedDescription`: manual deletion removes run records and
   hidden run tasks, while visible Kanban tasks stay.

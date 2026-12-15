@@ -334,7 +334,15 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   reaches its original tip; a remote-tracking-only Pull control succeeds.
   Restore a quarantined directory into the vacated original checkout name
   after the move, in both acquisition orders: the losing restore changes
-  neither files nor quarantine state.
+  neither files nor quarantine state. Race a normal and a forced
+  quarantine purge, and a permanent deletion, against reservation and
+  against a committed job with no task row, on independent PostgreSQL
+  connections: a losing purge issues no Git command, removes no bytes and
+  leaves quarantine state unchanged.
+  In a normal clone without alternates or promisor packs, make one tracked
+  blob unreadable while its working file is intact: preflight refuses for
+  automatic pruning and overlapping legacy reclaim; a healthy control is
+  removed.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -646,6 +654,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   stops or revokes first and then has its first teardown refused ends in an
   immutable zero-row `partial`: no row or restorable work disappears,
   replay repeats nothing, and refused rows keep their dedup keys.
+  On two PostgreSQL connections, pause a lower-numbered task create before
+  commit, commit a competing membership change, and read the board through
+  both snapshot endpoints: the paused create and a move, once committed,
+  carry a number above the snapshot's watermark and still apply.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.

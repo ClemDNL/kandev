@@ -190,16 +190,23 @@ retention work even after the task row is gone. Prepared, committed and
 blocked retention jobs project an explicit `retention_reserved`
 classification on every recorded root name that never conveys discard
 authority, unlike the ordinary cleanup projection in
-`task/retention/protection.go`. Dependency removal, orphan quarantine and
-quarantine restore (`storage/operations.go`, `Provider.Restore`) take the
-same reciprocal physical-path admission with a fresh check at the effect
-boundary, with or without a task row. Restore checks both of its endpoints
-before creating the parent and holds the admission through rename, state
-persistence and any compensation, so it cannot fill a vacated original
-name while a committed job owns it. Only the exact retention cleanup
-attempt bypasses it as owner. A storage operation already past its
-inventory read and losing that admission makes no move, deletion,
-quarantine state or inventory change.
+`task/retention/protection.go`. Dependency removal, orphan quarantine,
+quarantine restore (`storage/operations.go`, `Provider.Restore`), and
+permanent deletion and normal or forced quarantine purge
+(`workspaces/provider.go`, with its Git callback in `manager_cleanup.go`)
+take the same reciprocal physical-path admission with a fresh check at the
+effect boundary, with or without a task row. A purge fences the original
+path, the quarantine path and every checkout and admin entry its Git
+callback can touch, verifies them on the writer, and holds the admission
+through Git, deletion and the quarantine transition; the force flag is no
+authority over a retention-owned footprint, and neither the `s.ro`
+inventory read nor the process-local mutation token is admission. Restore
+checks both of its endpoints before creating the parent and holds the
+admission through rename, state persistence and any compensation, so it
+cannot fill a vacated original name while a committed job owns it. Only
+the exact retention cleanup attempt bypasses it as owner. A storage
+operation already past its inventory read and losing that admission makes
+no Git command, move, deletion, quarantine state or inventory change.
 
 ## Mount confinement
 
@@ -248,6 +255,15 @@ verdict. It is separate from the preservation status projection:
   symbolic link must still be a link whose target bytes match its blob. On
   Windows, where the executable bit is not represented, compare type only.
   An ambiguous or unreadable mode fails closed.
+- **Object readability.** A matching index hash does not prove Git can
+  still read that blob, and status and ancestry checks need not read it.
+  In batches and callback-free (`git cat-file --batch`, with the same
+  no-lazy-fetch and no-replace environment), read and hash-verify from the
+  common object store the HEAD commit and its full tree, every staged blob,
+  and each recovery commit and its tree. A missing, corrupt or unreadable
+  object fails closed. This runs before commit and before the checkout
+  move, and again for the surviving witnesses before the admin entry is
+  discarded.
 - **Submodules and nested repositories.** Any populated submodule makes the
   checkout ineligible: keep the task and run and log the reason. In a
   linked worktree its Git directory lies under the admin directory, so its

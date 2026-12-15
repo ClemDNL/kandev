@@ -57,8 +57,20 @@ A frame can pass that read and still be delivered after the deletion and
 the last board read. Lifecycle frames therefore carry the task's
 incarnation and a workspace-monotonic change sequence assigned in the
 writing transaction. The web task store (`lib/ws/handlers/tasks.ts`)
-retires a task ID on an exact `task.deleted` and ignores every later upsert
-for it, since task IDs are never reused.
+retires a task ID only on a terminal `task.deleted`, and then ignores every
+later upsert for it, since task IDs are never reused. A `task.deleted`
+carrying `transfer_operation_id` is a live task leaving this scope: it goes
+to scoped membership reconciliation before any tombstone and never retires
+the ID, so the same task can move back.
+
+A watermark is a closed, committed prefix for its scope, not an allocation
+order. Every membership-changing write (create, delete, move, archive and
+unarchive) increments a per-workspace counter row under a row lock held
+through its commit, taking both workspaces in stable order for a move, so
+no lower number can commit after a higher one is visible. Both snapshot
+endpoints (`workflow_handlers.go`) read membership and that counter in one
+database snapshot. Frames for other updates carry the current counter
+value without taking the lock; they never decide absence.
 
 An authoritative board snapshot returns its membership rows and a
 watermark from the same database snapshot, for its exact scope (workspace,
