@@ -135,9 +135,13 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   loaded page: the preview's skip count includes it and the surviving work
   is unchanged. Filter Scheduled with a sole scheduled retry, and with two
   displayed attempts of one live group: the dialog counts them as skipped,
-  points to the retry timeline and sends no request for them. Each request
-  carries the selected status and the selecting
-  row's version from the preview; a stale-row rejection shows an error and
+  points to the retry timeline and sends no request for them. Each per-run
+  request carries the selected status and the selecting row's version; a
+  timeline group request carries the selecting run ID, selected status,
+  group generation and the preview's full `{run_id, status_revision}`
+  vector for its attempts. Assert that wire vector through the real
+  dialog, and that a sibling-only change with no client refresh is
+  rejected with no cancellation. A stale-row rejection shows an error and
   refreshes, without retrying the delete. A transport failure or pending
   claim is not a refusal: the filtered list stays stale and destructive
   controls disabled while the editor reads each request's state by its

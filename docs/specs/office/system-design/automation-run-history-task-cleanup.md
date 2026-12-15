@@ -55,9 +55,18 @@ It uses the task system's existing cleanup queue without adding a second queue.
   or unverifiable evidence keeps both records. Automation retention does
   not grant SSH reclaim permission.
   The same boundary applies to a present SSH directory: Kandev-managed SSH
-  sessions and shells are fenced, and existing reclaim checks verify the
-  directory incarnation and cleanliness immediately before removal. Shells
-  or processes started on that host outside Kandev are not fenced.
+  sessions and shells are fenced, and reclaim verifies the directory
+  incarnation and cleanliness immediately before removal. Shells or
+  processes started on that host outside Kandev are not fenced.
+  Plain porcelain status (`executor_ssh_reclaim.go`) is not a no-discard
+  verdict: index flags and stat settings can hide tracked dirt, and status
+  can run callbacks. Retention uses its own SSH verdict at preparation and
+  at the identity-bound final recheck: Git callbacks disabled (fsmonitor,
+  untracked cache, optional locks), external clean and process filters
+  refused, assume-unchanged and materialized skip-worktree entries refused,
+  and every tracked file's content and mode compared with the index
+  independently of the stat cache. A remote that cannot supply this
+  evidence keeps both records. Ordinary SSH reclaim is unchanged.
 - Preserve the ten-checkout worktree-only policy. For worktrees (including
   candidates already selected) that can overlap an enabled history policy,
   order reservation publication and legacy reclaim under the existing

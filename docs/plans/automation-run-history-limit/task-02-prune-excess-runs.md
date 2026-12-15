@@ -250,7 +250,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Admit a Kandev-managed SSH shell before reservation: the task, run and
   bytes stay. After reservation, a new shell is rejected without any runtime
   call. An out-of-band write before the final reclaim recheck keeps the
-  bytes and the recoverable job.
+  bytes and the recoverable job. On a real SSH target, hide a tracked change
+  behind assume-unchanged before preparation, and separately dirty it
+  before the final recheck: both keep task, run and bytes. An fsmonitor
+  and an external filter canary never run; a clean control is removed.
   Pause real local worktree cleanup after audit, substitute the path, and
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
@@ -335,7 +338,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   error and the kept branch still reaches its original tip; a
   remote-tracking-only Pull control succeeds. After pruning, a real
   `PullBeforeWorktree` create and recreate of an unrelated named branch
-  through its explicit `<branch>:<branch>` fetch succeeds.
+  through its explicit `<branch>:<branch>` fetch succeeds. After
+  checkout-only reclaim, recreate the PR Worktree with a fetched snapshot
+  that diverges from the kept branch: the branch and its audited tips stay,
+  with a typed conflict, including after restart; a snapshot that contains
+  the tips recreates normally.
   Restore a quarantined directory into the vacated original checkout name
   after the move, in both acquisition orders: the losing restore changes
   neither files nor quarantine state. Race a normal and a forced
@@ -485,7 +492,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   on a peer whose `task.deleted` was lost: the card does not return.
   Commit the joint deletion between the former existence and audience
   reads of a protected task frame and of a `session.state_changed` frame:
-  a same-workspace non-creator client receives neither payload.
+  a same-workspace non-creator client receives neither payload. Hold a real
+  protected status summary and a review frame until after the joint commit,
+  releasing them before and after cleanup retires its metadata: no
+  non-creator receives the frame or the task ID.
   Age a dirty idle checkout under an enabled policy beyond ten and force
   legacy-first ordering: bytes and inventory survive and no hook runs; a
   clean control is removed. Repeat with a dirty eleventh terminal checkout
@@ -680,15 +690,15 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
 
 ```bash
 (cd apps/backend && go test ./internal/automation/ ./internal/github ./internal/orchestrator/messagequeue -run 'PruneRunHistory|ListPrunableRuns|RunHistoryPruner|RunRecorded|AutomationRetention' -race -count=1)
-(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/github ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
+(cd apps/backend && KANDEV_TEST_POSTGRES_DSN="${KANDEV_TEST_POSTGRES_DSN:?set a test DSN}" go test ./internal/automation/ ./internal/github ./internal/task/repository/sqlite ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/terminal/repository ./internal/backendapp ./internal/system/storage ./internal/system/storage/workspaces -run 'PruneRunHistory|ListPrunableRuns|AutomationRetention' -count=1)
 (cd apps/backend && go test ./internal/task/repository/sqlite ./internal/task/service ./internal/office/repository/sqlite ./internal/analytics/repository/sqlite ./internal/canvas ./internal/backendapp -run 'AutomationRetention' -race -count=1)
-(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/gateway/websocket ./internal/orgunit ./internal/orchestrator ./internal/worktree ./internal/task/changes -run 'AutomationRetention' -race -count=1)
+(cd apps/backend && go test ./internal/agent/handlers ./internal/agent/runtime/lifecycle ./internal/agentctl/server/api ./internal/agentctl/server/process ./internal/gateway/websocket ./internal/orgunit ./internal/orchestrator ./internal/worktree ./internal/task/changes ./internal/system/storage ./internal/system/storage/workspaces -run 'AutomationRetention' -race -count=1)
 (cd apps/backend && go test ./internal/gateway/websocket/ -run 'AutomationRunsPruned' -race -count=1)
 (cd apps/backend && go run ./cmd/sqlguard ./internal)
 ```
 
-Native gate: add `AutomationRetention` runs for `./internal/worktree` and
-`./internal/system/storage/workspaces` to the native Windows suite in
+Native gate: add `AutomationRetention` runs for `./internal/worktree`,
+`./internal/system/storage` and `./internal/system/storage/workspaces` to the native Windows suite in
 `.github/workflows/backend-tests.yml` and to a macOS job (for example next
 to `.github/workflows/pty-compatibility.yml`). Each host covers a clean
 success, a replacement, a foreign reparse point or mount, and a crash

@@ -179,8 +179,10 @@ the filtered preview below; a shown row without a retry group gets an exact
 per-run request. The writer admits a group request once, under the
 automation fence and before any stop: a group whose current attempts or
 generation differ is rejected as stale with no effects. The request also
-carries the preview's `status_revision` for every attempt in the group,
-and the claim compares that whole vector at the same linearization point,
+carries the selecting run ID, the selected status, the group generation
+and the preview's frozen `{run_id, status_revision}` vector for every
+attempt in the group. Missing, duplicate, extra or mismatched entries are
+rejected, and the claim compares that whole vector at the same linearization point,
 so a sibling whose task, session or launch target changed rejects the
 claim before any stop, revocation or teardown. Otherwise it
 records a group delete claim that keeps new attempts and launch admission

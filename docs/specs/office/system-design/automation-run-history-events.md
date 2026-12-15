@@ -40,7 +40,8 @@ missing task or run never yields an unprotected audience.
 Ordinary task events captured before the commit (created, updated,
 state-changed) and session-state projections can reach a gateway after it.
 Every workspace fanout path for them (`task_notifications.go`, including
-`session.state_changed`) resolves the exact task incarnation and its
+`session.state_changed` and the `routeTaskProjection` branch for status
+summaries and review events) resolves the exact task incarnation and its
 effective audience in one authoritative read, with four distinct results:
 `missing`, `protected`, `unprotected` and `error`. Only an affirmative
 live `unprotected` result takes the workspace branch. `missing` drops the

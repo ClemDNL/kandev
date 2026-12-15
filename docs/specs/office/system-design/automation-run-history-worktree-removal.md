@@ -386,6 +386,13 @@ writes no ref; other destinations, such as an explicit `<b>:<b>` fetch of
 an unrelated branch, proceed. A later config change therefore cannot let a
 managed fetch prune or overwrite a protected branch.
 
+Kandev's other built-in ref mutations obey the same record. Worktree
+recreate (`worktree add -B` in `manager_lifecycle.go`, including retries
+and the PR snapshot path) and any branch reset resolve the proposed new tip
+under the common Git fence. A protected branch may move only if every
+audited tip stays raw-reachable from the new tip; otherwise the ref is
+left unchanged and the operation returns a typed conflict.
+
 During removal, Git run in a Kandev shell or process for a linked
 workspace is a declared writer like any other write and is fenced by that
 shell's or process's admission, whoever typed the command; Git in an
