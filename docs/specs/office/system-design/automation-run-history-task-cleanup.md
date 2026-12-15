@@ -29,8 +29,12 @@ It uses the task system's existing cleanup queue without adding a second queue.
   preservation state below. Do not reparent children, transfer workspace
   ownership, release group membership, remove dependencies, cancel runs,
   finalize sessions, or delete workspace bytes before commit.
-  Treat tasks with surviving children, shared environments/group owners, or an
-  incoming blocker edge from any extant task as nonexclusive. In particular,
+  Treat tasks with surviving children, a live parent, shared
+  environments/group owners, or an incoming blocker edge from any extant
+  task as nonexclusive; a parent's routine completion gate can count a
+  completed child (`routine_required_subtasks.go`). Check the parent under
+  the hierarchy and task fence at reserve and at commit; reparenting
+  (`task_field_updates.go`) takes the reciprocal fence. In particular,
   pruning cannot release a failed blocker on another task. Row-only pruning
   requires both unchanged authority and another durable owner for subsequent
   task cleanup. Revalidate under the task fence. For an eligible leaf, stage
@@ -66,7 +70,12 @@ It uses the task system's existing cleanup queue without adding a second queue.
   refused, assume-unchanged and materialized skip-worktree entries refused,
   and every tracked file's content and mode compared with the index
   independently of the stat cache. A remote that cannot supply this
-  evidence keeps both records. Ordinary SSH reclaim is unchanged.
+  evidence keeps both records. The identity-bound operation also proves
+  mount confinement on the remote host for the task root and every
+  checkout and admin removal root, at preflight and at removal: no mount
+  at or below a root, including same-device binds, and traversal stops at
+  any change of mount identity. A host that cannot prove this keeps both
+  records. Ordinary SSH reclaim is unchanged.
 - Preserve the ten-checkout worktree-only policy. For worktrees (including
   candidates already selected) that can overlap an enabled history policy,
   order reservation publication and legacy reclaim under the existing

@@ -393,6 +393,18 @@ under the common Git fence. A protected branch may move only if every
 audited tip stays raw-reachable from the new tip; otherwise the ref is
 left unchanged and the operation returns a typed conflict.
 
+While no registered checkout holds the branch, local ref effects are
+guarded too, not only fetch destinations: the integration half of a
+managed Pull (`GitOperator.Pull`, including `--rebase`), standalone
+Rebase, Commit with amend and RenameBranch (`agentctl/server/process/git.go`).
+On a protected branch they may run only if the current tip stays an
+ancestor of the result (fast-forward, merge, a new commit); a rebase,
+amend, rename or non-ancestor reset returns a typed conflict. A Kandev
+recreate that re-registers a checkout for the branch with every audited
+tip reachable retires the record: from then on the branch is an ordinary
+task branch with a live checkout, and its owner's later rewrites are not
+retention effects.
+
 During removal, Git run in a Kandev shell or process for a linked
 workspace is a declared writer like any other write and is fenced by that
 shell's or process's admission, whoever typed the command; Git in an

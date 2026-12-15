@@ -120,6 +120,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Assert no adopted shell is stopped and no late start touches a pruned task.
   A failed blocker keeps its dependent inadmissible; race both creation and
   replacement against pruning and require no dangling edge.
+  Make a completed visible automation task a qualifying child of a
+  surviving routine, and race an ordinary reparent against pruning in both
+  orders: the child survives, the parent's completion gate is unchanged,
+  and no surviving edge points to a deleted task.
   Row-only pruning leaves a discoverable retry-task owner; after its last
   real reference is removed, exercise cleanup and stale delivery fencing.
   Test a lone shared continuation pointer later replaced: the old task must
@@ -230,11 +234,14 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Drop a legacy wake and restart: the durable request is drained and the
   checkout reclaimed. Delete the finalizing run before the owner runs, and
   give the task a newer reference from another automation: the request
-  still reclaims under the settling automation only. Share one idle
-  checkout between automation A (limit off) and B (limit on): A's sweep
-  uses the retention disposition, and enabling B during A's reserved
-  removal, in both orders, never lets the legacy path run; dirty bytes and a
-  cleanup-script canary stay untouched. An unshared off-mode checkout keeps
+  still reclaims under the settling automation only. Share one idle dirty
+  checkout between automations A and B, with independent writer
+  transactions: (1) with B already on, or B's enable winning first, A's
+  sweep uses the retention disposition and touches neither the dirty bytes
+  nor a cleanup-script canary; (2) with both off and A reserving first, B's
+  enable returns `retention_busy` with no policy write and A settles with
+  ordinary legacy behavior; (3) after A settles, B enables and the next
+  overlapping removal uses retention. An unshared off-mode checkout keeps
   legacy behavior.
   Reject mismatched coordination configuration and preserve a peer-private
   aged-out checkout plus a same-path custodian checkout.
@@ -254,6 +261,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   behind assume-unchanged before preparation, and separately dirty it
   before the final recheck: both keep task, run and bytes. An fsmonitor
   and an external filter canary never run; a clean control is removed.
+  Put a sentinel under a Git-ignored bind mount on a real SSH target: a
+  pre-existing mount keeps task, run and sentinel; a mount added before the
+  post-commit recheck keeps the sentinel and the pending job; an unmounted
+  control is removed.
   Pause real local worktree cleanup after audit, substitute the path, and
   prove no script or removal touches the replacement. Exercise a clean
   original and late-dirty original through the same automatic job. Assert
@@ -342,7 +353,12 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   checkout-only reclaim, recreate the PR Worktree with a fetched snapshot
   that diverges from the kept branch: the branch and its audited tips stay,
   with a typed conflict, including after restart; a snapshot that contains
-  the tips recreates normally.
+  the tips recreates normally. With no checkout registered, run
+  `Pull(rebase=true)` on the kept branch with a diverged upstream and
+  remote-tracking-only refspecs, and an amend and a rename: each returns a
+  typed conflict and the audited tips stay reachable; a fast-forward Pull
+  and an unprotected branch proceed. After a recreate retires the record,
+  a rebase in that checkout proceeds as for any task.
   Restore a quarantined directory into the vacated original checkout name
   after the move, in both acquisition orders: the losing restore changes
   neither files nor quarantine state. Race a normal and a forced
