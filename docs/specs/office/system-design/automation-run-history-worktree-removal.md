@@ -99,7 +99,9 @@ the candidate before commit; after commit the job waits with its bytes
 intact. New writers with such a root are refused while the fence is held,
 and a long-lived shell or process holds its admission for its lifetime.
 The final verdict also records a digest of the admin entry's per-worktree
-state: HEAD, index bytes, worktree-local refs, `info/` files and
+state: HEAD, index bytes, worktree-local refs, `info/` files, the exact
+`gitdir` backlink and `commondir` contents with their resolved ownership
+(as `manager_state.go` checks them), and
 unfinished-operation state. A job that blocks before the admin `moved`
 checkpoint (phase 4) releases the fence; resuming retakes it and requires
 the digest to match, otherwise the admin entry is kept. From that
@@ -275,7 +277,12 @@ verdict. It is separate from the preservation status projection:
   refresh uses. Any destination that can match `refs/heads/*` in any of
   these contexts refuses removal. Kandev configures no such refspec, so with
   remote-tracking destinations only, every committed change stays reachable;
-  a later out-of-band config change is outside the guarantee. A
+  a later out-of-band config change is outside the guarantee. Kandev itself
+  sets `origin` before fetches (`repoclone/clone.go`, `executor_resume.go`)
+  and can check out branches in the repository directory, so a conditional
+  include that such a change can activate (`includeIf.hasconfig:` or
+  `includeIf.onbranch:`) anywhere in those config chains refuses removal;
+  `gitdir` conditions are evaluated statically per context. A
   detached HEAD or any worktree-local ref fails closed. Enumerate all of
   Git's worktree-local namespaces callback-free (`refs/worktree/*`,
   `refs/bisect/*`, `refs/rewritten/*`); an unreadable enumeration fails
@@ -377,9 +384,12 @@ on the cleanup job with separate checkout and admin-directory identities:
    remains to audit. Before the admin `moved` checkpoint, require the
    durable checkout-removal checkpoint, the admin-entry fence and a
    matching digest, then, under the common Git fence, verify the original
-   admin incarnation, a lock carrying this operation ID, no
+   admin incarnation, the recorded `gitdir` and `commondir` (a backlink to
+   any other checkout fails closed; the removed checkout need not exist for
+   the comparison), a lock carrying this operation ID, no
    unfinished-operation state and mount confinement before retrying the
-   rename; an interrupted rename is reconciled as in phase 2 without
+   rename or adopting an interrupted one; an interrupted rename is
+   reconciled as in phase 2 without
    assuming any child was deleted. After the checkpoint, resume on the
    moved directory by incarnation and mount checks only, still holding the
    admin-entry fence. Never adopt a foreign lock, never query checkout

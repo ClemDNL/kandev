@@ -43,7 +43,7 @@ misread.
   A separate receipt-only reset may appear in an empty **All** view under the
   [automation run history limit](automation-run-history-limit.md) contract;
   it never deletes runs or tasks.
-- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.8:** A failed delete-all keeps the existing failure behavior: an error toast, then the store reverts to the server's run list (or to the pre-delete snapshot when the recovery refresh also fails). A versioned reset that ends `partial` has already deleted some runs: after the error toast the list stays marked stale instead of reverting to the snapshot, an authoritative read is retried with bounded backoff, and destructive controls stay disabled until one is accepted.
+- **AC-OFFICE-AUTOMATION-RUNS-DELETE-ALL-BY-STATUS-001.8:** A failed delete-all keeps the existing failure behavior: an error toast, then the store reverts to the server's run list (or to the pre-delete snapshot when the recovery refresh also fails). A versioned reset that ends `partial`, or a filtered delete with any request whose outcome is unknown or pending, may already have deleted runs: after the error toast the list stays marked stale instead of reverting to the snapshot, the outcome is settled without resending the delete, an authoritative read is retried with bounded backoff, and destructive controls stay disabled until one is accepted.
 
 ## Migrated source detail
 

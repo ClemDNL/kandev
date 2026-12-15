@@ -76,11 +76,17 @@ It uses the task system's existing cleanup queue without adding a second queue.
   Release on completion/abort; process restart reconciles under exclusive
   worker custody. Keep the ordinary legacy policy and ranking unchanged.
   Run history pruning and overlapping legacy removal in the cleanup
-  custodian, so the existing lease covers both physical effects. On a
-  compatible peer, forward a wake with the finalized task identity over the
-  shared transport to that owner rather than running removal locally.
-  The owner re-reads current selection, liveness and ownership. No in-memory
-  observation from the peer transfers custody.
+  custodian, so the existing lease covers both physical effects. At
+  terminal settlement, in the same transaction, record a coalescible
+  legacy-reclaim request keyed by exact workspace and automation, before
+  pruning or manual deletion can remove the finalizing run. The automation
+  is taken from the settling run, never inferred later from the task. On a
+  compatible peer, the shared transport carries only a wake for that request
+  to the owner rather than running removal locally; the owner drains
+  unconsumed requests on start and reconciliation, so a lost wake delays
+  but never drops work. The owner re-ranks under that identity and re-reads
+  current selection, liveness and ownership. No in-memory observation from
+  the peer transfers custody.
   Before any script, removal, or inventory finalization, verify the original
   placement here as for full deletion. Shared, verified storage is required
   for forwarded physical reclaim. An aged-out checkout on a peer-private

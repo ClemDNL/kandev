@@ -215,6 +215,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   and PostgreSQL. Fire real ordinary and retry-enabled automations, proving
   one execution per occurrence and local execution bus semantics unchanged.
   An idle peer receives pruning; a peer legacy wake reaches its custodian.
+  Drop a legacy wake and restart: the durable request is drained and the
+  checkout reclaimed. Delete the finalizing run before the owner runs, and
+  give the task a newer reference from another automation: the request
+  still reclaims under the settling automation only.
   Reject mismatched coordination configuration and preserve a peer-private
   aged-out checkout plus a same-path custodian checkout.
   Exercise SSH-only targets: clean with opt-in on/off or unknown, known
@@ -283,7 +287,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   Pause after the first admin unlink: a managed writer on the enclosing
   repository cannot enter the moved name, and recovery completes despite
   the digest change the job itself caused. A job blocked before the admin
-  `moved` checkpoint still requires the digest on resume.
+  `moved` checkpoint still requires the digest on resume. While such a job
+  is blocked, let an admitted writer retarget the admin entry's `gitdir`
+  backlink to another checkout with the lock and other digest fields
+  unchanged: resume refuses and the entry is kept.
   Bind-mount a directory with a sentinel file under a Git-ignored path in
   the checkout: preflight refuses with task, run and sentinel intact; a
   mount that appears after commit blocks the job before traversal and the
@@ -387,7 +394,11 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   reachable after refresh during and after unregistration. Give the
   enclosing repository a different effective refspec from the candidate
   (per-worktree config or a conditional include): preflight refuses, and a
-  production branch refresh keeps the unique commit reachable.
+  production branch refresh keeps the unique commit reachable. Add an
+  `includeIf.hasconfig:remote.*.url` include that a Kandev origin change
+  would activate with a branch-targeting refspec: preflight refuses; then
+  change origin through Kandev after an eligible control is unregistered
+  and refreshed, and its retained branch still reaches the original commit.
   Materialize a Worktree cold through the production clone path from a
   remote that honors `--filter=blob:none`: it is kept with its task and run.
   On two connections, race an `attempt_only` delete of a Failed attempt
@@ -547,7 +558,10 @@ open, retry-pending, and live runs. A pass that deleted runs publishes
   two connections, park the delete after its projection read and race a
   terminal completion and a primary-session switch in both orders: when
   the status writer wins, the claim is stale and nothing is stopped,
-  cancelled or deleted.
+  cancelled or deleted. Repeat without a client refresh for task deletion,
+  primary-session deletion, a retry promotion and a plugin receipt failure:
+  when the status writer wins, no claim is recorded and nothing is torn
+  down.
   For the `filtered` timeline preview, load a recent attempt of a group
   beyond the group-page cap whose older attempt is beyond the run-page cap:
   the group is skipped, no request names it, and its unseen task survives.

@@ -147,7 +147,11 @@ unsettled, and rechecks the confirmed revision before its first effect.
 The claim settles in the transaction that removes the run row or records a
 refusal. Restart recovery by owner token completes the recorded effects, or
 releases a claim that issued none. Pruning skips a run with an unsettled
-delete claim.
+delete claim. A filtered item or group request carries a client logical
+operation ID bound to its claim. After an uncertain reply the editor reads
+that operation's state rather than resending; an unknown ID is resolved
+with a scoped `not_admitted` tombstone under the writer fence, as for the
+unscoped reset, and a destructive request is never resent as a new claim.
 
 A per-run call of an Attempts-view filtered delete carries an
 `attempt_only` scope. The ordinary per-run delete cancels the whole retry
@@ -188,11 +192,14 @@ timeline group it validates the matching row, then allows the confirmed
 other-status siblings.
 
 That revalidation and the delete-claim insert are one linearization point.
-Each run carries a `status_revision`. Every writer that changes a run's
-status projection bumps it in its own transaction: run terminal writers
-(`MarkRunTerminal`, `MarkRunTerminalByBinding`), task archive and
-cancellation, and primary-session switches (`session_primary.go`), the
-task-side ones after their task row as today. The claim transaction
+Each run carries a `status_revision`. Every writer of any input of the
+displayed status (`runObservedStatusSQL`) bumps it in its own transaction:
+run terminal writers (`MarkRunTerminal`, `MarkRunTerminalByBinding`), retry
+promotion and cancellation (`retry_claim.go`, retry controls), plugin
+receipt failure (`plugin_webhook_worker.go`), task archive, cancellation
+and deletion (`task.go`), session deletion (`session.go`) and
+primary-session switches (`session_primary.go`). Task- and session-side
+writers bump it after their task row, as today. The claim transaction
 compares the request's version with `status_revision` and inserts the
 claim with a conditional update on that row, taking it `FOR UPDATE
 NOWAIT`; a mismatch is stale, contention returns retryable busy, and no SQL

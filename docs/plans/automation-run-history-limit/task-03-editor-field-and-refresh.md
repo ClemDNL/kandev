@@ -132,7 +132,13 @@ and refresh open run pages when `automation.runs.pruned` arrives.
   points to the retry timeline and sends no request for them. Each request
   carries the selected status and the selecting
   row's version from the preview; a stale-row rejection shows an error and
-  refreshes, without retrying the delete.
+  refreshes, without retrying the delete. A transport failure or pending
+  claim is not a refusal: the filtered list stays stale and destructive
+  controls disabled while the editor reads each request's state by its
+  logical operation ID, then refreshes with bounded retry. In a mixed batch,
+  drop a committed group reply and fail the first refresh, with no
+  notification: no deleted attempt reappears or becomes actionable, and no
+  request is resent.
 - The prune handler keeps a workspace-scoped Kanban invalidation pending
   until an authoritative current board read for that workspace applies, with
   bounded retry while it is shown and scope/generation checks on completion
