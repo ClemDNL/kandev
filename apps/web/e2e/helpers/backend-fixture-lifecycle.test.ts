@@ -22,6 +22,22 @@ describe("backend fixture lifecycle", () => {
     assert.equal(inherited.KANDEV_BUNDLE_DIR, "/installed/previous-version");
   });
 
+  test("does not point fixture backends at the host's data or event bus", () => {
+    const inherited = {
+      KANDEV_DATABASE_DRIVER: "postgres",
+      KANDEV_DATABASE_HOST: "live-db.example.invalid",
+      KANDEV_DATABASE_PATH: "/user/state/application.db",
+      KANDEV_DATABASE_PASSWORD: "fixture-sentinel",
+      KANDEV_NATS_URL: "nats://live-bus.example.invalid",
+      KANDEV_INTERNAL_CONFIG_FILE: "/user/config/startup.json",
+      KANDEV_INTERNAL_CONFIG_HOME_FILE: "/user/config/home.json",
+      KANDEV_INTERNAL_AGENTCTL_STARTUP_CONFIG: "/user/config/agentctl.json",
+      LANG: "en_US.UTF-8",
+    };
+    assert.deepEqual(sanitizeInheritedEnv(inherited), { LANG: "en_US.UTF-8" });
+    assert.equal(inherited.KANDEV_DATABASE_DRIVER, "postgres");
+  });
+
   test("reports a test-body failure without logging passing, skipped or expected failures", () => {
     const ownedDir = fs.mkdtempSync(path.join(os.tmpdir(), "kandev-test-body-backend-"));
     fs.writeFileSync(path.join(ownedDir, "backend-process.log"), "backend disconnected");

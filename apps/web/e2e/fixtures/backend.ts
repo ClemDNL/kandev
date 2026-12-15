@@ -473,6 +473,7 @@ export const backendFixture = base.extend<object, { backend: BackendContext }>({
           ...(compactRuntime ? { KANDEV_BUNDLE_DIR: compactRuntime.bundleDir } : {}),
           KANDEV_SERVER_PORT: String(backendPort),
           KANDEV_WEB_DIST_DIR: WEB_DIST_DIR,
+          KANDEV_DATABASE_DRIVER: "sqlite",
           KANDEV_DATABASE_PATH: dbPath,
           KANDEV_E2E_SYSTEM_TEMP_ROOT: systemTemporaryRoot,
           // Profile selector. KANDEV_E2E_MOCK=true tells the backend to
@@ -633,6 +634,8 @@ export const backendFixture = base.extend<object, { backend: BackendContext }>({
 //     the source-built e2e backend appear eligible for managed updates.
 //   - Remote helper paths and bundle directory — native backends resolve the
 //     built helpers, and compact fixtures set their own bundle directory.
+//   - Persistence and event-bus settings — the backend must use its own
+//     fixture instead of connecting to a running Kandev instance.
 export function sanitizeInheritedEnv(env: Record<string, string>): Record<string, string> {
   const cleaned = { ...env };
   delete cleaned.GH_TOKEN;
@@ -648,13 +651,22 @@ export function sanitizeInheritedEnv(env: Record<string, string>): Record<string
     delete cleaned[key];
   }
   for (const key of Object.keys(cleaned)) {
+    const name = key.toUpperCase();
+    if (
+      name.startsWith("KANDEV_DATABASE_") ||
+      name.startsWith("KANDEV_NATS_") ||
+      name.startsWith("KANDEV_INTERNAL_CONFIG_") ||
+      name === "KANDEV_INTERNAL_AGENTCTL_STARTUP_CONFIG"
+    ) {
+      delete cleaned[key];
+    }
     if (key === "KANDEV_WEB_TITLE_PREFIX" || key.startsWith("KANDEV_FEATURES_")) {
       delete cleaned[key];
     }
     if (/^KANDEV_AGENTCTL_(?:LINUX_BINARY|(?:LINUX|DARWIN)_(?:AMD64|ARM64)_BINARY)$/i.test(key)) {
       delete cleaned[key];
     }
-    if (key.toUpperCase() === "PATH") delete cleaned[key];
+    if (name === "PATH") delete cleaned[key];
   }
   return cleaned;
 }
